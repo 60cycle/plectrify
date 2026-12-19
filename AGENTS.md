@@ -137,20 +137,7 @@ pnpm app --plugin    # build the Debug VST3 and install it for this user's DAWs
                      #   pipeline, not the dev loop.
 ```
 
-### Removing an installation
-
-`pnpm purge` uninstalls Plectrify and clears every trace it left — the
-application, the VST3 and (on macOS) the AU, the per-user data root, the
-machine-wide content root, the Windows Add/Remove Programs entry, the macOS
-installer receipts and the Linux .deb (through `dpkg --purge`). Unlike the rest
-of `scripts/`, it is **one file for every OS** (`scripts/uninstall.ts`): a purge
-is a list of paths, not a build, so the branches differ in nothing but the
-paths. It prints what it would remove and deletes nothing without `--yes`;
-`--keep-user-data` spares rigs and patches and `--keep-packages` spares plugins
-installed from the Packages panel, which is what the shipped uninstallers
-already do. On macOS and Linux the managed plugin directory is shared with
-every other VST3 vendor, so only the files the install markers name are removed
-there — never the folder.
+### Platform notes
 
 Platform notes: Windows builds into `build/` (VS generator, multi-config) and
 carries two hazards the script owns — the MSBuild `.tlog` interrupted-build
@@ -195,6 +182,21 @@ cmake --build build --config Debug --target Plectrify
   inside the bundle at `Contents/Resources/ui` on macOS (staged before
   codesigning — the tree is part of the seal). The run/release scripts stage
   it; so does the Windows installer.
+
+### Removing an installation
+
+`pnpm purge` uninstalls Plectrify and clears every trace it left — the
+application, the VST3 and (on macOS) the AU, the per-user data root, the
+machine-wide content root, the Windows Add/Remove Programs entry, the macOS
+installer receipts and the Linux .deb (through `dpkg --purge`). Unlike the rest
+of `scripts/`, it is **one file for every OS** (`scripts/uninstall.ts`): a purge
+is a list of paths, not a build, so the branches differ in nothing but the
+paths. It prints what it would remove and deletes nothing without `--yes`;
+`--keep-user-data` spares rigs and patches and `--keep-packages` spares plugins
+installed from the Packages panel, which is what the shipped uninstallers
+already do. On macOS and Linux the managed plugin directory is shared with
+every other VST3 vendor, so only the files the install markers name are removed
+there — never the folder.
 
 ### UI commands (in `ui/`)
 
@@ -856,26 +858,32 @@ out of scope** (no bridge), as are AU and CLAP hosting.
 
 ## Testing
 
-- **Native**: two console-app CTest targets under `Tests/` —
-  `Plectrify.TunerDetector` (tuner DSP on synthetic tones),
-  `Plectrify.Backup` (which zip entries a restore may write into the data root,
-  the manifest's version ceiling, a full archive round trip over two
-  temporary trees, and what a scheduled reset removes and spares),
-  `Plectrify.NamStateCodec` / `Plectrify.Tone3000Auth` / `Plectrify.Tone3000Library`
-  (the TONE3000 slice's pure rules — state rewriting, PKCE, download paths,
-  which model gets picked, where the browser window reopens) and
-  `Plectrify.RackProcessor` (headless graph topology: slot order, connection
-  rebuilding, split-position arithmetic, using dummy in-memory plugins) and
-  `Plectrify.PluginBinary` (the PE/ELF/Mach-O header sniffing behind the
-  "Skipped plugins" reasons, on synthetic headers) and
-  `Plectrify.PluginScanWorker` (the scan worker's command-line marker and
-  request/reply codec; the process itself is exercised by every scan the
-  standalone runs) and
-  `Plectrify.StaleScanEntries` (which known entries a rescan of their file did
-  not find again — the ghost a plugin rebuilt under a new ID leaves, issue #94)
-  and `Plectrify.BackgroundImages` (the rack background store's served names,
-  scaling, preview crop and EXIF orientation, and `SpectrumTap`'s bands against synthetic tones).
-  Build the targets (`PlectrifyTests`, `PlectrifyRackTests`) then run
+- **Native**: console-app CTests under `Tests/`, built by two targets
+  (`PlectrifyTests`, `PlectrifyRackTests`):
+  - `Plectrify.TunerDetector` — tuner DSP on synthetic tones.
+  - `Plectrify.Backup` — which zip entries a restore may write into the data
+    root, the manifest's version ceiling, a full archive round trip over two
+    temporary trees, and what a scheduled reset removes and spares.
+  - `Plectrify.NamStateCodec` / `Plectrify.Tone3000Auth` /
+    `Plectrify.Tone3000Library` — the TONE3000 slice's pure rules: state
+    rewriting, PKCE, download paths, which model gets picked, where the
+    browser window reopens.
+  - `Plectrify.RackProcessor` — headless graph topology: slot order,
+    connection rebuilding, split-position arithmetic, using dummy in-memory
+    plugins.
+  - `Plectrify.PluginBinary` — the PE/ELF/Mach-O header sniffing behind the
+    "Skipped plugins" reasons, on synthetic headers.
+  - `Plectrify.PluginScanWorker` — the scan worker's command-line marker and
+    request/reply codec; the process itself is exercised by every scan the
+    standalone runs.
+  - `Plectrify.StaleScanEntries` — which known entries a rescan of their file
+    did not find again (the ghost a plugin rebuilt under a new ID leaves,
+    issue #94).
+  - `Plectrify.BackgroundImages` — the rack background store's served names,
+    scaling, preview crop and EXIF orientation, and `SpectrumTap`'s bands
+    against synthetic tones.
+
+  Build the targets, then run
   `ctest --test-dir build -C Debug --output-on-failure` (ctest sits beside the
   VS-bundled cmake). `pnpm app --dist` and both release scripts run these
   automatically.
@@ -902,16 +910,34 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   (`cmake/Plectrify.entitlements`), paired with `audio-input`; the signed
   catalogue manifest stays the trust root for what gets installed.
 - User data lives under the per-user root (`%APPDATA%/Plectrify/` /
-  `~/Library/Application Support/Plectrify/`); don't write outside it.
+  `~/Library/Application Support/Plectrify/` / `~/.config/Plectrify/`); don't
+  write outside it.
 
 ## Keeping this file loadable
 
 This file is read whole into every agent session, and the tooling warns past
-150k characters (`wc -m AGENTS.md`). What belongs here is what an agent needs
-wherever it is working. A deep dive that only matters inside one folder lives
-beside that folder's code, with a pointer and the rules that hold everywhere
-left behind here: [`packaging/AGENTS.md`](packaging/AGENTS.md) (catalogue
-tooling and the source-built release procedure) and
-[`cmake/JUCE_PATCHES.md`](cmake/JUCE_PATCHES.md) (why each JUCE patch exists).
-When this file nears the limit, move the next such section out the same way
-rather than trimming the reasoning.
+150k characters (`wc -m AGENTS.md`); keep it **under about 80k** so there is
+room to grow. What belongs here is what an agent needs wherever it is working.
+A deep dive that only matters inside one folder lives beside that folder's
+code, in an `AGENTS.md` there, with a short stub here: what the thing is, the
+rules that hold everywhere, and a link. Each such folder also carries a
+one-line `CLAUDE.md` (`@AGENTS.md`), as the root does, so Claude Code loads it
+when working there. The folders that have one:
+
+- [`Source/app/`](Source/app/AGENTS.md) — Linux specifics, window chrome, the app icon
+- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the feedback guard
+- [`Source/backup/`](Source/backup/AGENTS.md) — backup and restore, resetting the app
+- [`Source/plugin/`](Source/plugin/AGENTS.md) — the VST3/AU build
+- [`Source/plugins/`](Source/plugins/AGENTS.md) — the out-of-process scan, legacy plugins
+- [`Source/tone3000/`](Source/tone3000/AGENTS.md) — TONE3000
+- [`Source/update/`](Source/update/AGENTS.md) — the in-app update
+- [`ui/src/features/drawer/`](ui/src/features/drawer/AGENTS.md) — tags, hiding, plugin pictures, card covers
+- [`ui/src/features/rack/background/`](ui/src/features/rack/background/AGENTS.md) — the rack background
+- [`ui/src/features/setup/`](ui/src/features/setup/AGENTS.md) — first-run device choice and wizard
+- [`packaging/`](packaging/AGENTS.md) — the catalogue in the app, installed patches, where packages land, the tooling and the source-built release procedure
+- [`site/`](site/AGENTS.md) — plectrify.com
+- [`cmake/JUCE_PATCHES.md`](cmake/JUCE_PATCHES.md) — why each JUCE patch exists
+
+A new feature's detail goes in its slice's file from the start, and the root
+gets the stub. When this file nears the limit, move the next such section out
+the same way rather than trimming the reasoning.

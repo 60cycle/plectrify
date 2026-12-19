@@ -7,6 +7,7 @@
     PlugIcon,
     TagIcon,
     TrashIcon,
+    WarningIcon,
   } from 'phosphor-svelte';
   import type { Snippet } from 'svelte';
   import type { DrawerPluginSize, Patch, RackPictures } from '../../lib/engine/types';
@@ -43,7 +44,8 @@
    * another — and its credit on that line, which TONE3000's terms ask for.
    * No picture, or one that will not load, leaves a quiet placeholder above
    * the caption, which then sits on the tile's own panel. At small the drawer
-   * lists names only: the tile is its title (and a tone's credit), on a panel.
+   * lists names only: the tile is one line — grip, icon or T3K mark, title —
+   * filling its cell of the drawer's even grid, like the plugins beside it.
    *
    * The line below the title names the plugin until the patch has tags,
    * which then take its place (a TONE3000 tone keeps its credit there). A
@@ -160,19 +162,6 @@
   const cover = $derived(patchCoverBox(size));
   const compact = $derived(cover === undefined);
 
-  /** The tile's size at small, frozen while the rename field is open. A
-      names-only tile is sized by its content (`w-fit`), and the field carries
-      an input's ~20-character intrinsic width — so without the freeze the
-      tile jumps the moment editing starts and shoves its neighbours around.
-      Measured in layout pixels (offsetWidth is blind to the chrome zoom),
-      released when the field closes so a committed rename may size the tile
-      honestly. A cover tile has a fixed box and needs none of this. */
-  let editSize = $state<{ width: number; height: number } | null>(null);
-  function freezeSize() {
-    editSize =
-      compact && tileEl ? { width: tileEl.offsetWidth, height: tileEl.offsetHeight } : null;
-  }
-
   /** The artwork is a remote image on TONE3000's CDN, so it can simply not
       arrive — offline, or a tone taken down. One flag, and the tile goes back
       to being an ordinary patch tile. */
@@ -255,13 +244,11 @@
   }
 
   function openRename() {
-    freezeSize();
     renaming = true;
   }
 
   function closeRename() {
     renaming = false;
-    editSize = null;
   }
 
   function commitRename(value: string) {
@@ -276,8 +263,9 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class={[
-    'patch-tile drawer-tile group relative flex flex-none cursor-grab flex-col overflow-hidden rounded-xl border bg-panel select-none',
-    compact && 'w-fit max-w-56',
+    'patch-tile drawer-tile group relative flex flex-none cursor-grab flex-col overflow-hidden border bg-panel select-none',
+    compact ? 'compact-tile h-8 w-full rounded-lg' : 'rounded-xl',
+    compact && favorite && 'is-favorite',
     onPicture && 'on-picture',
     shown.color && 'tile-tinted',
     shown.styleVariant === 'bold' && 'variant-bold',
@@ -286,8 +274,8 @@
     revealed && 'animate-reveal-pulse',
   ]}
   style={shown.color ? `--module-color:${shown.color}` : undefined}
-  style:width={editSize ? `${editSize.width}px` : cover ? `${cover.width}px` : undefined}
-  style:height={editSize ? `${editSize.height}px` : cover ? `${cover.height}px` : undefined}
+  style:width={cover ? `${cover.width}px` : undefined}
+  style:height={cover ? `${cover.height}px` : undefined}
   data-reveal-id={patch.id}
   bind:this={tileEl}
   {draggable}
@@ -346,17 +334,19 @@
 
   <!-- The caption: title, then a TONE3000 tone's credit — attribution is an
        obligation under their terms, not decoration, so it rides on the tile
-       itself rather than living only in a tooltip, at small too — else the
-       patch's tags, else which plugin the patch is for. At small a plain
-       patch is its title alone (names only, as the size switch says). -->
+       itself rather than living only in a tooltip — else the patch's tags,
+       else which plugin the patch is for. At small it is one line: the title,
+       led by a tone's T3K mark (which carries the creator and licence in its
+       tooltip and opens the tone's page), and the room TileCorner asks for at
+       its end. -->
   <div
     class={[
       'tile-caption flex min-w-0 flex-col gap-0.5',
-      compact ? 'py-1 pr-2 pl-1' : 'px-2.5 pb-2',
+      compact ? 'h-full justify-center pr-[var(--corner-room)] pl-1' : 'px-2.5 pb-2',
     ]}
   >
     <div class="flex min-w-0 items-center gap-1.5">
-      <!-- At small the tile reads as the plugin chips beside it, so it keeps
+      <!-- At small the tile reads as the plugin tiles beside it, so it keeps
            their grip; a cover tile is plainly a thing to pick up. Dropped
            when the tile cannot be dragged at all — a patch whose plugin is
            not installed is an ordinary, dimmed label. -->
@@ -381,7 +371,12 @@
           onCancel={closeRename}
         />
       {:else}
-        {#if shown.icon}
+        {#if compact && patch.tone3000}
+          <!-- The missing-capture warning is the icon after the title
+               rather than the badge's chip, whose words would take the
+               whole line from the name. -->
+          <Tone3000Badge provenance={patch.tone3000} size="inline" onOpen={onOpenTone} />
+        {:else if shown.icon}
           <span class="tile-glyph shrink-0" aria-hidden="true">
             <ModuleGlyph icon={shown.icon} size={15} />
           </span>
@@ -390,9 +385,20 @@
           class="min-w-0 flex-1 truncate text-[length:var(--drawer-font-title,.8rem)] leading-tight font-semibold tracking-[.2px] text-ink"
           >{title}</span
         >
+        {#if compact && captureMissing}
+          <button
+            type="button"
+            class="flex flex-none cursor-pointer items-center rounded p-0.5 text-warn hover:bg-warn/15"
+            onclick={() => onRepair?.()}
+            aria-label="The capture file of {patch.name} is missing — download it again"
+            {@attach tooltip('The capture file is missing — download it again')}
+          >
+            <WarningIcon size={14} weight="fill" />
+          </button>
+        {/if}
       {/if}
     </div>
-    {#if !compact || patch.tone3000}
+    {#if !compact}
       <div class="flex min-w-0">
         {#if patch.tone3000}
           <Tone3000Badge
@@ -519,7 +525,7 @@
      corners — the drawer's chrome — ride into the ghost as opaque squares. A
      no-op transform forces the tile into its own paint layer and the ghost
      keeps its transparency (react-dnd#788; same rule on the drawer's plugin
-     chips and BrowseTone3000Tile). */
+     tiles and BrowseTone3000Tile). */
   .patch-tile {
     transform: translate(0, 0);
     border-color: color-mix(in srgb, var(--color-ink) 14%, transparent);
@@ -642,7 +648,7 @@
   }
   /* Light: an uncoloured tile sits white-on-white against the drawer's
      near-white chrome, leaving its border doing all the work — so it takes a
-     panel a step below the chrome instead (same value as the plugin chips'
+     panel a step below the chrome instead (same value as the plugin tiles'
      and BrowseTone3000Tile's light blocks). Only the unstyled ones: a tile
      the user has coloured mixes its tint over the normal white panel. */
   :global(:root[data-theme='light']) .patch-tile:not(.tile-tinted) {

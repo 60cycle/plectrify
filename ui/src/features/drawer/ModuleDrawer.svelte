@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { ArrowClockwiseIcon, DotsSixVerticalIcon, StarIcon } from 'phosphor-svelte';
+  import { ArrowClockwiseIcon } from 'phosphor-svelte';
   import FavoritesOrderSwitch from './FavoritesOrderSwitch.svelte';
   import { prefersReducedMotion } from 'svelte/motion';
   import type { ModuleStyleUpdate, PluginScanState } from '../../lib/engine/EngineBridge';
@@ -108,8 +108,8 @@
     catalogue: CatalogueState;
     pluginScan: PluginScanState;
     blacklisted: BlacklistedPlugin[];
-    /** Pictures of plugins (pluginThumbnails.ts): a chip with one carries it
-        small, and its tooltip shows it large. Chips without stay text. */
+    /** Pictures of plugins (pluginThumbnails.ts): a tile with one shows it
+        (at small, chip-sized beside the name, and large in its tooltip). */
     thumbnails?: PluginThumbnailState;
     /** Whether a plugin's picture can be captured from its editor here —
         `HostCapabilities.thumbnailBatch`, off inside a DAW. Choosing an image
@@ -147,8 +147,8 @@
     tagState: DrawerTagState;
     onSetTagState: (change: Partial<DrawerTagState>) => void;
     /** How large the drawer draws its pictures (persisted app setting), set
-        by the switch in its header: the Plugins bar's text chips or tiles
-        led by the plugin's picture, and the plugin picture on patch tiles
+        by the switch in its header: one-line tiles in an even grid at small,
+        or tiles led by the plugin's picture, and the plugin picture on patch tiles
         (none at small; see `PATCH_PICTURE_HEIGHTS`). */
     pluginSize?: DrawerPluginSize;
     onSetPluginSize?: (size: DrawerPluginSize) => void;
@@ -809,7 +809,19 @@
     });
   }
 
-  /** The small chip's picture: h-5 by 30px. */
+  /** How a list of tiles is laid out. At small, where every tile is one
+      line, an even grid: each tile fills a cell at least 12rem wide, so rows
+      line up as a table's do, a long name is cut at the same width as its
+      neighbours rather than stretching its tile, and the ⋯ and star always
+      have room at the end of the line (TileCorner). Above small, the tiles'
+      own boxes decide, wrapped. */
+  const tileList = $derived(
+    pluginSize === 'small'
+      ? 'grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-1.5'
+      : 'flex flex-wrap items-start gap-2',
+  );
+
+  /** A small tile's picture: h-5 by 30px. */
   const CHIP_PICTURE: PictureBox = { height: 20, minWidth: 30 };
 
   /** Device pixels per CSS pixel inside the drawer. */
@@ -1024,39 +1036,6 @@
       />
     {/snippet}
 
-    <!-- The tag button of a plugin entry, over it by `position` like the star
-         beside it: shown on hover or focus, and while its menu is open. -->
-    {#snippet pluginTagMenu(plugin: PluginInfo, position: string)}
-      {@render cardTagMenu(
-        pluginSubject(plugin),
-        plugin.name,
-        `absolute z-10 flex size-6 cursor-pointer items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--color-panel-solid)_88%,transparent)] text-muted opacity-0 transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 hover:text-accent focus-visible:opacity-100 aria-expanded:opacity-100 ${position}`,
-      )}
-    {/snippet}
-
-    <!-- The star of a plugin entry, over it by `position`: shown on hover or
-         focus, and lit while the plugin is a favourite. A sibling of the
-         draggable entry like the picture button, so pressing it never starts
-         a drag. -->
-    {#snippet pluginStar(plugin: PluginInfo, position: string)}
-      {@const subject = pluginSubject(plugin)}
-      {@const on = isFavorite(subject, tagState)}
-      <button
-        type="button"
-        class={[
-          'absolute z-10 flex size-6 cursor-pointer items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--color-panel-solid)_88%,transparent)] transition-opacity group-focus-within/entry:opacity-100 group-hover/entry:opacity-100 focus-visible:opacity-100',
-          on ? 'text-hot' : 'text-muted opacity-0 hover:text-hot',
-          position,
-        ]}
-        onclick={() => toggleFavorite(subject)}
-        aria-pressed={on}
-        aria-label={on ? `Unstar ${plugin.name}` : `Star ${plugin.name}`}
-        {@attach tooltip(on ? 'Remove from Favourites' : 'Add to Favourites')}
-      >
-        <StarIcon size={14} weight={on ? 'fill' : 'regular'} />
-      </button>
-    {/snippet}
-
     <!-- The picture button of a plugin entry, placed over it by `position`.
          It sits beside the draggable entry rather than inside it (see the
          wrappers below), so it is offered without the entry's drag. -->
@@ -1081,101 +1060,32 @@
       {/if}
     {/snippet}
 
-    {#snippet pluginChip(
-      plugin: PluginInfo,
-      picture: string | undefined,
-      size: PictureSize | undefined,
-    )}
-      <span class="plugin-entry group/entry relative flex-none" role="listitem">
-        <!-- The click opens the tag menu; the keyboard's way there is the
-             tag button beside it, and the drag is the
-             entry's real gesture. -->
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-        <span
-          class={[
-            'plugin-chip group flex cursor-grab items-center gap-1 rounded-lg border border-ink/20 bg-panel py-1 pr-2 pl-1 text-[length:var(--drawer-font-title)] text-ink/85 select-none hover:border-accent/60 hover:text-ink',
-            revealedIds.has(plugin.id) && 'animate-reveal-pulse',
-          ]}
-          data-reveal-id={plugin.id}
-          role="group"
-          aria-label={plugin.name}
-          draggable="true"
-          ondragstart={(e) => startPluginDrag(e, plugin)}
-          ondragend={onDragEnd}
-          onclick={openTagMenu}
-          {@attach tooltip(
-            tagRow ? 'Drag to add or replace · click to tag' : 'Drag to add or replace',
-            {
-              image: picture,
-              imageSize: size,
-            },
-          )}
-        >
-          <!-- The same grip every draggable thing in the drawer
-               carries (see BrowseTone3000Tile, PatchTile): one
-               mark that means "take hold of this". -->
-          <DotsSixVerticalIcon
-            size={14}
-            weight="bold"
-            class="flex-none text-muted opacity-60 transition-opacity group-hover:opacity-100"
-            aria-hidden="true"
-          />
-          {#if picture}
-            <!-- The plugin's own face, at a size that keeps the chip
-               its usual height; the tooltip shows it large. Not
-               draggable and not a hit target: the chip is what is
-               dragged (see PatchTile on <img> drags). Drawn from the
-               engine's smallest copy that is sharp here (drawerPicture.ts). -->
-            <img
-              src={drawnPicture(plugin, size, CHIP_PICTURE)}
-              alt=""
-              draggable="false"
-              loading="lazy"
-              decoding="async"
-              class="pointer-events-none -my-0.5 h-5 w-[30px] flex-none rounded-[3px] object-cover ring-1 ring-ink/15"
-            />
-          {/if}
-          {plugin.name}
-          {#if isFavorite(pluginSubject(plugin), tagState)}
-            <!-- Room for the star button, which sits over this end. -->
-            <span class="w-5 flex-none" aria-hidden="true"></span>
-          {/if}
-          {#if plugin.format === 'legacy' && legacyExtension}
-            <!-- The one thing that distinguishes a legacy plugin from
-               a VST3 of the same name: what its file is called. -->
-            <span
-              class="ml-auto flex-none rounded-sm border border-ink/15 px-1 font-mono text-[.6rem] leading-[1.3] text-muted"
-              >{legacyExtension}</span
-            >
-          {/if}
-        </span>
-        {@render pluginTagMenu(plugin, 'top-1/2 right-[3.6rem] -translate-y-1/2')}
-        {@render pluginStar(plugin, 'top-1/2 right-8 -translate-y-1/2')}
-        {@render pluginPictureMenu(plugin, picture, size, 'top-1/2 right-1 -translate-y-1/2')}
-      </span>
-    {/snippet}
-
     {#snippet pluginTile(
       plugin: PluginInfo,
       picture: string | undefined,
       size: PictureSize | undefined,
     )}
-      {@const cover = patchCoverBox(pluginSize)!}
+      {@const cover = patchCoverBox(pluginSize)}
       {@const subject = pluginSubject(plugin)}
       {#snippet pictureAnchor(cls: string)}
         {@render pluginPictureMenu(plugin, picture, size, cls)}
       {/snippet}
       <!-- Drawn like a patch tile (PluginTile): the picture fills one box per
-           size, the name on its scrim. The tooltip says what the tile is for,
-           as the chip's does (issue #66); only medium adds the picture large,
-           since large and xlarge already show it at that size. -->
+           size, the name on its scrim; at small one line with the picture at
+           chip size. The tooltip says what the tile is for (issue #66); small
+           and medium add the picture large, since large and xlarge already
+           show it at that size. -->
       <PluginTile
         {plugin}
-        size={pluginSize === 'small' ? 'medium' : pluginSize}
+        size={pluginSize}
         picture={picture
-          ? drawnPicture(plugin, size, { height: cover.height, minWidth: cover.width })
+          ? drawnPicture(
+              plugin,
+              size,
+              cover ? { height: cover.height, minWidth: cover.width } : CHIP_PICTURE,
+            )
           : undefined}
-        tooltipImage={pluginSize === 'medium' ? picture : undefined}
+        tooltipImage={pluginSize === 'small' || pluginSize === 'medium' ? picture : undefined}
         tooltipImageSize={size}
         {legacyExtension}
         tags={tagsOf(subject, tagState)}
@@ -1231,15 +1141,13 @@
       {/each}
     {/snippet}
 
-    <!-- One plugin, as a chip at small and a tile above it. -->
+    <!-- One plugin. -->
     {#snippet pluginEntry(plugin: PluginInfo)}
-      {@const picture = thumbnailFor(thumbnails, plugin)}
-      {@const size = thumbnailSizeFor(thumbnails, plugin)}
-      {#if pluginSize === 'small'}
-        {@render pluginChip(plugin, picture, size)}
-      {:else}
-        {@render pluginTile(plugin, picture, size)}
-      {/if}
+      {@render pluginTile(
+        plugin,
+        thumbnailFor(thumbnails, plugin),
+        thumbnailSizeFor(thumbnails, plugin),
+      )}
     {/snippet}
 
     <!-- The way to more patches, first on the Patches tab: before every
@@ -1290,11 +1198,7 @@
                  order chosen in its corner: a short list, drawn whole and
                  never skipped. -->
             {#if tree.favorites.items.length > 0}
-              <div
-                class="relative flex flex-wrap items-start gap-2 pt-3"
-                role="list"
-                {@attach favSort.list}
-              >
+              <div class={['relative pt-3', tileList]} role="list" {@attach favSort.list}>
                 {#each favItems as item (item.key)}
                   <!-- In the custom order the tile in hand is drawn by
                        TileSort and its slot is the gap it will land in; the
@@ -1342,7 +1246,7 @@
                   group.kind === 'tone3000',
                 )}
                 <div
-                  class={['flex flex-wrap items-start gap-2', !group.label && 'pt-1']}
+                  class={[tileList, !group.label && 'pt-1']}
                   role="list"
                   {@attach measureSection('patches', group.key, items.length, group.items.length)}
                 >
@@ -1351,7 +1255,7 @@
                 </div>
               </section>
             {:else}
-              <div class="flex flex-wrap items-start gap-2 pt-1 pb-2">{@render tone3000Card()}</div>
+              <div class={['pt-1 pb-2', tileList]}>{@render tone3000Card()}</div>
               {@render emptyBar(
                 tree.patches,
                 'No patches yet. Save one from a module’s patch menu, get a tone from TONE3000, or install a pack from the Packages panel.',
@@ -1371,7 +1275,7 @@
               >
                 {@render heading(group.label, group.items.length)}
                 <div
-                  class={['flex flex-wrap items-start gap-2', !group.label && 'pt-1']}
+                  class={[tileList, !group.label && 'pt-1']}
                   role="list"
                   {@attach measureSection('plugins', group.key, items.length, group.items.length)}
                 >
@@ -1481,23 +1385,6 @@
        still be the app's. */
     --drawer-accent: var(--color-accent);
   }
-  /* Light: the app's cards are pure white a step above the chrome, but in here
-     the chips sit *on* that near-white chrome, where white-on-white leaves the
-     borders doing all the work. A step below the chrome instead — same value
-     as PatchTile's and BrowseTone3000Tile's light blocks, which only the
-     tiles the user has not coloured take (a tinted tile keeps its own mix
-     over the normal white panel). */
-  :global(:root[data-theme='light']) .plugin-chip {
-    --color-panel: rgb(238 242 247 / 0.94);
-  }
-  /* Drag-ghost fix, same as PatchTile: Chromium snapshots a dragged element
-     without isolating it from its parent, so the chrome behind the rounded
-     corners rides into the ghost as opaque squares. A no-op transform gives
-     the chip its own paint layer and the ghost keeps its transparency. */
-  .plugin-chip {
-    transform: translate(0, 0);
-  }
-
   /* Only the sections near the viewport are styled, laid out and painted; the
      rest stand in at their measured height, which is why a section is only
      skipped once it has one (measureSection). With 300 plugins that is most of
@@ -1514,14 +1401,6 @@
     padding-inline: 0.75rem;
     margin-bottom: -0.75rem;
     padding-bottom: 0.75rem;
-  }
-
-  /* Its tag menu is open: the same ring PatchTile draws round a patch whose
-     menu is. */
-  .plugin-entry:has(:global([data-tag-menu][aria-expanded='true'])) .plugin-chip {
-    box-shadow:
-      0 0 0 2px var(--color-accent),
-      0 0 0 4px color-mix(in srgb, var(--color-accent) 25%, transparent);
   }
 
   /* Click-collapse, keyboard steps and the reopen all tween; a live drag

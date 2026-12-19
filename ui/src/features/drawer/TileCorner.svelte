@@ -19,6 +19,15 @@
    * is the tile's: the menu's row closes the menu and presses that panel's
    * unseen anchor, so the panel hangs from the tile rather than from a row
    * that has just gone.
+   *
+   * At the small size (`compact`) the pair sits at the right end of a
+   * one-line tile, and the tile makes room for it rather than letting it
+   * cover the name: the tile's title row is padded by `--corner-room`
+   * (defined below), which is nothing at rest, the lit star's width while
+   * the tile is a favourite, and both buttons' while the pointer or focus is
+   * on the tile or one of its panels is open. The name is truncated short of
+   * the buttons instead of running under them, and the rest of the tile —
+   * grip, picture, name — stays one uncovered thing to take hold of.
    */
   interface Props {
     /** What the tile is, for the buttons' labels ("More for …"). */
@@ -26,7 +35,8 @@
     favorite?: boolean;
     /** Absent: the star is only drawn, lit, while `favorite`. */
     onToggleFavorite?: () => void;
-    /** A names-only tile: the pair sits over the title's right end. */
+    /** A names-only tile: the pair sits at the title's right end, in room the
+        tile keeps for it (`--corner-room`). */
     compact?: boolean;
     /** A panel the menu opened is showing: the ⋯ stays lit with it. */
     active?: boolean;
@@ -64,7 +74,7 @@
 <div
   class={[
     'tile-corner absolute z-10 flex items-center gap-1',
-    compact ? 'compact inset-y-0.5 right-1' : 'top-1.5 right-1.5',
+    compact ? 'compact inset-y-0 right-1' : 'top-1.5 right-1.5',
   ]}
 >
   <Popover bind:open maxHeight={240} gap={6} align="end" ariaHasPopup="menu">
@@ -106,6 +116,21 @@
 </div>
 
 <style>
+  /* The room a names-only tile keeps at its title's end for this corner (see
+     the doc comment). The tile carries `compact-tile`, and `is-favorite`
+     while starred. */
+  :global(.compact-tile) {
+    --corner-room: 0.5rem;
+  }
+  :global(.compact-tile.is-favorite) {
+    --corner-room: 1.875rem;
+  }
+  :global(.compact-tile:hover),
+  :global(.compact-tile:focus-within),
+  :global(.compact-tile:has([aria-expanded='true'])) {
+    --corner-room: 3.5rem;
+  }
+
   /* Round, like the module card's controls over its cover. */
   .tile-action {
     display: flex;
@@ -124,9 +149,15 @@
       color 0.15s ease,
       background-color 0.15s ease;
   }
+  /* Beside the name rather than over a picture, so no backing: the title
+     row has made room for them. */
   .compact .tile-action {
     width: 1.5rem;
     height: 1.5rem;
+    background: transparent;
+  }
+  .compact .tile-action:hover {
+    background: color-mix(in srgb, var(--color-ink) 10%, transparent);
   }
   /* Over a picture: the scrim's black, so a white glyph reads on any photo. */
   :global(.on-picture) .tile-action {

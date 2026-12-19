@@ -8,7 +8,7 @@
   import TileCorner from './TileCorner.svelte';
 
   /**
-   * One plugin in the module drawer at medium size and up, drawn like a patch
+   * One plugin in the module drawer, drawn like a patch
    * tile (PatchTile) and so like a module card with its cover showing: the
    * plugin's picture fills the tile, and its name and one line below it sit
    * on the black scrim. Every tile at a size is one box (`patchCoverBox`, the
@@ -20,17 +20,22 @@
    * The line below the name is the plugin's tags, else its maker. A click
    * on the tile opens its tag menu. The ⋯ and the star sit in its top-right
    * corner (TileCorner); the menu holds Tags… and, where pictures can be
-   * changed, Picture…. A right-click opens the same menu. The small size's
-   * one-line chips are the drawer's own, not this.
+   * changed, Picture…. A right-click opens the same menu.
+   *
+   * At small it is one line, as a patch tile is there: grip, the plugin's
+   * picture at chip size, name, filling its cell of the drawer's even grid,
+   * with the same ⋯ and star at its end in room the title row keeps for them
+   * (TileCorner) — the tooltip shows the picture large.
    */
   interface Props {
     plugin: PluginInfo;
-    /** The size switch's choice, medium or larger. */
-    size: Exclude<DrawerPluginSize, 'small'>;
-    /** The copy of the plugin's picture that covers this tile (the drawer
-        picks it, see drawerPicture.ts); absent while it has none. */
+    /** The size switch's choice. */
+    size: DrawerPluginSize;
+    /** The copy of the plugin's picture that covers this tile, or at small
+        its chip-sized face (the drawer picks it, see drawerPicture.ts);
+        absent while it has none. */
     picture?: string;
-    /** The picture shown large in the tooltip, at medium only. */
+    /** The picture shown large in the tooltip, at small and medium. */
     tooltipImage?: string;
     /** Its size, so the tooltip's box takes the picture's shape. */
     tooltipImageSize?: { width: number; height: number };
@@ -74,7 +79,9 @@
     pictureMenu,
   }: Props = $props();
 
-  const box = $derived(patchCoverBox(size)!);
+  /** The tile's box, or undefined at small (one line in a grid cell). */
+  const box = $derived(patchCoverBox(size));
+  const compact = $derived(box === undefined);
 
   /** The picture failed to load; reset when a different copy is handed in. */
   let pictureFailed = $derived.by(() => {
@@ -113,12 +120,14 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class={[
-    'plugin-tile drawer-tile group relative flex flex-none cursor-grab flex-col overflow-hidden rounded-xl border bg-panel select-none',
-    shownPicture && 'on-picture',
+    'plugin-tile drawer-tile group relative flex flex-none cursor-grab overflow-hidden border bg-panel select-none',
+    compact ? 'compact-tile h-8 w-full items-center rounded-lg' : 'flex-col rounded-xl',
+    compact && favorite && 'is-favorite',
+    !compact && shownPicture && 'on-picture',
     revealed && 'animate-reveal-pulse',
   ]}
-  style:width="{box.width}px"
-  style:height="{box.height}px"
+  style:width={box && `${box.width}px`}
+  style:height={box && `${box.height}px`}
   data-reveal-id={plugin.id}
   bind:this={tileEl}
   draggable="true"
@@ -136,27 +145,57 @@
     },
   )}
 >
-  <!-- The cover, as on a patch tile: a plain lazy image of the copy the
-       drawer picked for this box. -->
-  <span class="tile-cover" aria-hidden="true">
-    {#if shownPicture}
-      <img
-        src={shownPicture}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        draggable="false"
-        onerror={() => (pictureFailed = true)}
-      />
-    {:else}
-      <span class="tile-placeholder">
-        <PlugIcon size={Math.round(box.height * 0.2)} />
-      </span>
-    {/if}
-  </span>
+  {#if box}
+    <!-- The cover, as on a patch tile: a plain lazy image of the copy the
+         drawer picked for this box. -->
+    <span class="tile-cover" aria-hidden="true">
+      {#if shownPicture}
+        <img
+          src={shownPicture}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable="false"
+          onerror={() => (pictureFailed = true)}
+        />
+      {:else}
+        <span class="tile-placeholder">
+          <PlugIcon size={Math.round(box.height * 0.2)} />
+        </span>
+      {/if}
+    </span>
+  {/if}
 
-  <div class="tile-caption flex min-w-0 flex-col gap-0.5 px-2.5 pb-2">
+  <div
+    class={[
+      'tile-caption flex min-w-0 flex-col gap-0.5',
+      compact ? 'flex-1 pr-[var(--corner-room)] pl-1' : 'px-2.5 pb-2',
+    ]}
+  >
     <div class="flex min-w-0 items-center gap-1.5">
+      {#if compact}
+        <!-- The grip every draggable thing in the drawer carries, and the
+             plugin's own face at a size that keeps the line its height. Not
+             draggable and not a hit target: the tile is what is dragged (see
+             PatchTile on <img> drags). -->
+        <DotsSixVerticalIcon
+          size={14}
+          weight="bold"
+          class="-mr-0.5 flex-none text-muted opacity-60 transition-opacity group-hover:opacity-100"
+          aria-hidden="true"
+        />
+        {#if shownPicture}
+          <img
+            src={shownPicture}
+            alt=""
+            draggable="false"
+            loading="lazy"
+            decoding="async"
+            class="pointer-events-none h-5 w-[30px] flex-none rounded-[3px] object-cover ring-1 ring-ink/15"
+            onerror={() => (pictureFailed = true)}
+          />
+        {/if}
+      {/if}
       <span
         class="min-w-0 flex-1 truncate text-[length:var(--drawer-font-title,.8rem)] leading-tight font-semibold tracking-[.2px] text-ink"
         >{plugin.name}</span
@@ -170,7 +209,7 @@
         >
       {/if}
     </div>
-    {#if subline}
+    {#if subline && !compact}
       <span
         class={[
           'min-w-0 truncate text-[length:var(--drawer-font-label,.7rem)]',
@@ -188,7 +227,7 @@
   {@render tagMenu('tile-anchor')}
   {@render pictureMenu?.('tile-anchor')}
 
-  <TileCorner bind:this={corner} name={plugin.name} {favorite} {onToggleFavorite}>
+  <TileCorner bind:this={corner} name={plugin.name} {favorite} {onToggleFavorite} {compact}>
     {#snippet menu(close)}
       <RowButton role="menuitem" dense onclick={close(() => press('[data-tag-menu]'))}>
         <TagIcon size={15} weight={tags.length > 0 ? 'fill' : 'regular'} aria-hidden="true" />
@@ -246,6 +285,8 @@
   }
   .tile-caption {
     position: relative;
+  }
+  .plugin-tile:not(.compact-tile) .tile-caption {
     margin-top: auto;
   }
   .on-picture .tile-caption {

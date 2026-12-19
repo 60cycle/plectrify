@@ -1373,250 +1373,32 @@ model), and on Linux likewise `~/.vst3`; the install markers live inside it at
 - `patches/` — installed **patches**. The one content folder the app reads
   itself, so it has rules of its own; see below.
 
-### Backup and restore
+### Backup, restore and reset
 
-The per-user root above is the user's whole body of work, and until Settings
-grew a **Backup** card it had no way out: no export, no import and no file
-dialog anywhere in the app. `Source/backup/BackupArchive.{h,cpp}` is the whole feature
-— a plain zip named `*.plectrifybackup` holding `settings.json`,
-`working-rack.json`, `rigs/`, `patches/` and `backgrounds/` (stored, not
-deflated: JPEG does not compress), plus a `plectrify-backup.json`
-manifest recording the format version, the writing app version and platform, and
-the counts. Any zip tool opens one.
-
-**`writeArchive` names its five sources rather than walking the root**, so a
-backup can never grow a file because one appeared beside them. What is left out
-is left out for a reason: `tone3000/credentials.json` is a bearer token,
-`known_plugins.xml` names this machine's plugin paths, `looper-sessions/` is
-bulk, and **`audio_settings.xml` is device state, not work** — restoring another
-machine's copy points the app at hardware that is not there, and its mere
-presence is what tells `chooseFirstRunAudioDevice` this is not a first run, so a
-restored machine would skip the ASIO-preferring choice and land on shared-mode
-WASAPI on the built-in microphone. Installed plugins and downloaded captures are
-absent too: those are payload the Packages panel and TONE3000 fetch again, not
-something Plectrify may put in a file the user carries around.
-
-**The page names no path, in either direction.** It emits `createBackup` /
-`restoreBackup` with no payload; `MainComponent` (the standalone shell, since
-the plugin declines `HostCapabilities::backup`) opens a `juce::FileChooser` and
-the *user* names the file. So `resolveAppFile`'s promise — that nothing the web
-page asks for reaches outside the data root — is untouched by a feature that
-writes anywhere on the disk. Neither call is a `request()`: someone can sit in a
-save dialog for minutes, far past the 15 s deadline, so the outcome arrives on a
-`backupState` stream, the `installPackages` shape. `Result::error` is a short
-token and the wording lives in `ui/src/lib/engine/backup.ts`, as
-`describeInstallError`'s does.
-
-**A restore is total, and gated three ways.** `readArchive` reads and accepts
-the manifest *before* deleting anything, so a file that is not a backup — or is
-one a newer build wrote — costs nothing; `isBackupEntryName` allow-lists what may
-be unpacked (the manifest, the two files, one level under `rigs/` or `patches/`,
-nothing else), building on `isSafeArchiveEntryName` rather than restating it;
-and the engine writes `backup-before-restore.plectrifybackup` into the data root
-before the first delete, which is the only way back. It also clears
-`restore_in_progress` and `working-rack.quarantine.json`: a stale sentinel means
-"the last launch died applying the working rack" and would quarantine the
-session that just arrived beside it.
-
-**The page reloads afterwards**, by itself, a beat after the line saying what
-arrived — and at once if the panel closes first. That is what re-runs
-`restorePreviousSession()` against the restored session and re-reads the
-restored settings, and it is owed from the moment the files land rather than
-from a click: until it happens the page shows the rack and preferences of the
-installation the archive replaced. From the moment a restore is asked for,
-`JuceEngine.restoringBackup` suppresses `writeWorkingSession` and
-`persistAppSettings`, or the page's in-memory copy of that *previous*
-installation would be written straight back over what was just restored.
-
-**The whole interaction is one card and no dialog**: the confirm takes over the
-Restore row (`InlineConfirmRow`, as every delete row in the app does), and the
-progress, the outcome and the standing description are one line under the rows
-that changes rather than appears — so the card never grows or shrinks under the
-pointer. A modal for this would put a scrim over the whole app and send the
-answer to the middle of the screen for a question asked in a corner, while
-blocking nothing that is actually blocked: until the OS file dialog opens, the
-rest of the app is usable.
-
-`MockEngine` implements the flow against `localStorage` with a browser download
-and a file input, so the confirm, the progress and the result line are all
-drivable in `pnpm dev`. Its archive is plain JSON and is **not** interchangeable
-with the app's zip — its "disk" is `localStorage`, so it never could be.
-
-### Resetting the app
-
-Settings → **Reset** puts the standalone back the way a fresh installation finds
-it: rigs, patches, songs, preferences, background images, the working session, the audio setup (so
-the first-run device choice and the setup wizard run again), the looper's
-recordings and the TONE3000 account, its window state and its cookie profile.
-The list is named, not discovered — `plectrify::reset::targets()` in
-`Source/backup/AppReset.h`, whose header also explains what it deliberately
-spares: everything under the content root (installed packages and downloaded
-captures are the user's, the uninstallers' promise), `known_plugins.xml` and the
-scan sentinel (dropping them would empty the drawer until a Rescan, since a
-launch with packages present settles the starter install without its full scan,
-and would re-load a plugin that crashed the last one), `plugin_folders.json`
-(the folders those cached entries came from, without which they could no longer
-be removed), both undo archives, the
-page's own WebView2 profiles (one may be held by a DAW right now), the log and
-`crashes/`. The legacy layouts the page still migrates (`presets/`,
-`presets.json`, `lastSession.rig`, `working-history.json`) are targets, or the
-next launch would bring the old patches and session back.
-
-**The running app cannot clear its own data**, so a reset is scheduled and then
-performed by the next process. The shell writes `audio_settings.xml` on the way
-out, the TONE3000 window saves its state on close, the page autosaves on a
-debounce, and a WebView2 profile cannot be deleted under its browser process.
-So `MainComponent::handleResetApp` snapshots the data root into
-`backup-before-reset.plectrifybackup` (kept by the reset itself), writes the
-`reset_pending` marker, starts a new instance with `--plectrify-after-reset`
-and quits. That flag makes `moreThanOneInstanceAllowed()` say yes for that one
-process, which then takes the very lock JUCE's instance check holds
-(`"juceAppLock_" + name`) and blocks until the old process has released it —
-the moment its last write is behind it — and keeps it, so later launches still
-step aside. `Main.cpp` then runs `performIfScheduled` before the main window
-exists, so nothing has read the data root yet. Any launch that finds the marker
-performs it, which is what makes the relaunch's failure modes harmless: a reset
-interrupted half-way finishes next time, because the marker goes last; and it
-goes whatever the pass managed, because a file some other process holds must
-not turn every future launch into another wipe — but what it could not remove
-is handed to the shell (`reportResetLeftovers`) and reported to the page, with
-the names, when it asks on boot (`requestBackupState`): the TONE3000 browser
-profile is the likeliest leftover, and an app that looks fresh while their site
-still knows the account would be a reset that lied. A relaunch that fails to
-start cancels the marker and reports `relaunch` instead of quitting into
-nothing — and the relaunch is honest about failing: on macOS and Linux it is a
-fork/exec of the executable itself with every inherited descriptor closed and
-an exec-failure pipe, because `startAsProcess` there either returns true
-unconditionally (NSWorkspace, no completion handler) or hands the new instance
-every file and device the old one and its plugins had open. The snapshot it
-takes first is `writeArchive`'s, so loop recordings and the audio setup are not
-in it and the confirm row says so; a snapshot that fails for any reason but an
-empty root refuses the reset (`snapshot`).
-
-**A reset is refused while a Plectrify plugin runs in a DAW** (`inUse`). The
-plugin reads and writes the same root, holds all of it in memory, and would
-write it straight back over the wipe on its next autosave; hiding the row inside
-the DAW says nothing about what the standalone may do to the DAW. So every
-plugin instance holds a `DataRootLease` (`Source/backup/DataRootLease.h`): a
-*shared* lock on `data-root.lock` in the data root, which the OS releases with
-its handle however the DAW exits, and `handleResetApp` probes it first by
-trying for the exclusive lock without waiting. Shared rather than exclusive,
-and per handle (`flock` / `LockFileEx`) rather than `juce::InterProcessLock`'s
-per-process fcntl lock or named mutex, because a mac DAW hosting both
-`Plectrify.vst3` and `Plectrify.component` has one copy of every static per
-bundle — so "one lock per process" cannot be arranged, a process-owned lock
-would be granted to the second bundle trivially and released for both when
-either closed, and a second DAW that found an exclusive lock taken would hold
-nothing and vanish from the probe when the first quit. Any number of leases
-coexist and the root reads as in use until the last is gone;
-`testLeaseIsCountedPerHandle` pins the two-in-one-process case. A relaunch that
-cannot take the app lock within 30 s cancels the marker rather than leaving it
-armed for a later launch to wipe work the snapshot predates.
-
-It rides the `backupState` stream as action `reset`, gated by the same
-`HostCapabilities::backup` and for the same reason, and only ever reports
-`working` or `failed` — success is the page ceasing to exist. The page suspends
-its autosave on the `working` push, not before sending the event, so a reset the
-engine never answers cannot leave the session unsaveable. `MockEngine`
-clears its `plectrify.*` localStorage keys and reloads, which is the relaunch's
-browser equivalent. One gap on macOS: WKWebView keeps TONE3000's site cookie in
-the system's per-app store, outside the data root, so their website may still
-recognise the account after Plectrify has forgotten it.
+Settings → **Backup** writes and restores a `*.plectrifybackup` zip of the
+user's work (`settings.json`, `working-rack.json`, `rigs/`, `patches/`,
+`backgrounds/` — never the TONE3000 credentials, the plugin cache or
+`audio_settings.xml`), and Settings → **Reset** returns the standalone to a
+fresh installation by scheduling the wipe for the next process. Both are
+standalone-only (`HostCapabilities::backup`) and report on the `backupState`
+stream rather than through `request()`. The page names no path: the engine
+opens the file dialog. A reset is refused while a Plectrify plugin holds the
+data root (`DataRootLease`). What is left out and why, the restore gates, the
+reload, and the reset's relaunch hand-over are in
+[`Source/backup/AGENTS.md`](Source/backup/AGENTS.md).
 
 ### Updating
 
-The page checks GitHub's API once per launch for the newest release
-(`ui/src/features/info/updateCheck.ts`, `updateStore.svelte.ts`) and the
-start-up notice (`UpdateNotice.svelte`) says so. What the notice *does* about
-it is per platform. On Linux it points at Software Updater, since the .deb
-installs an APT source (above). **On Windows and macOS the standalone installs
-the update itself** (`HostCapabilities::selfUpdate`, `Source/update/`): the
-Install button sends `installUpdate`, and `UpdateInstaller` fetches the
-platform's manifest (`release-manifest.json`, `release-manifest-macos.json`;
-`update::currentTarget()` names it, the platform slug it must carry and the
-installer's extension) from
-`/releases/latest/download/` — the same prefix as the download buttons, so
-promotion is the switch here too — checks it names a newer version than this
-build, downloads the installer it names, verifies the SHA-256 the manifest
-pins, starts the installer with `/SILENT`, and quits so it can replace the
-files; the installer relaunches the new version when it is done. The old path
-was six steps (release page, find the asset, browser warning, SmartScreen, UAC,
-the wizard's pages); this is one click and the UAC prompt. The mac path below
-the Windows one differs only in what happens after the hash check.
-
-Four things in the Windows run are load-bearing. **The app does not quit when it
-launches the installer.** Inno Setup's `Setup.exe` runs as-invoker and
-re-spawns itself elevated, so the UAC prompt is Setup's, not the launch's, and
-a declined prompt is exit code 2 with nothing on screen — had the app already
-quit, the user would be left with no app and no word why. So
-`packaging/windows/Plectrify.iss` creates the mutex
-`Global\PlectrifyUpdateInProgress` in `InitializeSetup`, which only runs in the
-elevated child, and the app polls for it while Setup is alive: mutex seen →
-`installing`, quit; Setup gone first → back to the offer (declined) or `failed`.
-**Setup then waits for the app to be gone** before it touches a file, by
-polling JUCE's single-instance mutex (`juceAppLock_Plectrify`, the same lock a
-reset's relaunch waits on in `Main.cpp`), which is released only after the
-app's last write; after a minute it stops with a message rather than racing
-the exit. **The relaunch is a `[Run]` entry with `runasoriginaluser`**, keyed
-on the `/PLECTRIFYRELAUNCH=1` parameter the app passes: the ordinary
-`postinstall` entry never fires under `/SILENT`, and an elevated Plectrify
-would run WebView2 as administrator and own what it writes into the profile.
-And **Setup is run with `/NOCLOSEAPPLICATIONS` and without
-`/SUPPRESSMSGBOXES`**: in silent mode Restart Manager would close a program
-holding a file "without asking", and the program would be the user's DAW; a
-suppressed message box answers file-in-use with Abort and leaves no app on
-screen. The app refuses the run outright while a plugin instance holds the
-data root (`dataRootInUseElsewhere`, the reset's probe — the installer
-replaces the bundle the DAW has loaded) and while a Packages-panel install is
-in flight (the quit would cut it short), and blocks Auto Standby for its
-duration — on both platforms.
-
-**On macOS the prompt is ours, so there is no handshake.** The pkg is unsigned
-and not notarized, but Gatekeeper only blocks a *quarantined* one, the
-quarantine attribute is set by the browser that downloaded it, and `installer`
-run as root makes no assessment — so the Open Anyway step a first install meets
-is never met by an update. (That is the design assumption; step 0 of
-`packaging/macos/UPDATE-TESTING.md` checks it.) `launch()` runs osascript with
-`do shell script … with administrator privileges`, the native password dialog,
-whose script backgrounds a root job and returns: exit 0 → `installing`, quit; a
-declined dialog is a non-zero exit carrying userCanceledErr (-128) → back to the
-offer. Every value reaches that job as an osascript argument through `quoted
-form of`, never spliced into script text. The job (`update::macInstallScript`,
-pinned in the CTest) **waits for the app's pid to be gone** (at most a minute,
-so the reopen starts the new bundle rather than activating the old process),
-**copies the pkg into a fresh root-owned `/tmp` directory with `cp -X` and
-hashes the copy again** — the download sits in a folder every process of the
-user can write, and the copy is what root installs — runs `installer -pkg …
--target /`, and **reopens `/Applications/Plectrify.app` as the user**
-(`launchctl asuser <uid> sudo -u '#<uid>' open`), whether the install worked or
-not, the twin of `runasoriginaluser`. The old process keeps its inodes while
-the bundle is replaced under it, which is why quitting after the password is
-safe. What the Developer Program would still buy is unchanged: TCC keys an
-ad-hoc app by its cdhash, so the microphone permission is asked again after
-every update, and the first install keeps its Open Anyway step and no
-publisher name.
-
-The download lands in `<temp>/Plectrify/updates/`, not the per-user root:
-that is roaming `%APPDATA%` on Windows, and a 40 MB installer has no business
-roaming (on macOS JUCE's temp directory is `~/Library/Caches/Plectrify`). The next launch empties the folder (a file the still-running Setup
-holds fails to delete and goes the time after). A file our own process writes
-carries no Mark-of-the-Web, so SmartScreen never interposes; the hash check is
-therefore the integrity gate, and both the manifest and the installer come
-over TLS from the same GitHub release. The installer is still unsigned, so the
-UAC prompt reads "Unknown publisher" — code signing is the fix for that, not
-anything here. It rides the `updateInstallState` stream rather than
-`request()`, the `installPackages`/`backupState` shape (a download outlives
-the 15 s deadline, and a page reloaded mid-download asks for the last state on
-boot); phases, reducer and wording are in `ui/src/lib/engine/updateInstall.ts`,
-the pure rules — what a manifest must say, which version counts as newer, the
-installer's command line — in `UpdateManifest.h` with the
-`Plectrify.UpdateManifest` CTest. `STANDALONE_CAPABILITIES.selfUpdate` is the
-one capability that defaults to **false** on the page: an engine older than
-the field has no handler for the event. A Debug build honours
-`PLECTRIFY_UPDATE_BASE_URL`, a directory holding a manifest and installer of
-one's own, which is how the whole run is exercised against a build that has
-not shipped — `packaging/windows/UPDATE-TESTING.md` and
-`packaging/macos/UPDATE-TESTING.md` are the recipes, variants included.
+The page checks GitHub once per launch for a newer release and the start-up
+notice says so. On Linux it points at Software Updater (the .deb installs an
+APT source, see *Linux specifics*); on Windows and macOS the standalone installs
+the update itself (`HostCapabilities::selfUpdate`, `Source/update/`): it fetches
+the platform's release manifest from `/releases/latest/download/` (so promotion
+is the switch, as for the download buttons), downloads the installer, verifies
+the SHA-256 the manifest pins, starts it and quits. The plugin build never
+offers it — the process is the DAW. The Windows mutex handshake, the macOS root
+job and why each step is shaped as it is are in
+[`Source/update/AGENTS.md`](Source/update/AGENTS.md).
 
 ### Installed patches
 

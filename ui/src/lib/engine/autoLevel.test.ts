@@ -232,9 +232,11 @@ describe('chainKey', () => {
 });
 
 describe('formatTrimDb', () => {
-  it('prints whole and half dB with a real minus sign', () => {
-    expect(formatTrimDb(0)).toBe('0');
-    expect(formatTrimDb(2)).toBe('+2');
+  it('always prints one decimal, with a real minus sign', () => {
+    expect(formatTrimDb(0)).toBe('0.0');
+    expect(formatTrimDb(-0.01)).toBe('0.0');
+    expect(formatTrimDb(2)).toBe('+2.0');
     expect(formatTrimDb(-4.5)).toBe('−4.5');
+    expect(formatTrimDb(-24)).toBe('−24.0');
   });
 });

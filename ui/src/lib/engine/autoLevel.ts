@@ -305,9 +305,10 @@ export function chainKey(
   ]);
 }
 
-/** A trim for display: "+2", "−4.5", "0". */
+/** A trim for display: "+2.0", "−4.5", "0.0". */
 export function formatTrimDb(db: number): string {
-  if (Math.abs(db) < 0.05) return '0';
-  const text = Math.abs(db).toFixed(Number.isInteger(roundHalf(db)) ? 0 : 1);
-  return (db > 0 ? '+' : '−') + text;
+  // Always one decimal: a readout that switched between "−2" and "−2.5" as
+  // a bar was dragged changed shape on every step and read as jumping.
+  if (Math.abs(db) < 0.05) return '0.0';
+  return (db > 0 ? '+' : '−') + Math.abs(db).toFixed(1);
 }

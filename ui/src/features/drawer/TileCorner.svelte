@@ -80,8 +80,10 @@
       </button>
     {/snippet}
     <!-- The rows take the drawer's menu size (DrawerViewMenu's): a row button
-         sets no size of its own, and the panel is portaled to <body>. -->
-    <div class="flex w-44 flex-col p-1 text-[.8rem]" role="menu" aria-label={name}>
+         sets no size of its own, and the panel is portaled to <body>. As wide
+         as its longest row and no wider; the cap only keeps a long name from
+         stretching it across the drawer. -->
+    <div class="flex w-max max-w-64 flex-col p-1 text-[.8rem]" role="menu" aria-label={name}>
       {@render menu(close)}
     </div>
   </Popover>

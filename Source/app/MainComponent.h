@@ -7,6 +7,7 @@
 #include "MidiInputManager.h"
 #include "PlectrifyEngine.h"
 #include "UpdateInstaller.h"
+#include "WindowLookAndFeel.h"
 
 #include <functional>
 #include <memory>
@@ -36,11 +37,11 @@ public:
     void resized() override;
     void parentHierarchyChanged() override; // navigate once we have a window peer
 
-    /** Called on the message thread whenever the UI switches colour theme, so
-        the window can repaint its native chrome to match. `true` means light.
-        The window sets this; the UI pushes the theme on every settings write
-        and once its settings file has loaded. */
-    std::function<void (bool)> onWindowThemeChanged;
+    /** Called on the message thread whenever the UI switches theme (dark or
+        light, classic or modern), so the window can repaint its native chrome
+        to match. The window sets this; the UI pushes the theme on every
+        settings write and once its settings file has loaded. */
+    std::function<void (const WindowLookAndFeel::Theme&)> onWindowThemeChanged;
 
     // --- HostServices -----------------------------------------------------
     plectrify::HostCapabilities capabilities() const override

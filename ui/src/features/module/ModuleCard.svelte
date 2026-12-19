@@ -1340,28 +1340,23 @@
           </div>
         </div>
       {/if}
-      {#if levelBarShown}
-        <!-- The module's level and trim: on hover, over the card's bottom edge so
-             the card does not grow under the pointer; in flow when always shown
-             (Settings → Levels). -->
-        <div
-          class={[
-            'module-level',
-            (levelBarAlways || levelPinned) && 'module-level-shown',
-            levelBarAlways && 'module-level-inline',
-          ]}
-        >
-          <ModuleLevelBar
-            peak={levelPeak}
-            trimDb={module.trimDb ?? 0}
-            auto={trimAuto}
-            bypassed={module.bypassed}
-            onSetTrim={(db) => onSetTrim?.(db)}
-          />
-        </div>
-      {/if}
     </div>
   </div>
+
+  {#if levelBarShown}
+    <!-- The module's level and trim, floating above the card like a dock: the
+         same width over every card, wide or folded, so levels read alike along
+         the chain. On hover, or always (Settings → Levels). -->
+    <div class={['module-level', (levelBarAlways || levelPinned) && 'module-level-shown']}>
+      <ModuleLevelBar
+        peak={levelPeak}
+        trimDb={module.trimDb ?? 0}
+        auto={trimAuto}
+        bypassed={module.bypassed}
+        onSetTrim={(db) => onSetTrim?.(db)}
+      />
+    </div>
+  {/if}
 
   <!-- The module's toolbar, docked below the card in edit mode: its patches and
        its options menu. Everything a module can do that is not the knobs is in
@@ -1822,30 +1817,63 @@
     border-radius: calc(1rem - 1px);
   }
 
-  /* The level bar (features/levels): laid over the bottom of the card and
-     faded in on hover, or in flow under the controls when always shown. */
+  /* The level bar (features/levels) floats above the card, so the card itself
+     has to let it out: in play mode the clipping that rounds the cover's
+     corners moves from the panel to the clip box inside it (edit mode already
+     lets the panel overflow, for the docks). */
+  .module-panel {
+    position: relative;
+  }
+  .module-panel:not(.module-editing) {
+    overflow: visible;
+  }
+  .module-panel:not(.module-editing) .module-clip {
+    overflow: hidden;
+  }
+  /* One width for every card — a folded pill and a wide amp alike — centred
+     over it, on the gap the top dock used to take. */
   .module-level {
     position: absolute;
-    inset: auto 0 0 0;
-    z-index: 3;
-    padding: 0.4rem 0.75rem 0.5rem;
-    background: color-mix(in srgb, var(--color-panel-solid) 94%, transparent);
-    border-top: 1px solid color-mix(in srgb, var(--color-ink) 8%, transparent);
+    bottom: calc(100% + 0.4rem);
+    left: 50%;
+    z-index: 30;
+    width: 11rem;
+    transform: translateX(-50%);
+    padding: 0.3rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 14%, transparent);
+    border-radius: var(--dock-radius);
+    background: color-mix(in srgb, var(--color-panel-solid) 96%, transparent);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--color-void) 55%, transparent);
     opacity: 0;
-    pointer-events: none;
-    transition: opacity 120ms ease;
+    visibility: hidden;
+    transition-property: opacity, visibility;
+    transition-duration: 160ms, 0s;
+    transition-delay: 0s, 160ms;
   }
-  .module-level.module-level-inline {
-    position: static;
+  /* The gap between bar and card is hoverable too, so reaching for the bar
+     does not leave the card and hide it. */
+  .module-level::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: 0.5rem;
   }
   .module-panel:hover .module-level,
   .module-panel:has(.module-level :focus-visible) .module-level,
   .module-level.module-level-shown {
     opacity: 1;
-    pointer-events: auto;
+    visibility: visible;
+    transition-delay: 0s;
   }
-  :global(.module-resizing) .module-level:not(.module-level-inline) {
+  /* A hovered card lifts above its neighbours so the bar is never under the
+     card or the route beside it. */
+  .module-panel:hover {
+    z-index: 40;
+  }
+  :global(.module-resizing) .module-level {
     opacity: 0;
+    visibility: hidden;
   }
   .module-clip-badge {
     flex: none;

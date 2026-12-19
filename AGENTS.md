@@ -723,69 +723,20 @@ page hides the surface behind `HostCapabilities`).
   shell's). Navigation is deferred until a window peer exists (WebView2
   requirement) — see `parentHierarchyChanged()`.
 
-**A first launch chooses its own audio device.** With no `audio_settings.xml`,
-JUCE's default is the OS's default, which on Windows is shared-mode WASAPI on
-the built-in devices — a webcam microphone thirty milliseconds late. A guitarist
-who hears that first has already decided what the app is. So
-`chooseFirstRunAudioDevice` prefers ASIO where the machine offers it (falling
-back the moment it fails to open — a listed driver is not an openable one, and
-the wrong device beats no audio), takes the first block size lasting at least
-5 ms rather than the smallest on offer (too large feels slightly slow and still
-plays; too small crackles, and a rig that crackles reads as a broken app), and
-switches on every input channel the interface has. Both rules are pure functions
-in `Source/app/AudioSetupRules.h` with a CTest of their own, and the *same*
-recommendation is reported over the bridge so the wizard's "recommended" mark
-cannot drift from what the engine would have done. None of it ever runs against
-an existing setup: that one is the user's, however odd it looks from here.
-
 ### First-run setup
 
-**What the engine cannot choose, a wizard asks** (`ui/src/features/setup/`),
-once, on the launch after a fresh installation. The audio device is the one
-thing standing between installing Plectrify and hearing a guitar, and the native
-`AudioDeviceSelectorComponent` asks all of it at once, in driver vocabulary, in
-a grey OS dialog: driver family, device, channel mask, block size — four
-questions answerable only by someone who already knows the answers. So the
-wizard asks three, in the order a player can answer them, and the native dialog
-stays for everything else (channel masks, exclusive modes, MIDI) under
-Settings → **Advanced audio…**, with **Audio setup…** above it as the way back
-into the wizard.
+A first launch with no `audio_settings.xml` chooses its own device
+(`chooseFirstRunAudioDevice`, pure rules in `Source/app/AudioSetupRules.h`:
+ASIO where offered, the first block size of at least 5 ms, every input channel
+on) and never touches an existing setup. Then a skippable wizard
+(`ui/src/features/setup/`) asks what the engine cannot — the device, and, by
+metering every input with `InputProbe` while the player strums
+(`detectInputChannel`), which jack the guitar is in. It waits for
+`engine.settingsReady()` before deciding it is owed, because the defaults claim
+the machine is new. The reasoning is in
+[`ui/src/features/setup/AGENTS.md`](ui/src/features/setup/AGENTS.md).
 
-The step that earns the whole thing is the second one. *Which jack is your
-guitar in?* is unanswerable by anyone — interfaces number their jacks from 1 and
-their drivers from 0 — and getting it wrong is silence with nothing on screen to
-explain it. So it is not asked: `InputProbe` meters every input channel, the
-player strums, and `detectInputChannel` says which jack it heard. That rule is
-pure and tested, and deliberately **not** "the loudest channel": something is
-always loudest, and a detector that always has an opinion is one that
-confidently selects the webcam microphone. A channel has to clear an absolute
-floor *and* stand ×4 above the runner-up, and until both hold the honest answer
-is none. It reads a **running maximum** per channel, not a live level — a strum
-is one moment and the poll runs at 15 Hz — and the choice is committed the
-instant it is made rather than on Next, so the rig comes alive under the
-player's hands as the wizard says it heard them.
-
-Three things keep it from being an obstacle. It is **skippable at every step**,
-and skipping records the same `setupCompleted` that finishing does: a player who
-waved it away must not meet it again next launch. It waits for
-`engine.settingsReady()` before deciding it is owed at all — `subscribeAppSettings`
-replays the *defaults* to a subscriber before `settings.json` has come back, and
-the default of `setupCompleted` claims this machine is new, so acting on it
-would greet every existing user with a welcome screen for half a second. (Same
-reading as `starterInstallAttempted`: a stored settings object with no such
-field belongs to a machine that has been played on.) And its bridge surface is
-the ordinary shape — `subscribeAudioDevices` / `refreshAudioDevices` /
-`setAudioDevice` as state plus a partial change, `watchInputLevels` /
-`subscribeInputLevels` as an armed stream — with `MockEngine` implementing all
-of it against a synthetic two-interface machine, so the wizard is buildable in
-`pnpm dev` with no hardware at all.
-
-`refreshAudioDevices(true)` re-enumerates the driver families, which on Windows
-loads every installed ASIO driver in turn: slow, occasionally a vendor dialog,
-and therefore what a Refresh button sends and never what an opening panel does.
-`setAudioDevice` never answers with a result — the engine re-pushes what the
-driver actually settled on, because a rate or block size the hardware refuses
-comes back as the nearest one it took.
+### Rack operations
 
 **Replacing a module** is its own engine operation, not a remove plus an
 insert. A drawer tile dropped on a card rather than into a gap swaps the plugin
@@ -817,173 +768,34 @@ between two lanes; no lane can be emptied or born by one. The TS mirror is
 `swapModulesInRack` in `rackMove.ts` — keep the two in step, as with
 `moveModuleInRack`/`moveSlot`.
 
-**The drawer's headings are automatic; tags are the user's** (`drawerGroups.ts`,
-`ui/src/lib/engine/drawerTags.ts`, `features/drawer/drawerTree.ts`). Tabs in the
-lid (`AppSettings.drawerOpenBar` keeps the open one): Favourites, starred
-patches and plugins mixed, there only while anything is starred (A–Z, recently
-starred via `favoriteOrder`, or dragged into `favoriteCustomOrder`); Patches;
-Plugins, which carries rescan and skipped. Beside them the search and a view
-menu (`DrawerViewMenu`: size, that order, plugin type, tag chips, Edit tags). The row under the lid
-holds the chips, off by default (`drawerTagRow`), and while filtered how many
-items show, with Clear filters. A search reads one tab at a time, so the others
-carry a count of their matches. The
-TONE3000 card is the first card on the Patches tab in every state, search
-included, because TONE3000 ask for a path to their catalogue wherever their
-tones appear. Patches
-sit under My patches, TONE3000 · gear and Pack · package name; plugins under
-their maker. Nobody files anything, and there is no hand order. What the user adds is
-tags, any number per patch or plugin, ticked in a menu on the card
-(`DrawerTagMenu`), plus Favourites (issue #89), all kept in
-`settings.json` (`patchTags` by patch id, `pluginTags` and `favoritePlugins` by
-`pluginTagKey`, format and name, `favoritePatches` by id). They live there and not
-in patch files because a pack patch is read-only and a plugin has no file of
-ours, and one store is what lets Edit tags rename or delete a tag everywhere at
-once. **Categories became tags without a migration**: a patch with no
-`patchTags` entry answers with its old `category` (or a pack `patch.json`'s) as
-its one tag, and its first tag edit writes an entry, empty included, so the
-category never comes back. Nothing writes `Patch.category` any more. A plugin also carries its maker as an automatic tag (`makerTagNames`: makers with a heading), never stored. A search or
-a chosen chip flattens a tab into one A–Z grid. Ctrl/⌘-clicked tags combine with OR and are kept per tab,
-as are the tags themselves (rename and delete act on one kind). The
-patch menu on a module card uses the same `patchGroups`, so the two cannot disagree.
+### Module drawer and pictures
 
-**Hiding a plugin** takes it out of the drawer and nothing else
-(`AppSettings.hiddenPlugins`, `ui/src/lib/engine/hiddenPlugins.ts`). The gesture
-is dragging a drawer plugin chip onto the Hidden plugins card in Settings, so the
-drawer carries no control for it and it is on offer only while Settings is open.
-The chip's drag has a type of its own, which is how the card mounts its
-`DropOverlay` (the same one a rack card uses for replace and swap, so a drop looks
-the same everywhere) for a bare plugin and not for a patch tile, and the card commits on `dragend` rather than at
-the drop: hiding removes the chip, and a drag source removed mid-gesture may never
-report the end Rack is waiting for. It is a
-filter on the page rather than a scan exclusion, because the scan's result is
-what the engine resolves a rig's plugins against (`findKnownPlugin`): a plugin
-skipped there would stop loading in every rig that uses it, while the point is
-only that a drum machine stops being offered. For the same reason `ModuleDrawer`
-filters its own copy and keeps the whole list for matching a patch tile to its
-plugin, so a hidden plugin's patches still drag onto the rack. Entries are the
-plugin's identity (name + format), not `PluginInfo.id`, which hashes the file's
-path and would bring a plugin back the day it moved.
-
-**Drawer thumbnails** (issue #26). A drawer plugin chip carries a small
-picture of the plugin's editor, and its tooltip a large one. The engine takes it
-itself the **first time the plugin's own editor is opened** (1.5 s after the
-window shows, `PlectrifyEngine::openEditorFor`), never during a scan: a scan has
-no crash guard around editors, a licence dialog per plugin, and nothing on
-screen to read back. JUCE's `createComponentSnapshot` cannot take it — a hosted
-editor draws into a native child window that JUCE's wrapper paints black over —
-so `Source/rackui/NativeWindowCapture*` reads the screen per OS: `PrintWindow`
-with `PW_RENDERFULLCONTENT` on Windows, `XGetImage` on Linux, and on macOS
-`CGWindowListCreateImage` resolved by `dlsym` (deprecated, gone from recent
-SDK headers, still in the OS, and needing no Screen Recording permission for
-the process's own window) with NSView caching as the fallback. Blank captures
-(`PluginThumbnailStore::looksBlank`) are discarded, and JUCE's generic
-parameter panel is never captured — it looks the same for every plugin. Each
-drawer plugin's picture menu (a button on a small chip, Picture… in a tile's ⋯
-menu) captures the editor, lets the user choose an image file (the engine's dialog: the page names
-no path) or removes the picture (issue #84). Those name a *plugin*
-(`pluginId`), not a module, since the plugin need not be in the rack: a capture
-from there is a one-plugin run of the batch below (`ThumbnailBatch::requested`),
-so it is standalone only, ignores the crash list and takes the plugin off it on
-success; inside a DAW the menu offers choose and remove alone. Pictures are
-keyed by name + format like `hiddenPlugins` and scaled to fit 600×400 as JPEG.
-The page is never sent their bytes: each `pluginThumbnail` event carries the
-picture's size and **addresses** the web view serves (`provideUiResource`
-answers `plugin-thumbnails/` for the store's own file names alone, checked by
-`PluginThumbnailStore::isServedName`), stamped with the file's modification
-time so a retake is fetched again. That works from the dev loop's Vite page
-too, which loads them from the `juce://` origin. Settings →
-**Plugin pictures** takes the missing ones, or retakes all, in one run
-(`captureAllThumbnails`): each plugin is created off the graph, its editor shown
-for two seconds, read back and destroyed before the next. That is the editor
-crash risk a scan avoids, so it is the user's explicit act, standalone only
-(`HostCapabilities::thumbnailBatch`), and guarded: a marker names the plugin on
-screen, and one left by a launch that died puts that plugin on a list later
-runs skip, until a capture by hand succeeds. The drawer rarely shows the stored
-picture itself (`features/drawer/drawerPicture.ts`): a browser decodes an image
-at its own size however small it is drawn, which with 300 plugins came to about
-200 MB. The store keeps smaller copies beside each picture
-(`PluginThumbnailStore::copyHeights`, made on store, or on first load for older
-pictures), and each tile is a plain `loading="lazy"` image of the shortest copy
-that covers its device pixels. What the browser keeps decoded after a scroll is a cache it releases
-under memory pressure, so the page does not unload pictures far from view. Two heavier versions were measured first and dropped: copies made in
-the page (held memory, stalled scrolling) and copies sent as data URLs (the page
-held every picture's bytes whether shown or not).
-
-**Module cards show the same picture** (issue #84) as their **cover** (#102):
-full width across the top of the card, with the header laid over it on a black
-scrim and the controls in a padded band below — the tone's photo wins, and the
-plugin picture takes over only if the photo fails to load. One height on every
-card (`COVER_HEIGHT_PX` in `features/module/cardPicture.ts`); the width is the
-card's, which its controls and title decide, with a floor (`coverMinWidth`) so a
-knobless card still shows a recognisable picture and a landscape capture is not
-cut to its middle. A wide card crops the picture top and bottom, accepted. The
-picture fades into the controls through a mask, not a gradient to the panel
-colour, so it fades into a tinted card too; the header over it draws no fill,
-separator or highlight, and keeps light text in both themes. It is drawn from
-the shortest copy that covers the measured cover (`pictureCopyFor`); clicking it
-opens the tone's page or the
-plugin's editor. Whether it shows is Settings → Rack pictures first
-(`AppSettings.rackPictures`): `showAll` and `hideAll` override every card,
-and only at `perModule`, the default, does the card's own choice count —
-`RackModule.picture`, Show or Hide in the module menu, absent = Show and only
-`hide` written, saved with the card's look in rigs, sessions, host state and
-patches, read through `asModulePicture`. **Drawer tiles show it too** (issue #90), patch and
-plugin alike, drawn like a card's cover: the picture fills the tile, the title
-and one line (a patch's plugin; a TONE3000 tone's photo and credit) on its
-scrim, one box per size (`patchCoverBox`), a ⋯ menu and the star in the corner
-(`TileCorner`). A patch's picture is its plugin's by name + format, under the same rule — the patch's own Picture choice,
-overridden by Rack pictures — and with none the tile keeps a placeholder. There is no knob preview any more. Every picture in the
-drawer is one height per size (`DRAWER_PICTURE_HEIGHTS`, `drawerPicture.ts`),
-chosen by the S/M/L/XL switch in the drawer's view menu, beside the
-plugin-type switch; Small is names only on every patch tile. An override leaves those choices
-untouched, so going back to Per module restores them.
+The drawer (`ui/src/features/drawer/`) groups patches and plugins under
+automatic headings; what the user adds is tags and favourites, kept in
+`settings.json` (`patchTags`, `pluginTags`, `favoritePlugins`,
+`favoritePatches`) rather than in patch files. The TONE3000 card stays the
+first card on the Patches tab in every state — TONE3000 ask for a path to
+their catalogue wherever their tones appear. Hiding a plugin is a page-side
+filter (`AppSettings.hiddenPlugins`), never a scan exclusion, because the
+scan's result is what rigs resolve their plugins against. Plugin pictures are
+taken by the engine from the plugin's own editor (never during a scan), kept in
+`plugin-thumbnails/`, served by address rather than sent as bytes, and drawn
+from the shortest stored copy that covers the tile; module cards show the same
+picture as their cover. Every key is the plugin's name + format, never
+`PluginInfo.id`. The details are in
+[`ui/src/features/drawer/AGENTS.md`](ui/src/features/drawer/AGENTS.md).
 
 ### Rack background
 
-Issue #92. Behind the rack workspace and the module drawer only
-(`RackBackground.svelte`, in the viewport column, so it never pans, zooms or
-moves with the drawer, which turns solid over it): none, a built-in picture
-(`ui/public/backgrounds/`: stage lighting generated by
-`ui/scripts/generate-backgrounds.py`, and CC0 photos — crowds from Wikimedia
-Commons, surfaces from Poly Haven — fetched by
-`ui/scripts/fetch-texture-backgrounds.py` — both lists must match
-`BUILTIN_BACKGROUNDS`, whose ids are stored and never change), one of the user's
-own images, or a **live** effect that reacts to the output. Then an optional
-filter (CRT, green/amber screen, VHS, pixel, dither,
-halftone, duotone, old film), an optional colorize (one hue laid
-over it in the `color` blend mode) and a dim layer in
-`--color-space`, which is what keeps cards readable in both themes; no
-`backdrop-filter` on cards. The global choice is `AppSettings.rackBackground`;
-a rig may carry its own (`StoredRack.background`, absent = the global one),
-saved in rig files, the working session and the host session alike, and not
-touched by scenes. The choice is a stable id (`builtin:…`, `live:…`,
-`custom:<id>`), resolved by the pure `rackBackground.ts`; a removed own image
-resolves to none.
-
-**Own images**: the page names no path. `chooseBackgroundImage` opens the
-engine's file dialog, `BackgroundImageStore` scales to a 2560 long edge as
-JPEG and makes a 16:9 preview, and `provideUiResource` serves
-`backgrounds/` for the store's own names alone (`isServedName`). Offered in
-both hosts.
-
-**Live effects are a cost budget, not a demo.** The output node carries a
-`SpectrumTap` (`Source/audio/SpectrumTap.h`): the audio thread only copies
-samples into a lock-free ring, and only while armed; the engine's 30 Hz timer
-runs one 2048-point FFT into 32 log bands and pushes `spectrum` as bytes. The
-page arms it (`watchSpectrum`) only while a live effect draws and the rig is
-awake. `backgroundRenderer.ts` draws one WebGL 1 pass at about a quarter of
-the screen's pixels (capped at 640 wide), at 30 fps or 12 in silence, a still
-frame in standby or under reduced motion, and a picture with a filter once
-rather than per frame. A filter is a second short pass at that resolution;
-scanlines are a static CSS layer. A picture without a filter is plain CSS.
-A picture **pulses** by default (`AppSettings.rackBackgroundPulse`): a black
-layer over it whose opacity follows the output level, written straight to the
-element so a frame is a compositor change, on the same armed spectrum stream.
-Depth, decay and sensitivity are settings; the envelope is the pure
-`pulseTarget` and `pulseEnvelope` in `rackBackground.ts`.
-In the light theme the filter pass turns a live effect's lightness over onto
-`--color-space`, keeping its hue (`uLight`), so it reads as ink on the page;
-pictures keep their own light.
+An optional picture, own image or live output-reactive effect behind the rack
+workspace and the drawer (`ui/src/features/rack/background/`, issue #92):
+global in `AppSettings.rackBackground`, or per rig in `StoredRack.background`,
+by a stable id (`builtin:…`, `live:…`, `custom:<id>`). Built-in ids are stored
+and never change; own images go through the engine's file dialog and
+`BackgroundImageStore`, never a path from the page. Live effects are a cost
+budget: the output's `SpectrumTap` is armed only while one draws and the rig is
+awake. The layers, filters, pulse and render budget are in
+[`ui/src/features/rack/background/AGENTS.md`](ui/src/features/rack/background/AGENTS.md).
 
 ### Persistence (all under the per-user data root)
 

@@ -28,26 +28,61 @@ absent too: those are payload the Packages panel and TONE3000 fetch again, not
 something Plectrify may put in a file the user carries around.
 
 **The page names no path, in either direction.** It emits `createBackup` /
-`restoreBackup` with no payload; `MainComponent` (the standalone shell, since
-the plugin declines `HostCapabilities::backup`) opens a `juce::FileChooser` and
-the *user* names the file. So `resolveAppFile`'s promise — that nothing the web
-page asks for reaches outside the data root — is untouched by a feature that
-writes anywhere on the disk. Neither call is a `request()`: someone can sit in a
-save dialog for minutes, far past the 15 s deadline, so the outcome arrives on a
-`backupState` stream, the `installPackages` shape. `Result::error` is a short
-token and the wording lives in `ui/src/lib/engine/backup.ts`, as
-`describeInstallError`'s does.
+`restoreBackup` with no payload, and `MainComponent` (the standalone shell,
+since the plugin declines `HostCapabilities::backup`) decides where. **Back up
+now** asks nothing: it writes into `backups/` in the data root (below), and the
+folder button is how a backup leaves the machine. **Restore from file…** opens
+a `juce::FileChooser`, so the *user* names a file from anywhere — another
+computer's backup — and `resolveAppFile`'s promise, that nothing the web page
+asks for reaches outside the data root, still holds. Neither call is a
+`request()`: someone can sit in the open dialog for minutes, far past the 15 s
+deadline, so the outcome arrives on a `backupState` stream, the
+`installPackages` shape. `Result::error` is a short token and the wording lives
+in `ui/src/lib/engine/backup.ts`, as `describeInstallError`'s does.
 
 **A restore is total, and gated three ways.** `readArchive` reads and accepts
 the manifest *before* deleting anything, so a file that is not a backup — or is
 one a newer build wrote — costs nothing; `isBackupEntryName` allow-lists what may
 be unpacked (the manifest, the two files, one level under `rigs/` or `patches/`,
 nothing else), building on `isSafeArchiveEntryName` rather than restating it;
-and the engine writes `backup-before-restore.plectrifybackup` into the data root
-before the first delete, which is the only way back. It also clears
+and the engine takes a safety copy of the data root first (below), which is the
+only way back. It also clears
 `restore_in_progress` and `working-rack.quarantine.json`: a stale sentinel means
 "the last launch died applying the working rack" and would quarantine the
 session that just arrived beside it.
+
+**The backups folder** (`Source/backup/SafetyCopies.{h,cpp}`, `backups/` in the
+data root) holds two kinds of archive: the user's own, from Back up now, and the
+**safety copy** every restore and reset takes first. One `*.plectrifybackup`
+each, named for the UTC moment and what wrote it
+(`2026-12-19 14-02-33-123 backup.plectrifybackup`,
+`… before restore.plectrifybackup`). **Only the safety copies are capped**, at
+the newest 50 (`keepCount`, `namesToPrune` counts `isSafetyKind` alone): a
+backup the user made on purpose is theirs to delete, and never pushes a copy out
+either. The name is the id, sorts by age, and is the only handle the page gets —
+`safety::find` accepts nothing that is not an archive's name directly in the
+folder, so the page still names no path. The code keeps the "safety copy" names
+(`safety::`, `restoreSafetyCopy`, the `safetyCopies` push) for both kinds: they
+are listed and put back alike. The Backup card lists the folder from that push
+(sent on the boot `requestBackupState`, after every restore and after every
+backup) and `restoreSafetyCopy` puts one back; that is a restore like any
+other, so it takes a copy of its own and can itself be undone. The card keeps
+them collapsed behind one summary row (count, newest kind and age) with a folder
+button beside it, which opens the folder in the OS file browser through the
+generic `revealAppFolder` — so the folder's name is also `BACKUPS_DIR` in
+`ui/src/lib/engine/backup.ts`; keep it in step with `safety::folderName`.
+**A restore's copy is written to a pending file and joins the history only
+once `readArchive` has started replacing the data root**
+(`Result::dataRootChanged`). Writing it into place first was the bug this
+replaced: the single `backup-before-restore.plectrifybackup` was overwritten
+with the present state a moment before restoring it, so undoing a restore
+changed nothing and lost the earlier state. It also keeps a refused file from
+costing a slot. A copy that cannot be written refuses the restore
+(`undoSnapshot`), as it refuses a reset, because the confirm promised it. The
+two single files older builds kept in the root are adopted into the folder on
+first use, named from their manifests. A reset spares the folder and a backup
+never includes it. `MockEngine` keeps its folder under `plectrify-backups`,
+outside the `plectrify.` prefix its reset clears.
 
 **The page reloads afterwards**, by itself, a beat after the line saying what
 arrived — and at once if the panel closes first. That is what re-runs
@@ -66,11 +101,12 @@ that changes rather than appears — so the card never grows or shrinks under th
 pointer. A modal for this would put a scrim over the whole app and send the
 answer to the middle of the screen for a question asked in a corner, while
 blocking nothing that is actually blocked: until the OS file dialog opens, the
-rest of the app is usable.
+rest of the app is usable. The status line sits directly under Back up now and
+Restore from file…, above the backups list, since it reports on those two.
 
-`MockEngine` implements the flow against `localStorage` with a browser download
-and a file input, so the confirm, the progress and the result line are all
-drivable in `pnpm dev`. Its archive is plain JSON and is **not** interchangeable
+`MockEngine` implements the flow against `localStorage`, Back up now writing
+into its folder key and Restore from file… reading through a file input, so the
+confirm, the progress and the result line are all drivable in `pnpm dev`. Its archive is plain JSON and is **not** interchangeable
 with the app's zip — its "disk" is `localStorage`, so it never could be.
 
 ## Resetting the app
@@ -87,7 +123,7 @@ scan sentinel (dropping them would empty the drawer until a Rescan, since a
 launch with packages present settles the starter install without its full scan,
 and would re-load a plugin that crashed the last one), `plugin_folders.json`
 (the folders those cached entries came from, without which they could no longer
-be removed), both undo archives, the
+be removed), `backups/` (the user's backups and the safety copies), the
 page's own WebView2 profiles (one may be held by a DAW right now), the log and
 `crashes/`. The legacy layouts the page still migrates (`presets/`,
 `presets.json`, `lastSession.rig`, `working-history.json`) are targets, or the
@@ -97,8 +133,8 @@ next launch would bring the old patches and session back.
 performed by the next process. The shell writes `audio_settings.xml` on the way
 out, the TONE3000 window saves its state on close, the page autosaves on a
 debounce, and a WebView2 profile cannot be deleted under its browser process.
-So `MainComponent::handleResetApp` snapshots the data root into
-`backup-before-reset.plectrifybackup` (kept by the reset itself), writes the
+So `MainComponent::handleResetApp` takes a safety copy of the data root
+(`safety::take`, kept by the reset itself), writes the
 `reset_pending` marker, starts a new instance with `--plectrify-after-reset`
 and quits. That flag makes `moreThanOneInstanceAllowed()` say yes for that one
 process, which then takes the very lock JUCE's instance check holds
@@ -119,7 +155,7 @@ nothing — and the relaunch is honest about failing: on macOS and Linux it is a
 fork/exec of the executable itself with every inherited descriptor closed and
 an exec-failure pipe, because `startAsProcess` there either returns true
 unconditionally (NSWorkspace, no completion handler) or hands the new instance
-every file and device the old one and its plugins had open. The snapshot it
+every file and device the old one and its plugins had open. The copy it
 takes first is `writeArchive`'s, so loop recordings and the audio setup are not
 in it and the confirm row says so; a snapshot that fails for any reason but an
 empty root refuses the reset (`snapshot`).

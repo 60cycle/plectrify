@@ -91,7 +91,8 @@ struct Manifest
     `error` is a short token, never a sentence: the wording lives beside the
     rest of the panel's copy in describeBackupError (ui/src/lib/engine/backup.ts),
     the same split the catalogue's install errors use. One of "empty", "write",
-    "save", "notBackup", "newerFormat", "dataRoot" or "damaged". */
+    "save", "notBackup", "newerFormat", "dataRoot" or "damaged" — and, from
+    SafetyCopies, "undoSnapshot" and "missingCopy". */
 struct Result
 {
     bool         ok = false;
@@ -101,16 +102,14 @@ struct Result
     int          patches  = 0;
     int          backgrounds = 0;
     juce::String platform; ///< the archive's, so a cross-OS restore can say so
+    /** readArchive got past its gates and began replacing the data root, so
+        what was there before is gone — even when it then failed ("damaged").
+        What tells SafetyCopies whether the copy it took is now needed. */
+    bool         dataRootChanged = false;
 };
 
 //==============================================================================
 // Pure rules — no filesystem, covered by Tests/backup/BackupArchiveTests.cpp.
-
-/** The name a save dialog opens on: "Plectrify backup 2026-08-19.plectrifybackup".
-    Dated rather than timestamped — a player who takes two backups in one day
-    is replacing the morning's, and the dialog's overwrite warning says so
-    better than a filename nobody reads. */
-juce::String defaultBackupFileName (juce::Time now);
 
 /** Whether a zip entry may be extracted into the data root.
 

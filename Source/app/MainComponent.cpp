@@ -413,37 +413,17 @@ void MainComponent::emitBackupState (const juce::String& action, const juce::Str
 
 void MainComponent::handleCreateBackup (const juce::var&)
 {
-    emitBackupState ("backup", "choosing", {});
+    // Straight into the backups folder, no dialog: the card lists it from
+    // there and can put it back, and the folder button is the way to carry
+    // one off this computer.
+    emitBackupState ("backup", "working", {});
 
-    fileChooser = std::make_unique<juce::FileChooser> (
-        "Save a Plectrify backup",
-        juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-            .getChildFile (plectrify::backup::defaultBackupFileName (juce::Time::getCurrentTime())),
-        plectrify::backup::fileWildcard);
+    const auto result = plectrify::safety::take (plectrify::appDataDir(),
+                                                 plectrify::safety::backupKind,
+                                                 JUCE_APPLICATION_VERSION_STRING);
 
-    fileChooser->launchAsync (juce::FileBrowserComponent::saveMode
-                                  | juce::FileBrowserComponent::canSelectFiles
-                                  | juce::FileBrowserComponent::warnAboutOverwriting,
-                              [this] (const juce::FileChooser& chooser)
-    {
-        const auto destination = chooser.getResult();
-
-        // An empty result is the user pressing Cancel, which is not a failure
-        // and must not raise an error line on the page.
-        if (destination == juce::File())
-        {
-            emitBackupState ("backup", "cancelled", {});
-            return;
-        }
-
-        emitBackupState ("backup", "working", {});
-
-        const auto result = plectrify::backup::writeArchive (
-            destination.withFileExtension (plectrify::backup::fileExtension),
-            plectrify::appDataDir(), JUCE_APPLICATION_VERSION_STRING);
-
-        emitBackupState ("backup", result.ok ? "done" : "failed", result);
-    });
+    emitBackupState ("backup", result.ok ? "done" : "failed", result);
+    emitSafetyCopies();
 }
 
 void MainComponent::handleRestoreBackup (const juce::var&)
@@ -467,22 +447,64 @@ void MainComponent::handleRestoreBackup (const juce::var&)
             return;
         }
 
-        emitBackupState ("restore", "working", {});
-
-        // One level of undo, written before anything is deleted and overwritten
-        // by the next restore. A restore replaces the user's whole library on
-        // their say-so; this is what makes saying so recoverable. Its own
-        // failure is not fatal — a data root with nothing in it yet has nothing
-        // to snapshot, and refusing the restore over that would be absurd.
-        const auto undo = plectrify::appDataDir()
-                              .getChildFile ("backup-before-restore" + juce::String (plectrify::backup::fileExtension));
-        plectrify::backup::writeArchive (undo, plectrify::appDataDir(),
-                                         JUCE_APPLICATION_VERSION_STRING);
-
-        const auto result = plectrify::backup::readArchive (source, plectrify::appDataDir());
-
-        emitBackupState ("restore", result.ok ? "done" : "failed", result);
+        restoreFrom (source);
     });
+}
+
+void MainComponent::handleRestoreSafetyCopy (const juce::var& payload)
+{
+    // The page names a copy by its id, never a path; find() accepts only a
+    // name that is a copy, directly in the folder.
+    const auto copy = plectrify::safety::find (plectrify::appDataDir(), payload["id"].toString());
+
+    if (copy == juce::File())
+    {
+        plectrify::backup::Result missing;
+        missing.error = "missingCopy";
+        emitBackupState ("restore", "failed", missing);
+        emitSafetyCopies();
+        return;
+    }
+
+    restoreFrom (copy);
+}
+
+void MainComponent::restoreFrom (const juce::File& source)
+{
+    emitBackupState ("restore", "working", {});
+
+    // Takes a copy of what is here first, and keeps it only once the restore
+    // has actually replaced something (SafetyCopies.h, which also says why it
+    // cannot simply be written into place before the source is read).
+    const auto result = plectrify::safety::restore (source, plectrify::appDataDir(),
+                                                    JUCE_APPLICATION_VERSION_STRING);
+
+    emitBackupState ("restore", result.ok ? "done" : "failed", result);
+    emitSafetyCopies();
+}
+
+void MainComponent::emitSafetyCopies()
+{
+    juce::Array<juce::var> copies;
+
+    for (const auto& copy : plectrify::safety::list (plectrify::appDataDir()))
+    {
+        auto* entry = new juce::DynamicObject();
+        entry->setProperty ("id", copy.id);
+        entry->setProperty ("kind", copy.kind);
+        entry->setProperty ("createdAt", copy.createdAt);
+
+        auto* counts = new juce::DynamicObject();
+        counts->setProperty ("rigs", copy.rigs);
+        counts->setProperty ("patches", copy.patches);
+        entry->setProperty ("counts", juce::var (counts));
+
+        copies.add (juce::var (entry));
+    }
+
+    auto* payload = new juce::DynamicObject();
+    payload->setProperty ("copies", copies);
+    engine->emit ("safetyCopies", juce::var (payload));
 }
 
 namespace
@@ -595,13 +617,13 @@ void MainComponent::handleResetApp (const juce::var&)
         return;
     }
 
-    // The same one level of undo a restore leaves, and kept by the reset
-    // itself. The confirm row promised it, so a snapshot that could not be
+    // A safety copy, as a restore takes, kept by the reset itself (it spares
+    // backups/). The confirm row promised it, so a copy that could not be
     // written is a reset that does not happen — with one exception: an
-    // installation with no rigs or patches yet has nothing to snapshot
-    // ("empty"), and that is no reason to refuse.
-    const auto snapshot = plectrify::backup::writeArchive (dataRoot.getChildFile (plectrify::reset::snapshotName),
-                                                           dataRoot, JUCE_APPLICATION_VERSION_STRING);
+    // installation with no rigs or patches yet has nothing to copy ("empty"),
+    // and that is no reason to refuse.
+    const auto snapshot = plectrify::safety::take (dataRoot, plectrify::safety::resetKind,
+                                                   JUCE_APPLICATION_VERSION_STRING);
     if (! snapshot.ok && snapshot.error != "empty")
     {
         failure.error = "snapshot";
@@ -699,6 +721,11 @@ void MainComponent::handleRequestUpdateInstallState()
 
 void MainComponent::handleRequestBackupState()
 {
+    // The Backup card's list of safety copies, on every boot: a restore
+    // reloads the page, and a reset relaunches the app, so the push that
+    // followed either predates the page that needs it.
+    emitSafetyCopies();
+
     if (resetLeftBehind.isEmpty())
         return;
 

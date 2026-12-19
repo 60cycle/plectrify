@@ -63,7 +63,14 @@ import {
   STANDALONE_CAPABILITIES,
 } from './types';
 import { normalizeAudioDevices } from './audioDevices';
-import { IDLE_BACKUP, reduceBackupState, type BackupState } from './backup';
+import {
+  IDLE_BACKUP,
+  parseSafetyCopies,
+  BACKUPS_DIR,
+  reduceBackupState,
+  type BackupState,
+  type SafetyCopy,
+} from './backup';
 import {
   applyThumbnailBatch,
   applyThumbnailEvent,
@@ -538,6 +545,10 @@ export class JuceEngine implements EngineBridge {
   // reopening the Settings panel still shows where the last backup went.
   private backup: BackupState = { ...IDLE_BACKUP };
   private backupListeners = new Set<(state: BackupState) => void>();
+  /** The safety copies, newest first — pushed on boot (requestBackupState)
+      and after every restore. */
+  private safetyCopies: SafetyCopy[] = [];
+  private safetyCopyListeners = new Set<(copies: SafetyCopy[]) => void>();
   // The in-app update's stream, same shape: a download outlives a page reload,
   // so the last state replays to a late subscriber and is asked for on boot.
   private updateInstall: UpdateInstallState = { ...IDLE_UPDATE_INSTALL };
@@ -880,6 +891,10 @@ export class JuceEngine implements EngineBridge {
     b?.addEventListener('sessionRead', (data) => this.resolvePending(data));
     b?.addEventListener('sessionWritten', (data) => this.resolvePending(data));
     b?.addEventListener('backupState', (data) => this.onBackupState(data));
+    b?.addEventListener('safetyCopies', (data) => {
+      this.safetyCopies = parseSafetyCopies(data);
+      for (const listener of this.safetyCopyListeners) listener(this.safetyCopies);
+    });
     b?.addEventListener('updateInstallState', (data) => this.onUpdateInstallState(data));
     b?.addEventListener('looperSessionSaved', (data) => this.onLooperSessionSaved(data));
     b?.addEventListener('looperSessionLoaded', (data) => this.resolvePending(data));
@@ -2812,6 +2827,25 @@ export class JuceEngine implements EngineBridge {
     // put the old session straight back.
     this.restoringBackup = true;
     backend()?.emitEvent('restoreBackup', {});
+  }
+
+  restoreSafetyCopy(id: string): void {
+    // As restoreBackup: suppressed before the emit, since the engine may be
+    // done before this page runs another line — there is no dialog to wait on.
+    this.restoringBackup = true;
+    backend()?.emitEvent('restoreSafetyCopy', { id });
+  }
+
+  subscribeSafetyCopies(listener: (copies: SafetyCopy[]) => void): () => void {
+    this.safetyCopyListeners.add(listener);
+    listener(this.safetyCopies);
+    return () => this.safetyCopyListeners.delete(listener);
+  }
+
+  revealSafetyCopies(): void {
+    // The generic sandboxed reveal the looper uses: the engine resolves the
+    // folder under the data root and opens directories only.
+    backend()?.emitEvent('revealAppFolder', { dir: BACKUPS_DIR });
   }
 
   resetApp(): void {

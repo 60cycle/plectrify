@@ -1,4 +1,14 @@
+<script lang="ts" module>
+  /** The MIDI view's groups. Rigs opens first: it is what most visits are for. */
+  type MidiSectionId = 'controller' | 'rigs' | 'scenes';
+
+  /** Which group was open when the view last closed, so it reopens there for
+      the rest of the session — the same memory the Settings list keeps. */
+  let lastOpenSection: MidiSectionId | null = 'rigs';
+</script>
+
 <script lang="ts">
+  import { ArrowsClockwiseIcon, SquaresFourIcon, StackIcon, UsbIcon } from 'phosphor-svelte';
   import { onDestroy, onMount } from 'svelte';
   import type { EngineBridge } from '../../lib/engine/EngineBridge';
   import type { MidiActionId, MidiTrigger } from '../../lib/engine/types';
@@ -11,6 +21,9 @@
     triggerOf,
   } from '../../lib/engine/midi';
   import Button from '../../lib/components/Button.svelte';
+  import Card from '../../lib/components/Card.svelte';
+  import RowButton from '../../lib/components/RowButton.svelte';
+  import SettingsSection from './SettingsSection.svelte';
   import { RIG_SHORTCUT_KEYS, SCENE_SHORTCUT_KEYS } from '../rack/shortcutKeys';
 
   interface Props {
@@ -115,18 +128,33 @@
     }
   }
 
+  // The accordion: one group open at a time, or none, as in Settings. Closing
+  // or switching away from a group also backs out of what was pending in it —
+  // a learn still listening behind a closed heading would bind the next press
+  // from any pedal on the board, and nobody could see why.
+  let openSection = $state<MidiSectionId | null>(lastOpenSection);
+  function toggleSection(id: MidiSectionId) {
+    setLearning(null);
+    confirmingClear = null;
+    openSection = lastOpenSection = openSection === id ? null : id;
+  }
+
+  const hintClass =
+    'text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]';
+
   interface ActionRow {
     id: MidiActionId;
     label: string;
   }
 
   interface Section {
+    id: MidiSectionId;
     title: string;
     /** Singular noun for the clear-all prompt: "rig", "scene". */
     noun: string;
     prev: ActionRow;
     next: ActionRow;
-    /** The indexed rows, which are also what the header tally counts. */
+    /** The indexed rows: one per rig or scene position. */
     rows: ActionRow[];
   }
 
@@ -144,6 +172,7 @@
   }));
 
   const rigSection: Section = {
+    id: 'rigs',
     title: 'Rigs',
     noun: 'rig',
     prev: { id: 'rigPrev', label: 'Previous rig' },
@@ -151,6 +180,7 @@
     rows: rigRows,
   };
   const sceneSection: Section = {
+    id: 'scenes',
     title: 'Scenes',
     noun: 'scene',
     prev: { id: 'scenePrev', label: 'Previous scene' },
@@ -190,7 +220,10 @@
   {@const bound = midiBindings[row.id]}
   {@const armed = learning === row.id}
   <div
-    class="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-[.35rem] py-[.1rem] pr-[.15rem] pl-2 hover:bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)]"
+    class={[
+      'group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-[.1rem] pr-[.35rem] pl-[.6rem] hover:bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)]',
+      armed && 'bg-[color-mix(in_srgb,var(--color-accent)_6%,transparent)]',
+    ]}
   >
     <span
       class={[
@@ -227,186 +260,151 @@
   </div>
 {/snippet}
 
-<!-- Rigs and scenes get the identical shape: a titled panel whose two verb rows
-     sit above a hairline, with the indexed rows below it. One bordered box per
-     section rather than loose rows plus a box, so the view reads as two things
-     instead of four stacked fragments. -->
-{#snippet sectionPanel(section: Section)}
-  {@const count = section.rows.filter((row) => midiBindings[row.id]).length}
-  {@const clearable = boundInSection(section)}
-  <section class="flex min-h-0 flex-col" aria-label={`${section.title} bindings`}>
-    <!-- The tally and Clear all share the right end of the title row, and the
-         confirmation takes that same spot: the prompt lands where the click
-         did, and the section it will empty stays titled beside it. -->
-    <div class="flex items-center justify-between gap-3 px-[.15rem] pb-[.4rem]">
-      <h3 class="text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase">
-        {section.title}
-      </h3>
+<!-- Rigs and scenes get the identical shape: one group each, whose heading
+     says how many of its switches are mapped. Open, the two verb rows sit above
+     a hairline, the indexed rows scroll below it in whatever height the panel
+     has, and a foot row carries the how-to and Clear all. -->
+{#snippet sectionGroup(section: Section, icon: typeof StackIcon)}
+  {@const mapped = boundInSection(section)}
+  <SettingsSection
+    label={section.title}
+    {icon}
+    summary={mapped === 0 ? 'None mapped' : `${mapped} mapped`}
+    open={openSection === section.id}
+    fill
+    onToggle={() => toggleSection(section.id)}
+  >
+    <div class="flex-none">
+      {@render actionRow(section.prev)}
+      {@render actionRow(section.next)}
+    </div>
+    <!-- Every bindable position, whether or not a rig or scene exists there
+         yet. A floor of four rows, so the list stays usable when the panel is
+         short; past that the sidebar's own scroller takes over. -->
+    <div
+      class="mt-[.2rem] min-h-[7.5rem] flex-auto overflow-y-auto border-t border-control-edge-hair pt-[.2rem]"
+    >
+      {#each section.rows as row (row.id)}
+        {@render actionRow(row)}
+      {/each}
+    </div>
+    <!-- The confirm takes the foot row it was asked from: the prompt lands where
+         the click did. Wiping a controller someone spent an evening programming
+         is not a thing one stray click should do. -->
+    <div
+      class="flex min-h-[2.1rem] flex-none items-center gap-2 border-t border-control-edge-hair pt-[.2rem] pr-[.35rem] pl-[.6rem]"
+    >
       {#if confirmingClear === section}
-        <div class="flex min-w-0 items-center gap-[.4rem]">
-          <span
-            class="overflow-hidden text-[.6875rem] text-ellipsis whitespace-nowrap text-[color-mix(in_srgb,var(--color-ink)_80%,transparent)]"
-          >
-            Clear {clearable}
-            {section.noun} mapping{clearable === 1 ? '' : 's'}?
-          </span>
-          <Button variant="ghost" size="sm" onclick={() => (confirmingClear = null)}>Cancel</Button>
-          <Button variant="ghost" size="sm" tone="danger" onclick={() => confirmClear(section)}>
-            Clear
-          </Button>
-        </div>
+        <span class="min-w-0 flex-1 truncate text-[.72rem] text-ink/80">
+          Clear {mapped}
+          {section.noun} mapping{mapped === 1 ? '' : 's'}?
+        </span>
+        <Button variant="ghost" size="sm" onclick={() => (confirmingClear = null)}>Cancel</Button>
+        <Button variant="ghost" size="sm" tone="danger" onclick={() => confirmClear(section)}>
+          Clear
+        </Button>
       {:else}
-        <div class="flex min-w-0 items-center gap-[.4rem]">
-          <span
-            class={[
-              'font-mono text-[.6875rem] whitespace-nowrap',
-              count > 0
-                ? 'text-accent'
-                : 'text-[color-mix(in_srgb,var(--color-muted)_60%,transparent)]',
-            ]}
-          >
-            {count}/{section.rows.length}
-          </span>
-          <!-- Kept mounted but disabled with nothing to clear, so the title row
-               keeps its height as the first mapping is learned. -->
-          <Button
-            variant="ghost"
-            size="sm"
-            tone="warn"
-            disabled={clearable === 0}
-            aria-label={`Clear all ${section.noun} mappings`}
-            tip={`Clear all ${section.noun} mappings, including previous and next`}
-            onclick={() => askClear(section)}
-          >
-            Clear all
-          </Button>
-        </div>
+        <span class={['min-w-0 flex-1', hintClass]}>
+          Learn, then press a switch. Click a mapping to clear it.
+        </span>
+        <!-- Kept mounted but disabled with nothing to clear, so the row keeps
+             its shape as the first mapping is learned. -->
+        <Button
+          variant="ghost"
+          size="sm"
+          tone="warn"
+          disabled={mapped === 0}
+          aria-label={`Clear all ${section.noun} mappings`}
+          tip={`Clear all ${section.noun} mappings, including previous and next`}
+          onclick={() => askClear(section)}
+        >
+          Clear all
+        </Button>
       {/if}
     </div>
-    <div
-      class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[.6rem] border border-[color-mix(in_srgb,var(--color-ink)_10%,transparent)] bg-[color-mix(in_srgb,var(--color-ink)_3%,transparent)]"
-    >
-      <div
-        class="flex-none border-b border-[color-mix(in_srgb,var(--color-ink)_10%,transparent)] bg-[color-mix(in_srgb,var(--color-ink)_3%,transparent)] px-[.35rem] py-[.3rem]"
-      >
-        {@render actionRow(section.prev)}
-        {@render actionRow(section.next)}
-      </div>
-      <!-- Each section scrolls its own indexed rows and takes an equal share of
-           whatever height is going: stacked in one column, 26 rig rows would
-           otherwise push the scene section entirely below the fold, and a fixed
-           cap would leave dead space on a tall window. The share and the floor
-           are the grid's job (auto-rows minmax above), so everything from the
-           section down just fills its track. -->
-      <div class="min-h-0 flex-1 overflow-y-auto px-[.35rem] py-[.3rem]">
-        {#each section.rows as row (row.id)}
-          {@render actionRow(row)}
-        {/each}
-      </div>
-    </div>
-  </section>
+  </SettingsSection>
+{/snippet}
+
+{#snippet controllerSummary()}
+  {#if !midiDevicesAvailable}
+    <span class="truncate">From your DAW</span>
+  {:else if devices.length > 0}
+    <span
+      class="size-[.4rem] flex-none rounded-full bg-accent shadow-[0_0_6px_color-mix(in_srgb,var(--color-accent)_calc(60%*var(--glow-k)),transparent)]"
+      aria-hidden="true"
+    ></span>
+    <span class="truncate">{devices[0]}</span>
+    {#if devices.length > 1}
+      <span class="flex-none tabular-nums">+{devices.length - 1}</span>
+    {/if}
+  {:else}
+    <span class="truncate">None detected</span>
+  {/if}
 {/snippet}
 
 <!-- The Escape handler lives on the root so it runs (and stops) before the
      sidebar's window-level Escape un-stages the looper's stage view. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="flex min-h-0 flex-1 flex-col px-3 pt-[.65rem] pb-[.9rem]" onkeydown={handleKeydown}>
-  <!-- Steps first, because every "my pedal does nothing" begins with a
-       controller that never showed up under Inputs — step 1 is the check.
-       The footnote is separated out: it is about other panels, not this one. -->
-  <ol
-    class="flex list-inside list-decimal flex-col gap-[.3rem] text-xs leading-[1.5] text-muted marker:font-medium marker:text-[color-mix(in_srgb,var(--color-ink)_55%,transparent)]"
-  >
-    <!-- Step 1 is about the Inputs strip, so it goes wherever the strip goes. -->
-    {#if midiDevicesAvailable}
-      <li>
-        Check that your controller is listed under <span class="text-ink">Inputs</span> below — if
-        not, plug it in and click <span class="text-ink">Refresh</span>.
-      </li>
-    {/if}
-    <li>
-      Click the <span class="text-ink">Learn</span> button beside the rig or scene you want, then press
-      the switch you want to use.
-    </li>
-    <li>Click a mapped button again to clear it.</li>
-  </ol>
-  <p
-    class="mt-[.55rem] border-l-2 border-[color-mix(in_srgb,var(--color-ink)_14%,transparent)] pl-[.6rem] text-[.7rem] leading-[1.5] text-[color-mix(in_srgb,var(--color-muted)_85%,transparent)]"
-  >
-    Rig and scene switching works in Perform mode. Mapped elsewhere: the tuner and the output mute
-    (hover them in the status bar) and the looper, metronome and song transport (on the tools
-    themselves, in the tools sidebar).
-  </p>
-  <!-- The device strip. A recessed bar, so "what is plugged in" reads as live
-       status rather than as another paragraph. Host-owned devices (the VST3
-       build) leave nothing to list or refresh, so one line says where the
-       MIDI comes from instead. -->
-  {#if !midiDevicesAvailable}
-    <p class="mt-[.9rem] text-xs text-[color-mix(in_srgb,var(--color-muted)_75%,transparent)]">
-      MIDI arrives from your DAW's track routing.
-    </p>
-  {:else}
-    <!-- Header row (label + Refresh) above the list rather than beside it, so
-         the device names get the strip's whole width: squeezed between the
-         two, a name like Linux's "Midi Through Port-0" either ran under
-         Refresh or had to be cut short (issue #28). A name too long even for
-         the full width wraps inside its pill instead of being clipped. -->
-    <div
-      class="mt-[.9rem] flex flex-col gap-[.4rem] rounded-lg border border-[color-mix(in_srgb,var(--color-ink)_10%,transparent)] bg-[color-mix(in_srgb,var(--color-ink)_4%,transparent)] py-[.4rem] pr-[.4rem] pl-[.65rem]"
+<div
+  class="flex min-h-0 flex-1 flex-col gap-[.5rem] px-[.6rem] pt-2 pb-[.6rem]"
+  onkeydown={handleKeydown}
+>
+  <!-- Shrinks rather than grows: closed, it is three headings tall; with Rigs
+       or Scenes open, that group's list gives way to fit the panel. -->
+  <Card class="min-h-0 flex-initial">
+    <!-- The controller first, because every "my pedal does nothing" begins
+         with a controller that never showed up here. Its heading answers that
+         without opening: the first input's name, or that there is none. In a
+         DAW the host owns the devices, so the group says where MIDI comes from
+         instead of listing anything. -->
+    <SettingsSection
+      label="Controller"
+      icon={UsbIcon}
+      summary={controllerSummary}
+      open={openSection === 'controller'}
+      onToggle={() => toggleSection('controller')}
     >
-      <div class="flex items-center justify-between gap-[.6rem]">
-        <span
-          class="text-[.625rem] font-semibold tracking-[.14em] whitespace-nowrap text-muted uppercase"
-          id="midi-inputs-label">Inputs</span
-        >
-        <Button
-          size="sm"
-          onclick={() => engine.refreshMidiDevices()}
-          tip="Re-scan the connected MIDI inputs"
-        >
-          Refresh
-        </Button>
-      </div>
-      <div
-        class="flex min-w-0 flex-wrap items-center gap-[.35rem] pb-[.15rem]"
-        role="status"
-        aria-labelledby="midi-inputs-label"
-      >
-        {#if devices.length > 0}
+      {#if !midiDevicesAvailable}
+        <p class={['px-[.6rem] py-[.35rem]', hintClass]}>
+          MIDI arrives from your DAW's track routing.
+        </p>
+      {:else}
+        <!-- One row per input, the whole width each: a name like Linux's
+             "Midi Through Port-0" wraps rather than being cut (issue #28). -->
+        <div role="status" aria-label="Connected MIDI inputs">
           {#each devices as device (device)}
-            <!-- rounded-xl is a full pill at one line's height and stays a
-                 rounded box if the name wraps to two. -->
-            <span
-              class="inline-flex max-w-full min-w-0 items-center gap-[.35rem] rounded-xl border border-[color-mix(in_srgb,var(--color-accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--color-accent)_8%,transparent)] px-[.55rem] py-[.1rem] text-[.7rem] text-[color-mix(in_srgb,var(--color-ink)_85%,transparent)]"
-            >
+            <div class="flex items-start gap-2 px-[.6rem] py-[.3rem] text-[.8rem] text-ink/85">
               <span
-                class="size-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_6px_color-mix(in_srgb,var(--color-accent)_calc(60%*var(--glow-k)),transparent)]"
+                class="mt-[.4rem] size-1.5 flex-none rounded-full bg-accent shadow-[0_0_6px_color-mix(in_srgb,var(--color-accent)_calc(60%*var(--glow-k)),transparent)]"
                 aria-hidden="true"
               ></span>
               <span class="min-w-0 break-words">{device}</span>
-            </span>
+            </div>
+          {:else}
+            <p class="px-[.6rem] py-[.3rem] text-[.8rem] text-muted">No MIDI inputs detected</p>
           {/each}
-        {:else}
-          <span class="text-xs text-[color-mix(in_srgb,var(--color-muted)_75%,transparent)]"
-            >No MIDI inputs detected</span
-          >
-        {/if}
-      </div>
-    </div>
-  {/if}
-
-  <!-- The mappings. No tuner row here: its binding is learned on the tuner
-       itself (hover the tuner in the status bar), beside the readout it
-       toggles. The panel body does the one scroll for the whole view, so the
-       sections run at their natural length in both layouts. -->
-  <!-- auto-rows minmax(13rem,1fr): stacked, the two sections split the height
-       evenly (1fr of a definite track each) but never go under 13rem — the
-       title row, the two verb rows and four indexed ones. Once both floors are
-       hit the sidebar's own scroller takes over. -->
-  <div
-    class="mt-4 grid min-h-0 flex-1 auto-rows-[minmax(13rem,1fr)] grid-cols-[repeat(auto-fit,minmax(15rem,1fr))] gap-[1.1rem]"
-  >
-    {@render sectionPanel(rigSection)}
-    {@render sectionPanel(sceneSection)}
-  </div>
+        </div>
+        <RowButton
+          class="gap-2 rounded-none text-[.8rem]"
+          tip="Re-scan the connected MIDI inputs"
+          onclick={() => engine.refreshMidiDevices()}
+        >
+          <ArrowsClockwiseIcon size={15} aria-hidden="true" />
+          Refresh
+        </RowButton>
+        <p class={['px-[.6rem] pb-[.2rem]', hintClass]}>
+          Not listed? Plug it in and click Refresh.
+        </p>
+      {/if}
+    </SettingsSection>
+    <!-- No tuner group here: its binding is learned on the tuner itself (hover
+         it in the status bar), beside the readout it toggles. -->
+    {@render sectionGroup(rigSection, StackIcon)}
+    {@render sectionGroup(sceneSection, SquaresFourIcon)}
+  </Card>
+  <!-- About other panels, not this one, so it sits outside the card. -->
+  <p class={['flex-none px-[.15rem]', hintClass]}>
+    Rig and scene switching works in Perform mode. The tuner and the output mute are mapped on
+    themselves in the status bar, and the looper, metronome and song transport on the tools.
+  </p>
 </div>

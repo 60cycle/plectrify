@@ -161,6 +161,10 @@ public:
     // for reaches outside the data root is untouched.
     virtual void handleCreateBackup (const juce::var&) {}
     virtual void handleRestoreBackup (const juce::var&) {}
+    // Restores one of the safety copies a restore or reset took, named by the
+    // id the safetyCopies push gave it — a name, never a path, and only one
+    // that is a copy (Source/backup/SafetyCopies.h).
+    virtual void handleRestoreSafetyCopy (const juce::var&) {}
     // Schedules a reset of the data root (Source/backup/AppReset.h) and
     // restarts the app, which clears it on the way back up. Gated with the two
     // above, and for the same reason.

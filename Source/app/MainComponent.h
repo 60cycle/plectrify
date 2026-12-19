@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "BackupArchive.h"
+#include "SafetyCopies.h"
 #include "HostServices.h"
 #include "InputProbe.h"
 #include "MidiInputManager.h"
@@ -97,6 +98,10 @@ public:
     // and report the outcome on the backupState stream.
     void handleCreateBackup (const juce::var& payload) override;
     void handleRestoreBackup (const juce::var& payload) override;
+    // Puts back one of the safety copies a restore or reset took
+    // (Source/backup/SafetyCopies.h), named by its id. A restore like any
+    // other: same stream, same reload, and a copy of its own first.
+    void handleRestoreSafetyCopy (const juce::var& payload) override;
     // Snapshots the data root, schedules a reset (AppReset.h), starts a new
     // instance and quits; the new one clears the data before reading any of
     // it. Reported on the backupState stream as action "reset", which only
@@ -105,7 +110,8 @@ public:
     // root (DataRootLease.h).
     void handleResetApp (const juce::var& payload) override;
     // Replays what the stream still owes a page that has just booted: the
-    // targets a reset performed at launch could not remove, if any.
+    // list of safety copies, and the targets a reset performed at launch could
+    // not remove, if any.
     void handleRequestBackupState() override;
     // Installing a newer Plectrify from inside the app (Source/update/
     // UpdateInstaller.h): download, verify, run the installer silently and
@@ -129,6 +135,10 @@ private:
         reduces over (see ui/src/lib/engine/backup.ts). */
     void emitBackupState (const juce::String& action, const juce::String& phase,
                           const plectrify::backup::Result& result, const juce::String& detail = {});
+    /** A restore from `source`, with its safety copy, reported on backupState. */
+    void restoreFrom (const juce::File& source);
+    /** One safetyCopies push: every copy, newest first (see backup.ts). */
+    void emitSafetyCopies();
     /** One updateInstallState push (see ui/src/lib/engine/updateInstall.ts). */
     void emitUpdateInstallState (const plectrify::UpdateInstaller::State& state);
     // The device manager broadcasts a change when the audio setup is edited

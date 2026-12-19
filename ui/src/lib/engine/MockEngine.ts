@@ -59,7 +59,7 @@ import {
   type StoredPatch,
 } from './patches';
 import { resolveInstallIds } from './catalogue';
-import { IDLE_BACKUP, type BackupState } from './backup';
+import { IDLE_BACKUP, type BackupState, type SafetyCopy, type SafetyCopyKind } from './backup';
 import type { PluginFormat } from './legacyPlugins';
 import {
   applyThumbnailBatch,
@@ -176,6 +176,26 @@ const WORKING_KEY = 'plectrify.workingRack';
 const LEGACY_HISTORY_KEY = 'plectrify.workingHistory';
 const SETTINGS_KEY = 'plectrify.settings';
 const LOOPER_SESSIONS_KEY = 'plectrify.looperSessions';
+/** The mock's backups folder: the user's backups and the safety copies.
+    Deliberately outside the `plectrify.` prefix, so the mock reset spares it
+    exactly as the engine's reset spares backups/. */
+const SAFETY_COPIES_KEY = 'plectrify-backups';
+/** How many safety copies the engine keeps (SafetyCopies.h, keepCount). The
+    user's own backups are not counted and never dropped. */
+const SAFETY_COPY_LIMIT = 50;
+
+/** The mock's archive: plain JSON of what the app's zip holds. */
+interface MockBackupDocument {
+  format: 'plectrify-backup-mock';
+  rigs: StoredRig[];
+  patches: Record<string, StoredPatch>;
+  workingRack: unknown;
+  settings: unknown;
+}
+
+interface MockSafetyCopy extends SafetyCopy {
+  document: MockBackupDocument;
+}
 
 interface WorkingSnapshot {
   modules: RackModule[];
@@ -1473,9 +1493,9 @@ export class MockEngine implements EngineBridge {
   // The archive here is plain JSON of the four localStorage keys, NOT the zip
   // the app writes, and the two are deliberately not interchangeable: this
   // engine's "disk" is localStorage, so it never could produce the same file.
-  // The browser has no file dialog either, which is why a download and a
-  // hidden file input stand in for the native chooser — the same technique
-  // exportView.ts uses.
+  // Back up writes into the mock's backups folder in localStorage, as the
+  // engine writes into backups/; Restore from file has no native dialog here,
+  // so a hidden file input stands in for it — the technique exportView.ts uses.
   private backup: BackupState = { ...IDLE_BACKUP };
   private backupListeners = new Set<(state: BackupState) => void>();
 
@@ -1571,11 +1591,12 @@ export class MockEngine implements EngineBridge {
   /** The browser's stand-in for the app's reset-and-restart: every key this
       engine keeps in localStorage goes, and a reload plays the part of the
       relaunch — so the setup wizard and the empty first-run rack come back
-      exactly as the real reset brings them. There is no snapshot to take; the
-      mock's backup is a download, and a reset is no time to start one. */
+      exactly as the real reset brings them. A safety copy is taken first, and
+      survives, as the engine's does. */
   private resetting = false;
 
   resetApp(): void {
+    this.takeSafetyCopy('reset');
     this.resetting = true;
     this.setBackupState({ action: 'reset', phase: 'working', error: undefined });
     try {
@@ -1596,29 +1617,13 @@ export class MockEngine implements EngineBridge {
   }
 
   createBackup(): void {
-    this.setBackupState({ action: 'backup', phase: 'choosing', error: undefined });
-
-    const name = `Plectrify backup ${new Date().toISOString().slice(0, 10)}.plectrifybackup`;
-    const document_ = {
-      format: 'plectrify-backup-mock',
-      rigs: this.rigs,
-      patches: this.storedPatches,
-      workingRack: this.snapshot(),
-      settings: this.appSettings,
-    };
-
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(document_, null, 2)], { type: 'application/json' }),
-    );
-    const link = window.document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
-
+    // Straight into the mock's backups folder, as the engine writes into
+    // backups/: no dialog, and the list gains it at the top.
+    this.setBackupState({ action: 'backup', phase: 'working', error: undefined });
+    const id = this.takeSafetyCopy('backup');
     this.setBackupState({
       phase: 'done',
-      path: name,
+      path: id,
       platform: 'mock',
       counts: { rigs: this.rigs.length, patches: Object.keys(this.storedPatches).length },
     });
@@ -1650,23 +1655,13 @@ export class MockEngine implements EngineBridge {
       this.setBackupState({ phase: 'working', path: file.name });
 
       try {
-        const document_ = JSON.parse(await file.text()) as Record<string, unknown>;
+        const document_ = JSON.parse(await file.text()) as MockBackupDocument;
         if (document_.format !== 'plectrify-backup-mock') throw new Error('notBackup');
 
-        this.rigs = (document_.rigs ?? []) as StoredRig[];
-        this.storedPatches = (document_.patches ?? {}) as Record<string, StoredPatch>;
-        this.appSettings = normalizeAppSettings(document_.settings);
-
-        this.persist(RIGS_KEY, this.rigs);
-        this.persist(PATCHES_KEY, this.storedPatches);
-        this.persist(WORKING_KEY, document_.workingRack);
-        this.persist(SETTINGS_KEY, this.appSettings);
-
-        this.setBackupState({
-          phase: 'done',
-          platform: 'mock',
-          counts: { rigs: this.rigs.length, patches: Object.keys(this.storedPatches).length },
-        });
+        // As the engine does: a copy of what is here, taken once the file
+        // has been accepted and before anything is replaced.
+        this.takeSafetyCopy('restore');
+        this.applyMockBackupDocument(document_);
       } catch (error: unknown) {
         this.setBackupState({
           phase: 'failed',
@@ -1676,6 +1671,104 @@ export class MockEngine implements EngineBridge {
     };
 
     input.click();
+  }
+
+  restoreSafetyCopy(id: string): void {
+    const copy = this.loadSafetyCopies().find((c) => c.id === id);
+    if (!copy) {
+      this.setBackupState({ action: 'restore', phase: 'failed', error: 'missingCopy' });
+      return;
+    }
+    this.setBackupState({ action: 'restore', phase: 'working', path: id, error: undefined });
+    // Read before the new copy is taken: the twenty-first would push the
+    // oldest — possibly this one — out of the list.
+    this.takeSafetyCopy('restore');
+    this.applyMockBackupDocument(copy.document);
+  }
+
+  subscribeSafetyCopies(listener: (copies: SafetyCopy[]) => void): () => void {
+    this.safetyCopyListeners.add(listener);
+    listener(this.publicSafetyCopies());
+    return () => this.safetyCopyListeners.delete(listener);
+  }
+
+  revealSafetyCopies(): void {
+    // Nothing to reveal in the browser: the backups live in localStorage.
+  }
+
+  private safetyCopyListeners = new Set<(copies: SafetyCopy[]) => void>();
+
+  private mockBackupDocument(): MockBackupDocument {
+    return {
+      format: 'plectrify-backup-mock',
+      rigs: this.rigs,
+      patches: this.storedPatches,
+      workingRack: this.snapshot(),
+      settings: this.appSettings,
+    };
+  }
+
+  /** Replaces what this engine holds with an archive's and reports `done`;
+      the page's reload does the rest, as it does after the app's restore. */
+  private applyMockBackupDocument(document_: MockBackupDocument): void {
+    this.rigs = document_.rigs ?? [];
+    this.storedPatches = document_.patches ?? {};
+    this.appSettings = normalizeAppSettings(document_.settings);
+
+    this.persist(RIGS_KEY, this.rigs);
+    this.persist(PATCHES_KEY, this.storedPatches);
+    this.persist(WORKING_KEY, document_.workingRack);
+    this.persist(SETTINGS_KEY, this.appSettings);
+
+    this.setBackupState({
+      phase: 'done',
+      platform: 'mock',
+      counts: { rigs: this.rigs.length, patches: Object.keys(this.storedPatches).length },
+    });
+  }
+
+  private loadSafetyCopies(): MockSafetyCopy[] {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAFETY_COPIES_KEY) ?? '[]') as unknown;
+      return Array.isArray(raw) ? (raw as MockSafetyCopy[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private publicSafetyCopies(): SafetyCopy[] {
+    return this.loadSafetyCopies().map(({ id, kind, createdAt, counts }) => ({
+      id,
+      kind,
+      createdAt,
+      counts,
+    }));
+  }
+
+  /** Straight to localStorage rather than through persist(), which a reset in
+      flight silences — and the reset's own copy is taken in exactly that
+      window. */
+  private takeSafetyCopy(kind: SafetyCopyKind): string {
+    const createdAt = new Date().toISOString();
+    const copy: MockSafetyCopy = {
+      id: kind === 'backup' ? `${createdAt} backup` : `${createdAt} before ${kind}`,
+      kind,
+      createdAt,
+      counts: { rigs: this.rigs.length, patches: Object.keys(this.storedPatches).length },
+      document: this.mockBackupDocument(),
+    };
+    // Only the safety copies are capped; the user's own backups all stay.
+    let safety = 0;
+    const copies = [copy, ...this.loadSafetyCopies()].filter(
+      (c) => c.kind === 'backup' || ++safety <= SAFETY_COPY_LIMIT,
+    );
+    try {
+      localStorage.setItem(SAFETY_COPIES_KEY, JSON.stringify(copies));
+    } catch {
+      // Storage full: the mock goes on without its copy rather than refusing.
+    }
+    for (const listener of this.safetyCopyListeners) listener(this.publicSafetyCopies());
+    return copy.id;
   }
 
   standbyCommand(action: 'wake' | 'sleep' | 'activity'): void {

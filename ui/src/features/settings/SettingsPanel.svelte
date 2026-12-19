@@ -1,26 +1,47 @@
+<script lang="ts" module>
+  /** The groups of the Settings accordion that open in place. MIDI is not one:
+      it is a link to a view of its own. */
+  export type SettingsSectionId =
+    'audio' | 'standby' | 'plugins' | 'appearance' | 'background' | 'tone3000' | 'backup';
+
+  /** Which group was open when the panel last closed, so Settings reopens
+      where it was left for the rest of the session. Module state, not a
+      setting: it is where the user was looking, not a preference. */
+  let lastOpenSection: SettingsSectionId | null = null;
+</script>
+
 <script lang="ts">
   import {
     ArchiveIcon,
     ArrowCounterClockwiseIcon,
     CameraIcon,
     StopIcon,
+    CaretRightIcon,
     CaretLeftIcon,
+    CloudArrowDownIcon,
     EraserIcon,
     EyeSlashIcon,
+    FolderOpenIcon,
     FolderPlusIcon,
     MinusIcon,
+    MoonIcon,
+    PaintBrushIcon,
     PianoKeysIcon,
     PlugIcon,
     PlusIcon,
+    PuzzlePieceIcon,
     SlidersHorizontalIcon,
     XIcon,
   } from 'phosphor-svelte';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import BackgroundCard from './BackgroundCard.svelte';
+  import SettingsSection from './SettingsSection.svelte';
+  import menu from '../../lib/components/optionsMenu.module.css';
   import { slide } from 'svelte/transition';
   import type { EngineBridge } from '../../lib/engine/EngineBridge';
   import type {
     AppSettings,
+    AudioDevicesState,
     HostCapabilities,
     MidiTrigger,
     Tone3000Architecture,
@@ -55,19 +76,25 @@
     UI_SCALE_STEP,
   } from '../../lib/engine/appSettings';
   import {
-    backupFileName,
     describeBackupError,
+    describePutBack,
     describeRestoreOutcome,
+    describeSafetyCopy,
+    describeSafetyCopyKind,
+    formatSafetyCopyAge,
+    formatSafetyCopyTime,
     IDLE_BACKUP,
     platformSlug,
     type BackupState,
+    type SafetyCopy,
   } from '../../lib/engine/backup';
   import { createReveal } from '../../lib/components/reveal.svelte';
   import Card from '../../lib/components/Card.svelte';
+  import IconButton from '../../lib/components/IconButton.svelte';
+  import { fileManagerName } from '../../lib/platform';
   import DropOverlay from '../../lib/components/DropOverlay.svelte';
   import CardRow from '../../lib/components/CardRow.svelte';
   import InlineConfirmRow from '../../lib/components/InlineConfirmRow.svelte';
-  import MenuCheckbox from '../../lib/components/MenuCheckbox.svelte';
   import RowButton from '../../lib/components/RowButton.svelte';
   import Select from '../../lib/components/Select.svelte';
   import SegmentedControl from '../../lib/components/SegmentedControl.svelte';
@@ -124,6 +151,56 @@
     midiLearning = $bindable(false),
   }: Props = $props();
 
+  // The accordion: one group open at a time, or none. Opening one closes the
+  // other, so the panel never grows past a single group's worth of rows.
+  let openSection = $state<SettingsSectionId | null>(lastOpenSection);
+  function setOpenSection(next: SettingsSectionId | null) {
+    openSection = lastOpenSection = next;
+  }
+  const toggleSection = (id: SettingsSectionId) => setOpenSection(openSection === id ? null : id);
+
+  /** Shared text styles: the grey line under a group of rows, and the small
+      caps that name a block inside an open group. */
+  const hintClass =
+    'px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]';
+  const subheadClass =
+    'px-[.6rem] pt-[.5rem] pb-[.2rem] text-[.6rem] font-semibold tracking-[.14em] text-muted uppercase';
+
+  // Audio's summary names the device. The state is pushed on every change but
+  // only requested by the wizard, so the panel asks once when it opens — the
+  // same request/re-push contract as the plugin folders below.
+  let audioDevices = $state.raw<AudioDevicesState | null>(null);
+  onMount(() =>
+    engine.subscribeAudioDevices((state) => {
+      // The replay before any push is the empty placeholder: not a device
+      // that failed to open, so it must not read as one.
+      if (state.open || state.drivers.length > 0) audioDevices = state;
+    }),
+  );
+  onMount(() => {
+    if (capabilities.audioDevices) engine.refreshAudioDevices();
+  });
+  const audioSummary = $derived(
+    !audioDevices
+      ? ''
+      : audioDevices.open
+        ? audioDevices.inputDevice || audioDevices.outputDevice || audioDevices.driver
+        : 'No device',
+  );
+
+  const midiBindingCount = $derived(Object.keys(appSettings.midiBindings).length);
+  const midiSummary = $derived(
+    midiBindingCount === 0
+      ? 'No bindings'
+      : `${midiBindingCount} ${midiBindingCount === 1 ? 'binding' : 'bindings'}`,
+  );
+
+  const themeLabel = $derived(
+    THEME_CHOICES.find(
+      (choice) => choice.theme === appSettings.theme && choice.style === appSettings.themeStyle,
+    )?.label ?? '',
+  );
+
   /** Clamp and round to the 0.05 grid the engine normalizes to — otherwise
       repeated ± clicks accumulate float error until the echo corrects them. */
   const scaleSetter = (key: 'rackZoom' | 'uiScale', min: number, max: number) => (next: number) => {
@@ -156,14 +233,20 @@
     value: String(db),
     label: `${db} dB`,
   }));
+  const uid = $props.id();
+  const standbyHintId = `${uid}-standby-hint`;
   const deepEnabled = $derived(appSettings.standbyDeepAfterMinutes > 0);
+  const lightDelayLabel = $derived(
+    lightDelayOptions.find((o) => o.value === String(appSettings.standbyLightAfterMinutes))
+      ?.label ?? `${appSettings.standbyLightAfterMinutes} min`,
+  );
 
   /** How long a finished restore's line stays up before the page reloads. Long
       enough to read one sentence, short enough that nobody wonders whether the
       app has hung. */
   const RESTORE_READ_MS = 1600;
 
-  // Auto standby's rows appear and disappear with one checkbox — the same
+  // Auto standby's rows appear and disappear with one switch — the same
   // progressive disclosure the tool panels use, so it borrows their motion.
   const reveal = createReveal();
 
@@ -178,6 +261,36 @@
   // honest picture: nothing is blocked until the OS file dialog opens.
   let backup = $state<BackupState>({ ...IDLE_BACKUP });
   let confirmRestore = $state(false);
+
+  // The backups folder: what Back up now writes, and the safety copy every
+  // restore and reset takes first, newest first — so the top row is the undo
+  // of whatever happened last. Listed here so any of them can be put back; on
+  // disk they sit in a folder every OS hides, which the folder button opens.
+  // Collapsed to one summary row by default: most visits to Settings are not
+  // about them.
+  let safetyCopies = $state.raw<SafetyCopy[]>([]);
+  // The clock the summary's "2 min ago" reads. Refreshed with every list push
+  // and on a slow tick while the panel is open, so the age never goes stale.
+  let now = $state(Date.now());
+  onMount(() =>
+    engine.subscribeSafetyCopies((copies) => {
+      safetyCopies = copies;
+      now = Date.now();
+    }),
+  );
+  onMount(() => {
+    const tick = setInterval(() => (now = Date.now()), 30_000);
+    return () => clearInterval(tick);
+  });
+  let copiesOpen = $state(false);
+  /** The archive whose row is showing its confirm, or null. One at a time. */
+  let confirmCopy = $state<string | null>(null);
+  const copyIcon = (copy: SafetyCopy) =>
+    copy.kind === 'backup'
+      ? ArchiveIcon
+      : copy.kind === 'reset'
+        ? EraserIcon
+        : ArrowCounterClockwiseIcon;
   /** The folder whose Remove row is showing its confirm, or null. One at a
       time: opening another closes the first, like the delete rows elsewhere. */
   let confirmRemoveFolder = $state<string | null>(null);
@@ -207,10 +320,25 @@
   const carriesPlugin = (e: DragEvent) =>
     e.dataTransfer?.types.includes(HIDE_PLUGIN_DRAG_TYPE) ?? false;
 
-  function onWindowDragStart(e: DragEvent) {
+  /** The group that was open before a plugin drag opened Plugins, so a drag
+      that ends anywhere else puts the panel back as it was. `undefined` when
+      the drag opened nothing. */
+  let openBeforeDrag: SettingsSectionId | null | undefined;
+
+  async function onWindowDragStart(e: DragEvent) {
     hideDragActive = carriesPlugin(e);
+    if (!hideDragActive) return;
+    // The target lives in the Plugins group, so the drag opens it: a drop
+    // target behind a closed heading is no target at all.
+    if (openSection !== 'plugins') {
+      openBeforeDrag = openSection;
+      setOpenSection('plugins');
+    }
     // The panel scrolls, and a highlight nobody can see highlights nothing.
-    if (hideDragActive) hiddenCardEl?.scrollIntoView({ block: 'nearest' });
+    // Once now, and once more after the group has finished sliding open.
+    await tick();
+    hiddenCardEl?.scrollIntoView({ block: 'nearest' });
+    setTimeout(() => hiddenCardEl?.scrollIntoView({ block: 'nearest' }), 200);
   }
 
   /** The hide lands here rather than at the drop. It takes the chip out of the
@@ -223,6 +351,10 @@
     hideDragOver = false;
     if (pendingHide)
       onSetAppSettings({ hiddenPlugins: hidePlugin(appSettings.hiddenPlugins, pendingHide) });
+    // Dropped here: stay open on the list it landed in. Anywhere else: the
+    // drag was not about Settings, so the panel goes back to how it was.
+    else if (openBeforeDrag !== undefined) setOpenSection(openBeforeDrag);
+    openBeforeDrag = undefined;
     pendingHide = null;
   }
 
@@ -249,6 +381,26 @@
   );
   const allPictures = $derived(batchTargets(plugins, appSettings.hiddenPlugins, thumbnails, 'all'));
   const pictureBatch = $derived(thumbnails.batch);
+  /** Which picture of the run is being taken now, counting from 1. */
+  const batchPosition = $derived(
+    Math.min(
+      pictureBatch.captured + pictureBatch.failed + pictureBatch.skipped + 1,
+      pictureBatch.total,
+    ),
+  );
+  const pluginsSummary = $derived.by(() => {
+    if (pictureBatch.running) return `Pictures ${batchPosition} of ${pictureBatch.total}`;
+    const folders = pluginFolders.length;
+    const hidden = appSettings.hiddenPlugins.length;
+    return (
+      [
+        folders > 0 && `${folders} ${folders === 1 ? 'folder' : 'folders'}`,
+        hidden > 0 && `${hidden} hidden`,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'Standard folders'
+    );
+  });
   let confirmRetakeAll = $state(false);
   onMount(() =>
     engine.subscribeBackup((state) => {
@@ -281,15 +433,27 @@
   const statusLine = $derived.by(() => {
     if (backup.action === 'reset')
       return 'Rigs, patches, songs and settings, in one file. Plugins and downloaded captures are not included.';
-    if (backup.phase === 'choosing')
-      return backup.action === 'backup' ? 'Choose where to save it…' : 'Choose a backup…';
+    if (backup.phase === 'choosing') return 'Choose a backup…';
     if (backup.phase === 'working')
-      return backup.action === 'backup' ? 'Writing the backup…' : 'Restoring…';
+      return backup.action === 'backup' ? 'Backing up…' : 'Restoring…';
     if (backup.phase === 'failed') return describeBackupError(backup.error);
     if (restored) return describeRestoreOutcome(backup, platformSlug(platform)) + ' Reloading…';
-    if (backup.action === 'backup' && backup.phase === 'done')
-      return `Saved as ${backupFileName(backup.path)}`;
+    if (backup.action === 'backup' && backup.phase === 'done') {
+      const { rigs, patches } = backup.counts;
+      return `Backed up ${rigs} ${rigs === 1 ? 'rig' : 'rigs'} and ${patches} ${patches === 1 ? 'patch' : 'patches'}.`;
+    }
     return 'Rigs, patches, songs and settings, in one file. Plugins and downloaded captures are not included.';
+  });
+
+  /** The Backup heading: what is going on, or when the last backup was made
+      — the one fact worth knowing without opening the group. */
+  const backupSummary = $derived.by(() => {
+    if (backup.action !== 'reset') {
+      if (busy) return statusLine;
+      if (backup.phase === 'failed') return 'Failed';
+    }
+    const newest = safetyCopies.find((copy) => copy.kind === 'backup');
+    return newest ? formatSafetyCopyAge(newest, now) : 'None yet';
   });
 
   // And taken at once if the panel closes before that pause is up, rather than
@@ -320,7 +484,7 @@
       onclick={onBackToMain}
     >
       <CaretLeftIcon size={14} aria-hidden="true" />
-      MIDI settings
+      MIDI
     </button>
     <MidiSettingsPanel
       {engine}
@@ -332,308 +496,15 @@
     />
   </div>
 {:else}
-  <!-- Cards, not ruled sections: one surface per group of settings, the card's
-       own border doing the separating. Same language as the looper. -->
+  <!-- One accordion: every group of settings is a single heading that says
+       what it is set to, and opens in place, one at a time. Closed, the panel
+       is a short list of answers that fits without scrolling; the one group
+       someone came to change opens where it stands. -->
   <div class="flex flex-col gap-[.5rem] px-[.6rem] pt-2 pb-[.6rem]">
-    <Card>
-      <!-- First, and named for the question rather than for the panel: this is
-           the one every player has to answer, and the row below is the one only
-           some of them ever need. In a DAW neither exists — the host owns the
-           audio device — while MIDI settings stay: bindings still work there. -->
-      {#if capabilities.audioDevices}
-        <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={onOpenSetup}>
-          <PlugIcon size={15} aria-hidden="true" />
-          Audio setup…
-        </RowButton>
-        <RowButton
-          class="gap-2 rounded-none text-[.8rem]"
-          onclick={() => engine.openAudioSettings()}
-        >
-          <SlidersHorizontalIcon size={15} aria-hidden="true" />
-          Advanced audio…
-        </RowButton>
-      {/if}
-      <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={onShowMidi}>
-        <PianoKeysIcon size={15} aria-hidden="true" />
-        MIDI settings…
-      </RowButton>
-    </Card>
-    <!-- Auto Standby. Named after the amp switch it behaves like, and off by
-         default: nothing may silence or unload a rig on stage unless the user
-         asked for it.
-
-         One toggle over three uniform rows. Unloading is a delay like the
-         others with "Never" as its off value — which is exactly how the
-         setting is stored — so it needs no checkbox of its own, and the list
-         stays flat. The rows are dropped rather than dimmed when the toggle
-         is off: three delays that govern nothing are noise, and their
-         appearing *is* the feedback that the toggle took — which is why they
-         slide rather than snap, so the eye follows the card growing instead of
-         having to re-find what changed.
-
-         Whole card gated away in a DAW: suspension is the host's business
-         (offline render, freeze), and controls that govern nothing are noise. -->
-    {#if capabilities.autoStandby}
-      <Card>
-        <div>
-          <MenuCheckbox
-            checked={appSettings.standbyEnabled}
-            label="Auto standby"
-            onChange={(checked) => onSetAppSettings({ standbyEnabled: checked })}
-          />
-          <p
-            class="mt-[-.15rem] pt-0 pr-[.6rem] pb-[.4rem] pl-[1.95rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-          >
-            Saves CPU and RAM while the guitar is quiet.
-          </p>
-        </div>
-
-        {#if appSettings.standbyEnabled}
-          <div transition:slide={reveal.slide()}>
-            <CardRow label="Suspend after" class="font-sans text-[.8rem] font-medium">
-              <Select
-                options={lightDelayOptions}
-                value={String(appSettings.standbyLightAfterMinutes)}
-                filterable={false}
-                size="sm"
-                variant="plain"
-                class="h-[1.65rem] min-w-[5.5rem]"
-                aria-label="Suspend the rig after"
-                onSelect={(value) => onSetAppSettings({ standbyLightAfterMinutes: Number(value) })}
-              />
-            </CardRow>
-            <CardRow label="Wake above" class="font-sans text-[.8rem] font-medium">
-              <Select
-                options={thresholdOptions}
-                value={String(appSettings.standbyWakeThresholdDb)}
-                filterable={false}
-                size="sm"
-                variant="plain"
-                class="h-[1.65rem] min-w-[5.5rem]"
-                aria-label="Wake when the input rises above"
-                onSelect={(value) => onSetAppSettings({ standbyWakeThresholdDb: Number(value) })}
-              />
-            </CardRow>
-            <CardRow label="Unload plugins" class="font-sans text-[.8rem] font-medium">
-              <Select
-                options={deepDelayOptions}
-                value={String(appSettings.standbyDeepAfterMinutes)}
-                filterable={false}
-                size="sm"
-                variant="plain"
-                class="h-[1.65rem] min-w-[5.5rem]"
-                aria-label="Unload the plugins after"
-                onSelect={(value) => onSetAppSettings({ standbyDeepAfterMinutes: Number(value) })}
-              />
-            </CardRow>
-            <!-- Shown only once unloading is actually on: it is the one part of
-               this feature with a cost, and the default state stays clean. -->
-            {#if deepEnabled}
-              <p
-                class="mt-[-.25rem] px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-                transition:slide={reveal.slide()}
-              >
-                Waking then reloads the rig, which takes a moment.
-              </p>
-            {/if}
-          </div>
-        {/if}
-      </Card>
-    {/if}
-    <!-- Plugin folders. The engine already searches the standard folders of
-         this OS; this is for everything an installer put elsewhere. The page
-         names no path in either direction: Add opens the OS folder picker on
-         the engine's side, and Remove hands back a path the engine pushed.
-         Not capability-gated — a DAW-hosted Plectrify loads plugins too, and
-         the folder list is shared through the data root like everything else. -->
-    <Card>
-      <p
-        class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
-      >
-        Plugin folders
-      </p>
-      {#each pluginFolders as folder (folder)}
-        {#if confirmRemoveFolder === folder}
-          <InlineConfirmRow
-            message={`Stop searching "${folderName(folder)}"? Its plugins leave the drawer.`}
-            confirmLabel="Remove"
-            onConfirm={() => {
-              confirmRemoveFolder = null;
-              engine.removePluginFolder(folder);
-            }}
-            onCancel={() => (confirmRemoveFolder = null)}
-          />
-        {:else}
-          <div class="flex items-center gap-1 py-0.5 pr-1 pl-[.6rem]" title={folder}>
-            <span class="min-w-0 flex-1 truncate font-mono text-[.72rem] text-ink/80">
-              {folder}
-            </span>
-            <ToolbarButton
-              size="sm"
-              iconOnly
-              label={`Remove folder ${folderName(folder)}`}
-              onclick={() => (confirmRemoveFolder = folder)}
-            >
-              <XIcon size={13} weight="bold" />
-            </ToolbarButton>
-          </div>
-        {/if}
-      {/each}
-      <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={() => engine.addPluginFolder()}>
-        <FolderPlusIcon size={15} aria-hidden="true" />
-        Add folder…
-      </RowButton>
-      <p
-        class="px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-      >
-        {pluginFolders.length === 0
-          ? 'Plectrify looks in the standard plugin folders for your OS. Add any other folder your plugins live in.'
-          : folderHint}
-      </p>
-    </Card>
-    <!-- Hidden plugins: the list a drawer plugin chip is dragged onto, and the one
-         way back. So hiding is only on offer while Settings is open, and costs the
-         drawer no control of its own. Bringing one back is undone as cheaply as it
-         was done, so no confirm. Entries print from what is stored rather than from
-         the plugin list, so one whose plugin has since been uninstalled can still
-         be taken off. Not capability-gated, for the same reason as the folders. -->
-    <div class="relative" bind:this={hiddenCardEl}>
-      <Card>
-        <p
-          class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
-        >
-          Hidden plugins
-        </p>
-        <!-- Only the rows give way, so the title and the hint stay in sight however
-             much a scan found that nobody wants in a guitar chain. -->
-        <div class="max-h-36 overflow-y-auto">
-          {#each appSettings.hiddenPlugins as plugin (pluginIdentityKey(plugin.name, plugin.format))}
-            <div class="flex items-center gap-1 py-0.5 pr-1 pl-[.6rem]" title={plugin.name}>
-              <span class="min-w-0 flex-1 truncate text-[.8rem] text-ink/80">{plugin.name}</span>
-              {#if plugin.format === 'legacy' && legacyExtension}
-                <span
-                  class="flex-none rounded-sm border border-ink/15 px-1 font-mono text-[.6rem] leading-[1.3] text-muted"
-                  >{legacyExtension}</span
-                >
-              {/if}
-              <ToolbarButton
-                size="sm"
-                iconOnly
-                label={`Show ${plugin.name} in the drawer again`}
-                onclick={() =>
-                  onSetAppSettings({
-                    hiddenPlugins: showPlugin(appSettings.hiddenPlugins, plugin),
-                  })}
-              >
-                <XIcon size={13} weight="bold" />
-              </ToolbarButton>
-            </div>
-          {/each}
-        </div>
-        <p
-          class="px-[.6rem] pt-1 pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-        >
-          Drag a plugin here from the drawer to hide it. Rigs and patches using it keep working.
-        </p>
-      </Card>
-      {#if hideDragActive}
-        <DropOverlay
-          over={hideDragOver}
-          style="--drop-overlay-radius: var(--radius-control-lg)"
-          ondragenter={() => (hideDragOver = true)}
-          ondragleave={() => (hideDragOver = false)}
-          ondragover={(e) => e.preventDefault()}
-          ondrop={onHideDrop}
-        >
-          <EyeSlashIcon size={13} weight="bold" />
-          Hide
-        </DropOverlay>
-      {/if}
-    </div>
-    <!-- Plugin pictures: the drawer's pictures, taken in one run rather than
-         one editor at a time. Each plugin is loaded and its editor shown for a
-         moment, so the card says so before anyone starts it, and a run can be
-         stopped. Standalone only (HostCapabilities.thumbnailBatch): in a DAW a
-         plugin whose editor crashes takes the session with it. -->
-    {#if capabilities.thumbnailBatch}
-      <Card>
-        <p
-          class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
-        >
-          Plugin pictures
-        </p>
-        {#if pictureBatch.running}
-          <div class="flex items-center gap-2 py-0.5 pr-1 pl-[.6rem]">
-            <span class="min-w-0 flex-1 truncate text-[.8rem] text-ink/80" role="status">
-              {pictureBatch.stopped
-                ? 'Stopping…'
-                : `${Math.min(
-                    pictureBatch.captured + pictureBatch.failed + pictureBatch.skipped + 1,
-                    pictureBatch.total,
-                  )} of ${pictureBatch.total}${pictureBatch.current ? `: ${pictureBatch.current}` : ''}`}
-            </span>
-            <ToolbarButton
-              size="sm"
-              label="Stop"
-              disabled={pictureBatch.stopped}
-              onclick={() => engine.stopPluginThumbnailBatch()}
-            >
-              <StopIcon size={13} weight="bold" />
-              Stop
-            </ToolbarButton>
-          </div>
-        {:else if confirmRetakeAll}
-          <InlineConfirmRow
-            message={`Retake all ${allPictures.length} pictures? Images you chose are replaced too.`}
-            confirmLabel="Retake"
-            onConfirm={() => {
-              confirmRetakeAll = false;
-              engine.captureAllPluginThumbnails(allPictures);
-            }}
-            onCancel={() => (confirmRetakeAll = false)}
-          />
-        {:else}
-          <RowButton
-            class="gap-2 rounded-none text-[.8rem]"
-            disabled={missingPictures.length === 0}
-            onclick={() => engine.captureAllPluginThumbnails(missingPictures)}
-          >
-            <CameraIcon size={15} aria-hidden="true" />
-            {missingPictures.length === 0
-              ? 'Every plugin has a picture'
-              : `Take missing pictures (${missingPictures.length})`}
-          </RowButton>
-          <RowButton
-            class="gap-2 rounded-none text-[.8rem]"
-            disabled={allPictures.length === 0}
-            onclick={() => (confirmRetakeAll = true)}
-          >
-            <ArrowCounterClockwiseIcon size={15} aria-hidden="true" />
-            Retake all pictures ({allPictures.length})
-          </RowButton>
-        {/if}
-        <p
-          class="px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-        >
-          {#if pictureBatch.finished && !pictureBatch.running}
-            {describeBatchOutcome(pictureBatch)}
-          {:else}
-            Each plugin opens in its own window for about two seconds. Keep those windows uncovered
-            until the run ends.
-          {/if}
-          {#if pictureBatch.crashed.length > 0}
-            Skipped because Plectrify closed while their editor was open: {pictureBatch.crashed.join(
-              ', ',
-            )}. Taking one's picture from its module brings it back.
-          {/if}
-        </p>
-      </Card>
-    {/if}
     <!-- Still the fused −/readout/+ group, so the readout stays the click
          that returns to 100%. One shape for both scales: the rack's zoom and
-         the chrome's (toolbar + sidebar + status bar as one setting). The
-         card's header carries the "zoom", so the rows just name the target;
-         `name` is the full spoken phrase for screen readers and tooltips. -->
+         the chrome's (toolbar + sidebar + status bar as one setting). `name`
+         is the full spoken phrase for screen readers and tooltips. -->
     {#snippet scaleRow(
       label: string,
       name: string,
@@ -677,187 +548,614 @@
       </CardRow>
     {/snippet}
     <Card>
-      <p
-        class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
-      >
-        Zoom
-      </p>
-      {@render scaleRow(
-        'Rack',
-        'rack zoom',
-        appSettings.rackZoom,
-        MIN_RACK_ZOOM,
-        MAX_RACK_ZOOM,
-        RACK_ZOOM_STEP,
-        setRackZoom,
-      )}
-      {@render scaleRow(
-        'Interface',
-        'interface zoom',
-        appSettings.uiScale,
-        MIN_UI_SCALE,
-        MAX_UI_SCALE,
-        UI_SCALE_STEP,
-        setUiScale,
-      )}
-      <!-- One choice of four rather than two controls: the themes are named
-           as a whole (Classic dark, Modern light), and a dropdown keeps the
-           names readable in the panel's width, where four segments would not. -->
-      <CardRow label="Theme" class="font-sans text-[.8rem] font-medium">
-        <Select
-          options={[...THEME_CHOICES]}
-          value={`${appSettings.themeStyle}-${appSettings.theme}`}
-          filterable={false}
-          size="sm"
-          variant="plain"
-          class="h-[1.65rem] min-w-[7.5rem]"
-          aria-label="Theme"
-          onSelect={setTheme}
-        />
-      </CardRow>
-    </Card>
-    <!-- Pictures on the module cards (#84): a TONE3000 tone's photo, or the
-         plugin's drawer picture. Per module lets each module's own menu
-         decide; Show all and Hide all override every module without changing
-         what it chose, so Per module brings those choices back. A card of its
-         own with the choice at full width: three two-word options beside a
-         row label wrapped onto two lines and cut the label short. -->
-    <Card>
-      <p
-        class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
-      >
-        Rack pictures
-      </p>
-      <div class="px-[.6rem] py-[.35rem]">
-        <SegmentedControl
-          label="Rack pictures"
-          fill
-          value={appSettings.rackPictures}
-          options={[
-            { value: 'perModule', label: 'Per module', class: 'whitespace-nowrap' },
-            { value: 'showAll', label: 'Show all', class: 'whitespace-nowrap' },
-            { value: 'hideAll', label: 'Hide all', class: 'whitespace-nowrap' },
-          ]}
-          onSelect={(value) => onSetAppSettings({ rackPictures: value })}
-        />
-      </div>
-      <p
-        class="px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-      >
-        Per module lets each module's menu decide. Show all and Hide all override it.
-      </p>
-    </Card>
-    <!-- What sits behind the rack (issue #92): beside Rack pictures, since
-         both are about how the rack looks. -->
-    <BackgroundCard {engine} {appSettings} {onSetAppSettings} />
-    <!-- TONE3000's Select flow lists one model architecture at a time, so a
-         tone only ever published as A1 or Custom cannot be found while
-         browsing for A2. Here
-         rather than beside each Browse button because it is a standing
-         preference, not a per-trip choice — and there are several Browse
-         buttons. Takes effect on the next Browse: the engine rebuilds the
-         window, since an open one is already showing the other catalogue. -->
-    <Card>
-      <p
-        class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
-      >
-        TONE3000
-      </p>
-      <CardRow label="Browse models" class="font-sans text-[.8rem] font-medium">
-        <SegmentedControl
-          label="TONE3000 model architecture"
-          value={appSettings.tone3000Architecture}
-          options={TONE3000_ARCHITECTURES.map((value) => ({
-            value,
-            label: ARCHITECTURE_LABELS[value],
-            tip: ARCHITECTURE_TIPS[value],
-          }))}
-          onSelect={(value) => onSetAppSettings({ tone3000Architecture: value })}
-        />
-      </CardRow>
-      <p
-        class="mt-[-.15rem] px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-      >
-        A1 finds older captures that were never published as A2, Custom those trained on a
-        non-standard network.
-      </p>
-    </Card>
-    <!-- Backup. At the bottom, with Reset under it, because they are the
-         cards nobody opens Settings to reach until the day they need them —
-         and the only ones that can undo everything above them.
+      <!-- First, and named for the question rather than for the dialog: this
+           is the one every player has to answer. In a DAW it does not exist —
+           the host owns the audio device — while MIDI stays: bindings still
+           work there. -->
+      {#if capabilities.audioDevices}
+        <SettingsSection
+          label="Audio"
+          icon={PlugIcon}
+          summary={audioSummary}
+          warn={audioDevices !== null && !audioDevices.open}
+          open={openSection === 'audio'}
+          onToggle={() => toggleSection('audio')}
+        >
+          <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={onOpenSetup}>
+            <PlugIcon size={15} aria-hidden="true" />
+            Audio setup…
+          </RowButton>
+          <RowButton
+            class="gap-2 rounded-none text-[.8rem]"
+            onclick={() => engine.openAudioSettings()}
+          >
+            <SlidersHorizontalIcon size={15} aria-hidden="true" />
+            Advanced audio…
+          </RowButton>
+        </SettingsSection>
+      {/if}
+      <!-- A link, not a toggle: the binding tables need the panel's full
+           height, so MIDI keeps a view of its own. -->
+      <SettingsSection
+        label="MIDI"
+        icon={PianoKeysIcon}
+        summary={midiSummary}
+        onToggle={onShowMidi}
+      />
+      <!-- Auto Standby. Named after the amp switch it behaves like, and off by
+           default: nothing may silence or unload a rig on stage unless the user
+           asked for it.
 
-         Gated away in a DAW: a session's rack rides the project document, so
-         an archive of the *global* rigs and settings is not what that session
-         owns, and a restore would replace them under every other instance at
-         once. -->
-    {#if capabilities.backup}
-      <Card>
-        <p
-          class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
+           One switch over three uniform rows. Unloading is a delay like the
+           others with "Never" as its off value — which is exactly how the
+           setting is stored — so it needs no switch of its own. The rows are
+           dropped rather than dimmed when the switch is off: three delays that
+           govern nothing are noise, and their appearing *is* the feedback that
+           the switch took.
+
+           Gated away in a DAW: suspension is the host's business (offline
+           render, freeze), and controls that govern nothing are noise. -->
+      {#if capabilities.autoStandby}
+        {#snippet standbySummary()}
+          {#if appSettings.standbyEnabled}
+            <span
+              class="size-[.4rem] flex-none rounded-full bg-accent shadow-[0_0_6px_var(--color-accent)]"
+              aria-hidden="true"
+            ></span>
+            <span class="truncate">After {lightDelayLabel}</span>
+          {:else}
+            <span class="truncate">Off</span>
+          {/if}
+        {/snippet}
+        <SettingsSection
+          label="Auto standby"
+          icon={MoonIcon}
+          summary={standbySummary}
+          open={openSection === 'standby'}
+          onToggle={() => toggleSection('standby')}
         >
-          Backup
-        </p>
-        <RowButton
-          class="gap-2 rounded-none text-[.8rem]"
-          disabled={busy}
-          onclick={() => engine.createBackup()}
-        >
-          <ArchiveIcon size={15} aria-hidden="true" />
-          Back up…
+          <button
+            type="button"
+            role="switch"
+            aria-checked={appSettings.standbyEnabled}
+            aria-label="Auto standby"
+            aria-describedby={standbyHintId}
+            class="flex w-full cursor-pointer items-center gap-3 px-[.6rem] py-[.4rem] text-left outline-none [transition:var(--ctl-transition)] hover:bg-control-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+            onclick={() => onSetAppSettings({ standbyEnabled: !appSettings.standbyEnabled })}
+          >
+            <span class="flex min-w-0 flex-1 flex-col gap-[.1rem]">
+              <!-- The heading already names the feature; this row is its on/off. -->
+              <span class="text-[.8rem] font-medium text-control-body">On</span>
+              <span
+                id={standbyHintId}
+                class="text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
+              >
+                Saves CPU and RAM while the guitar is quiet.
+              </span>
+            </span>
+            <span class={menu.switch} aria-hidden="true"></span>
+          </button>
+          {#if appSettings.standbyEnabled}
+            <div transition:slide={reveal.slide()}>
+              <CardRow label="Suspend after" class="font-sans text-[.8rem] font-medium">
+                <Select
+                  options={lightDelayOptions}
+                  value={String(appSettings.standbyLightAfterMinutes)}
+                  filterable={false}
+                  size="sm"
+                  variant="plain"
+                  class="h-[1.65rem] min-w-[5.5rem]"
+                  aria-label="Suspend the rig after"
+                  onSelect={(value) =>
+                    onSetAppSettings({ standbyLightAfterMinutes: Number(value) })}
+                />
+              </CardRow>
+              <CardRow label="Wake above" class="font-sans text-[.8rem] font-medium">
+                <Select
+                  options={thresholdOptions}
+                  value={String(appSettings.standbyWakeThresholdDb)}
+                  filterable={false}
+                  size="sm"
+                  variant="plain"
+                  class="h-[1.65rem] min-w-[5.5rem]"
+                  aria-label="Wake when the input rises above"
+                  onSelect={(value) => onSetAppSettings({ standbyWakeThresholdDb: Number(value) })}
+                />
+              </CardRow>
+              <CardRow label="Unload plugins" class="font-sans text-[.8rem] font-medium">
+                <Select
+                  options={deepDelayOptions}
+                  value={String(appSettings.standbyDeepAfterMinutes)}
+                  filterable={false}
+                  size="sm"
+                  variant="plain"
+                  class="h-[1.65rem] min-w-[5.5rem]"
+                  aria-label="Unload the plugins after"
+                  onSelect={(value) => onSetAppSettings({ standbyDeepAfterMinutes: Number(value) })}
+                />
+              </CardRow>
+              <!-- Shown only once unloading is actually on: it is the one part
+                   of this feature with a cost. -->
+              {#if deepEnabled}
+                <p class={['mt-[-.25rem]', hintClass]} transition:slide={reveal.slide()}>
+                  Waking then reloads the rig, which takes a moment.
+                </p>
+              {/if}
+            </div>
+          {/if}
+        </SettingsSection>
+      {/if}
+      <!-- Plugins: where they are found, which are hidden, and their pictures.
+           Not capability-gated as a whole — a DAW-hosted Plectrify loads
+           plugins too, and the folder list and hidden list are shared through
+           the data root like everything else. -->
+      <SettingsSection
+        label="Plugins"
+        icon={PuzzlePieceIcon}
+        summary={pluginsSummary}
+        open={openSection === 'plugins'}
+        onToggle={() => toggleSection('plugins')}
+      >
+        <!-- Folders. The engine already searches the standard folders of this
+             OS; this is for everything an installer put elsewhere. The page
+             names no path in either direction: Add opens the OS folder picker
+             on the engine's side, and Remove hands back a path the engine
+             pushed. -->
+        <p class={subheadClass}>Folders</p>
+        {#each pluginFolders as folder (folder)}
+          {#if confirmRemoveFolder === folder}
+            <InlineConfirmRow
+              message={`Stop searching "${folderName(folder)}"? Its plugins leave the drawer.`}
+              confirmLabel="Remove"
+              onConfirm={() => {
+                confirmRemoveFolder = null;
+                engine.removePluginFolder(folder);
+              }}
+              onCancel={() => (confirmRemoveFolder = null)}
+            />
+          {:else}
+            <div class="flex items-center gap-1 py-0.5 pr-1 pl-[.6rem]" title={folder}>
+              <span class="min-w-0 flex-1 truncate font-mono text-[.72rem] text-ink/80">
+                {folder}
+              </span>
+              <ToolbarButton
+                size="sm"
+                iconOnly
+                label={`Remove folder ${folderName(folder)}`}
+                onclick={() => (confirmRemoveFolder = folder)}
+              >
+                <XIcon size={13} weight="bold" />
+              </ToolbarButton>
+            </div>
+          {/if}
+        {/each}
+        <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={() => engine.addPluginFolder()}>
+          <FolderPlusIcon size={15} aria-hidden="true" />
+          Add folder…
         </RowButton>
-        <!-- The confirm takes over the row it belongs to, so what is about to
-             be replaced stays on screen above it and the row's own action
-             cannot be hit mid-confirm. Same component the rig menu's Discard
-             and every delete row in the app use. -->
-        {#if confirmRestore}
-          <InlineConfirmRow
-            stacked
-            message="Replace your rigs, patches, songs and settings with a backup's? A copy of what is here now is saved first."
-            confirmLabel="Replace…"
-            onConfirm={() => {
-              confirmRestore = false;
-              engine.restoreBackup();
-            }}
-            onCancel={() => (confirmRestore = false)}
+        <p class={hintClass}>
+          {pluginFolders.length === 0
+            ? 'The standard plugin folders for your OS are always searched.'
+            : folderHint}
+        </p>
+
+        <!-- Hidden plugins: the list a drawer plugin chip is dragged onto, and
+             the one way back. A drag of a plugin opens this group by itself
+             (see onWindowDragStart), so the target is there wherever the panel
+             was. Bringing one back is undone as cheaply as it was done, so no
+             confirm. Entries print from what is stored rather than from the
+             plugin list, so one whose plugin has since been uninstalled can
+             still be taken off. -->
+        <div class="relative border-t border-control-edge-hair" bind:this={hiddenCardEl}>
+          <p class={subheadClass}>
+            Hidden{#if appSettings.hiddenPlugins.length > 0}<span
+                class="ml-[.4rem] tracking-normal tabular-nums"
+                >{appSettings.hiddenPlugins.length}</span
+              >{/if}
+          </p>
+          <!-- Only the rows give way, so the hint stays in sight however much a
+               scan found that nobody wants in a guitar chain. -->
+          <div class="max-h-36 overflow-y-auto">
+            {#each appSettings.hiddenPlugins as plugin (pluginIdentityKey(plugin.name, plugin.format))}
+              <div class="flex items-center gap-1 py-0.5 pr-1 pl-[.6rem]" title={plugin.name}>
+                <span class="min-w-0 flex-1 truncate text-[.8rem] text-ink/80">{plugin.name}</span>
+                {#if plugin.format === 'legacy' && legacyExtension}
+                  <span
+                    class="flex-none rounded-sm border border-ink/15 px-1 font-mono text-[.6rem] leading-[1.3] text-muted"
+                    >{legacyExtension}</span
+                  >
+                {/if}
+                <ToolbarButton
+                  size="sm"
+                  iconOnly
+                  label={`Show ${plugin.name} in the drawer again`}
+                  onclick={() =>
+                    onSetAppSettings({
+                      hiddenPlugins: showPlugin(appSettings.hiddenPlugins, plugin),
+                    })}
+                >
+                  <XIcon size={13} weight="bold" />
+                </ToolbarButton>
+              </div>
+            {/each}
+          </div>
+          <p class={hintClass}>
+            Drag a plugin here from the drawer to hide it. Rigs and patches using it keep working.
+          </p>
+          {#if hideDragActive}
+            <DropOverlay
+              over={hideDragOver}
+              style="--drop-overlay-radius: var(--radius-control-sm)"
+              ondragenter={() => (hideDragOver = true)}
+              ondragleave={() => (hideDragOver = false)}
+              ondragover={(e) => e.preventDefault()}
+              ondrop={onHideDrop}
+            >
+              <EyeSlashIcon size={13} weight="bold" />
+              Hide
+            </DropOverlay>
+          {/if}
+        </div>
+
+        <!-- Pictures: the drawer's pictures, taken in one run rather than one
+             editor at a time. Each plugin is loaded and its editor shown for a
+             moment, so the hint says so before anyone starts it, and a run can
+             be stopped. Standalone only (HostCapabilities.thumbnailBatch): in a
+             DAW a plugin whose editor crashes takes the session with it. -->
+        {#if capabilities.thumbnailBatch}
+          <div class="border-t border-control-edge-hair">
+            <p class={subheadClass}>Pictures</p>
+            {#if pictureBatch.running}
+              <div class="flex items-center gap-2 py-0.5 pr-1 pl-[.6rem]">
+                <span class="min-w-0 flex-1 truncate text-[.8rem] text-ink/80" role="status">
+                  {pictureBatch.stopped
+                    ? 'Stopping…'
+                    : `${batchPosition} of ${pictureBatch.total}${pictureBatch.current ? `: ${pictureBatch.current}` : ''}`}
+                </span>
+                <ToolbarButton
+                  size="sm"
+                  label="Stop"
+                  disabled={pictureBatch.stopped}
+                  onclick={() => engine.stopPluginThumbnailBatch()}
+                >
+                  <StopIcon size={13} weight="bold" />
+                  Stop
+                </ToolbarButton>
+              </div>
+            {:else if confirmRetakeAll}
+              <InlineConfirmRow
+                message={`Retake all ${allPictures.length} pictures? Images you chose are replaced too.`}
+                confirmLabel="Retake"
+                onConfirm={() => {
+                  confirmRetakeAll = false;
+                  engine.captureAllPluginThumbnails(allPictures);
+                }}
+                onCancel={() => (confirmRetakeAll = false)}
+              />
+            {:else}
+              <RowButton
+                class="gap-2 rounded-none text-[.8rem]"
+                disabled={missingPictures.length === 0}
+                onclick={() => engine.captureAllPluginThumbnails(missingPictures)}
+              >
+                <CameraIcon size={15} aria-hidden="true" />
+                {missingPictures.length === 0
+                  ? 'Every plugin has a picture'
+                  : `Take missing pictures (${missingPictures.length})`}
+              </RowButton>
+              <RowButton
+                class="gap-2 rounded-none text-[.8rem]"
+                disabled={allPictures.length === 0}
+                onclick={() => (confirmRetakeAll = true)}
+              >
+                <ArrowCounterClockwiseIcon size={15} aria-hidden="true" />
+                Retake all pictures ({allPictures.length})
+              </RowButton>
+            {/if}
+            <p class={hintClass}>
+              {#if pictureBatch.finished && !pictureBatch.running}
+                {describeBatchOutcome(pictureBatch)}
+              {:else}
+                Each plugin opens in its own window for about two seconds. Keep those windows
+                uncovered until the run ends.
+              {/if}
+              {#if pictureBatch.crashed.length > 0}
+                Skipped because Plectrify closed while their editor was open: {pictureBatch.crashed.join(
+                  ', ',
+                )}. Taking one's picture from its module brings it back.
+              {/if}
+            </p>
+          </div>
+        {/if}
+      </SettingsSection>
+      <SettingsSection
+        label="Appearance"
+        icon={PaintBrushIcon}
+        summary={themeLabel}
+        open={openSection === 'appearance'}
+        onToggle={() => toggleSection('appearance')}
+      >
+        <!-- One choice of four rather than two controls: the themes are named
+             as a whole (Classic dark, Modern light), and a dropdown keeps the
+             names readable in the panel's width, where four segments would not. -->
+        <CardRow label="Theme" class="font-sans text-[.8rem] font-medium">
+          <Select
+            options={[...THEME_CHOICES]}
+            value={`${appSettings.themeStyle}-${appSettings.theme}`}
+            filterable={false}
+            size="sm"
+            variant="plain"
+            class="h-[1.65rem] min-w-[7.5rem]"
+            aria-label="Theme"
+            onSelect={setTheme}
           />
-        {:else}
+        </CardRow>
+        {@render scaleRow(
+          'Rack zoom',
+          'rack zoom',
+          appSettings.rackZoom,
+          MIN_RACK_ZOOM,
+          MAX_RACK_ZOOM,
+          RACK_ZOOM_STEP,
+          setRackZoom,
+        )}
+        {@render scaleRow(
+          'Interface zoom',
+          'interface zoom',
+          appSettings.uiScale,
+          MIN_UI_SCALE,
+          MAX_UI_SCALE,
+          UI_SCALE_STEP,
+          setUiScale,
+        )}
+        <!-- Pictures on the module cards (#84): a TONE3000 tone's photo, or
+             the plugin's drawer picture. Per module lets each module's own
+             menu decide; Show all and Hide all override every module without
+             changing what it chose, so Per module brings those choices back.
+             The choice at full width under its label: three two-word options
+             beside a row label wrapped onto two lines and cut the label short. -->
+        <p class="px-[.6rem] pt-[.35rem] pb-[.3rem] text-[.8rem] font-medium text-control-body">
+          Rack pictures
+        </p>
+        <div class="px-[.6rem]">
+          <SegmentedControl
+            label="Rack pictures"
+            fill
+            value={appSettings.rackPictures}
+            options={[
+              { value: 'perModule', label: 'Per module', class: 'whitespace-nowrap' },
+              { value: 'showAll', label: 'Show all', class: 'whitespace-nowrap' },
+              { value: 'hideAll', label: 'Hide all', class: 'whitespace-nowrap' },
+            ]}
+            onSelect={(value) => onSetAppSettings({ rackPictures: value })}
+          />
+        </div>
+        <p class={['pt-[.3rem]', hintClass]}>
+          Per module lets each module's menu decide. Show all and Hide all override it.
+        </p>
+      </SettingsSection>
+      <!-- What sits behind the rack (issue #92): beside Appearance, since both
+           are about how the rack looks, but a group of its own — its pictures,
+           effects and sliders are longer than everything else here together. -->
+      <BackgroundCard
+        {engine}
+        {appSettings}
+        {onSetAppSettings}
+        open={openSection === 'background'}
+        onToggle={() => toggleSection('background')}
+      />
+      <!-- TONE3000's Select flow lists one model architecture at a time, so a
+           tone only ever published as A1 or Custom cannot be found while
+           browsing for A2. Here rather than beside each Browse button because
+           it is a standing preference, not a per-trip choice — and there are
+           several Browse buttons. Takes effect on the next Browse: the engine
+           rebuilds the window, since an open one is already showing the other
+           catalogue. -->
+      <SettingsSection
+        label="TONE3000"
+        icon={CloudArrowDownIcon}
+        summary={`${ARCHITECTURE_LABELS[appSettings.tone3000Architecture]} models`}
+        open={openSection === 'tone3000'}
+        onToggle={() => toggleSection('tone3000')}
+      >
+        <CardRow label="Browse models" class="font-sans text-[.8rem] font-medium">
+          <SegmentedControl
+            label="TONE3000 model architecture"
+            value={appSettings.tone3000Architecture}
+            options={TONE3000_ARCHITECTURES.map((value) => ({
+              value,
+              label: ARCHITECTURE_LABELS[value],
+              tip: ARCHITECTURE_TIPS[value],
+            }))}
+            onSelect={(value) => onSetAppSettings({ tone3000Architecture: value })}
+          />
+        </CardRow>
+        <p class={['mt-[-.15rem]', hintClass]}>
+          A1 finds older captures that were never published as A2, Custom those trained on a
+          non-standard network.
+        </p>
+      </SettingsSection>
+      <!-- Backup. Last, because it is the group nobody opens Settings to reach
+           until the day they need it — and the only one that can undo
+           everything above it.
+
+           Gated away in a DAW: a session's rack rides the project document, so
+           an archive of the *global* rigs and settings is not what that
+           session owns, and a restore would replace them under every other
+           instance at once. -->
+      {#if capabilities.backup}
+        <SettingsSection
+          label="Backup"
+          icon={ArchiveIcon}
+          summary={backupSummary}
+          warn={backup.phase === 'failed' && !resetFailed}
+          open={openSection === 'backup'}
+          onToggle={() => toggleSection('backup')}
+        >
           <RowButton
             class="gap-2 rounded-none text-[.8rem]"
             disabled={busy}
-            onclick={() => (confirmRestore = true)}
+            onclick={() => engine.createBackup()}
           >
-            <ArrowCounterClockwiseIcon size={15} aria-hidden="true" />
-            Restore…
+            <ArchiveIcon size={15} aria-hidden="true" />
+            Back up now
           </RowButton>
-        {/if}
-        <p
-          class="px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] {backup.phase === 'failed' &&
-          !resetFailed
-            ? 'text-warn'
-            : 'text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]'}"
-          role="status"
-          title={backup.path || undefined}
-        >
-          {statusLine}
-        </p>
-      </Card>
-      <!-- Reset. Its own card, below Backup, so the one action in Settings that
-           erases everything sits apart from the rows that only ever add a file
-           — and directly under the row that would save a copy first.
+          <!-- The confirm takes over the row it belongs to, so what is about
+               to be replaced stays on screen above it and the row's own action
+               cannot be hit mid-confirm. For a backup from somewhere else
+               (another computer); the folder's own are put back below. -->
+          {#if confirmRestore}
+            <InlineConfirmRow
+              stacked
+              message="Replace your rigs, patches, songs and settings with a backup's? A copy of what is here now is saved first."
+              confirmLabel="Replace…"
+              onConfirm={() => {
+                confirmRestore = false;
+                engine.restoreBackup();
+              }}
+              onCancel={() => (confirmRestore = false)}
+            />
+          {:else}
+            <RowButton
+              class="gap-2 rounded-none text-[.8rem]"
+              disabled={busy}
+              onclick={() => (confirmRestore = true)}
+            >
+              <ArrowCounterClockwiseIcon size={15} aria-hidden="true" />
+              Restore from file…
+            </RowButton>
+          {/if}
+          <!-- Directly under the two rows it reports on: below the list it
+               read as if it were about the backups there. -->
+          <p
+            class={[
+              'px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35]',
+              backup.phase === 'failed' && !resetFailed
+                ? 'text-warn'
+                : 'text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]',
+            ]}
+            role="status"
+            title={backup.path || undefined}
+          >
+            {statusLine}
+          </p>
+          <!-- The backups folder, collapsed to one summary row: how many, and
+               what the newest is and how long ago. Open, one row each, newest
+               first, leading with when it was taken; "Put back" shows on hover
+               so it is plain what a click does, and the click asks first, as
+               Restore does. Putting one back is a restore, with its own safety
+               copy first. The folder button sits beside the summary rather
+               than inside it: a button in a button is invalid. -->
+          {#if safetyCopies.length > 0}
+            <div class="flex items-center border-t border-control-edge-hair pr-[.4rem]">
+              <RowButton
+                class="gap-2 rounded-none text-[.8rem]"
+                aria-expanded={copiesOpen}
+                onclick={() => {
+                  copiesOpen = !copiesOpen;
+                  confirmCopy = null;
+                  now = Date.now();
+                }}
+              >
+                <CaretRightIcon
+                  size={12}
+                  aria-hidden="true"
+                  class={[
+                    'mx-[.1rem] shrink-0 text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)] transition-transform',
+                    copiesOpen && 'rotate-90',
+                  ]}
+                />
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="truncate"
+                    >Backups <span class="text-[.72rem] text-muted tabular-nums"
+                      >· {safetyCopies.length}</span
+                    ></span
+                  >
+                  <span
+                    class="truncate text-[.7rem] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
+                  >
+                    Newest: {describeSafetyCopyKind(safetyCopies[0]).toLowerCase()}, {formatSafetyCopyAge(
+                      safetyCopies[0],
+                      now,
+                    )}
+                  </span>
+                </span>
+              </RowButton>
+              <IconButton
+                label="Open the backups folder"
+                tip="Open the backups folder in {fileManagerName}"
+                onclick={() => engine.revealSafetyCopies()}
+              >
+                <FolderOpenIcon size={14} aria-hidden="true" />
+              </IconButton>
+            </div>
+            {#if copiesOpen}
+              <div transition:slide={reveal.slide()}>
+                {#each safetyCopies as copy (copy.id)}
+                  {#if confirmCopy === copy.id}
+                    <InlineConfirmRow
+                      stacked
+                      message={describePutBack(copy, now)}
+                      confirmLabel="Put back"
+                      onConfirm={() => {
+                        confirmCopy = null;
+                        engine.restoreSafetyCopy(copy.id);
+                      }}
+                      onCancel={() => (confirmCopy = null)}
+                    />
+                  {:else}
+                    {@const Icon = copyIcon(copy)}
+                    <RowButton
+                      class="group gap-2 rounded-none pl-[1.85rem] text-[.8rem]"
+                      disabled={busy}
+                      onclick={() => (confirmCopy = copy.id)}
+                    >
+                      <Icon
+                        size={13}
+                        aria-hidden="true"
+                        class="shrink-0 text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
+                      />
+                      <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate">{formatSafetyCopyTime(copy, now)}</span>
+                        <span
+                          class="truncate text-[.7rem] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
+                        >
+                          {describeSafetyCopy(copy)}
+                        </span>
+                      </span>
+                      <span
+                        class="hidden shrink-0 text-[.72rem] font-medium text-accent group-hover:inline group-focus-visible:inline group-disabled:hidden"
+                      >
+                        Put back
+                      </span>
+                    </RowButton>
+                  {/if}
+                {/each}
+                <p class={['pt-[.15rem] pl-[1.85rem]', hintClass]}>
+                  Back up now saves here, and a safety copy is taken before every restore and reset.
+                  Your backups stay; the newest 50 safety copies are kept.
+                </p>
+              </div>
+            {/if}
+          {/if}
+        </SettingsSection>
+      {/if}
+    </Card>
+    <!-- Reset. Apart from the list, under it, so the one action in Settings
+         that erases everything is never a row among the ones that only change
+         a preference — and red, so it reads as that before it is read. Its
+         confirm says what goes and what stays; the line under it appears only
+         while a reset is under way or has failed.
 
-           Gated with Backup and for the same reason: the data root is global,
-           and erasing it from inside a DAW would pull it out from under every
-           other instance in the session. -->
+         Gated with Backup and for the same reason: the data root is global,
+         and erasing it from inside a DAW would pull it out from under every
+         other instance in the session. -->
+    {#if capabilities.backup}
       <Card>
-        <p
-          class="px-[.6rem] py-[.35rem] text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase"
-        >
-          Reset
-        </p>
         {#if confirmReset}
           <InlineConfirmRow
             stacked
-            message="Erase every rig, patch, song and setting, delete the loop recordings, forget the audio setup and sign out of TONE3000? Plectrify restarts as a fresh install. Rigs, patches, songs and settings are backed up first; loop recordings and the audio setup are not."
+            message="Erase every rig, patch, song and setting, delete the loop recordings, forget the audio setup and sign out of TONE3000? Plectrify restarts as a fresh install. Rigs, patches, songs and settings are backed up first; loop recordings and the audio setup are not. Installed plugins and downloaded captures stay."
             confirmLabel="Reset & restart"
             onConfirm={() => {
               confirmReset = false;
@@ -867,7 +1165,7 @@
           />
         {:else}
           <RowButton
-            class="gap-2 rounded-none text-[.8rem]"
+            class="gap-2 rounded-none text-[.8rem] text-warn enabled:hover:text-warn"
             disabled={busy}
             onclick={() => (confirmReset = true)}
           >
@@ -875,18 +1173,23 @@
             Reset Plectrify…
           </RowButton>
         {/if}
+
+        <!-- Always in the document, so a screen reader hears it fill; padded
+             only while it has something to say. -->
         <p
-          class="px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] {resetFailed
-            ? 'text-warn'
-            : 'text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]'}"
+          class={[
+            'px-[.6rem] text-[.7rem] leading-[1.35]',
+            (resetting || resetFailed) && 'pb-[.4rem]',
+            resetFailed
+              ? 'text-warn'
+              : 'text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]',
+          ]}
           role="status"
         >
           {#if resetting}
             Restarting…
           {:else if resetFailed}
             {describeBackupError(backup.error)}{backup.detail ? ` ${backup.detail}` : ''}
-          {:else}
-            Start over as a fresh install. Installed plugins and downloaded captures stay.
           {/if}
         </p>
       </Card>

@@ -3,6 +3,7 @@
 #include "AppReset.h"
 #include "BackupArchive.h"
 #include "DataRootLease.h"
+#include "SafetyCopies.h"
 
 #include <iostream>
 
@@ -51,17 +52,6 @@ void write (const juce::File& file, const juce::String& text)
 }
 
 //==============================================================================
-void testDefaultFileName()
-{
-    const juce::Time when (2026, 7, 19, 21, 34); // month is 0-based: August
-    const auto name = plectrify::backup::defaultBackupFileName (when);
-
-    check (name == "Plectrify backup 2026-08-19.plectrifybackup",
-           "the default file name is dated and carries the extension");
-    check (juce::File::createLegalFileName (name) == name,
-           "the default file name needs no sanitising");
-}
-
 void testEntryAllowList()
 {
     using plectrify::backup::isBackupEntryName;
@@ -377,6 +367,152 @@ void testHostileArchiveIsFiltered()
 }
 
 //==============================================================================
+//==============================================================================
+// The backups folder. What matters: a restore from a copy brings that copy's
+// state back (it used to overwrite its own source first), a refused file costs
+// no slot, the safety copies stop at keepCount while the user's own backups are
+// never pruned, and the folder admits no other name.
+void testSafetyCopyNames()
+{
+    using namespace plectrify::safety;
+
+    const auto name = fileNameFor (juce::Time::getCurrentTime(), restoreKind);
+    check (kindOf (name) == restoreKind, "a restore copy's name reads back as one: " + name);
+    check (kindOf (fileNameFor (juce::Time::getCurrentTime(), resetKind)) == resetKind,
+           "a reset copy's name reads back as one");
+    check (name.endsWith (" before restore.plectrifybackup"), "the name says what took it");
+
+    const auto own = fileNameFor (juce::Time::getCurrentTime(), backupKind);
+    check (own.endsWith (" backup.plectrifybackup") && ! own.contains ("before"),
+           "the user's own backup is named as one: " + own);
+    check (kindOf (own) == backupKind, "the user's own backup reads back as one");
+    check (! isSafetyKind (backupKind) && isSafetyKind (restoreKind) && isSafetyKind (resetKind),
+           "only restore and reset copies are safety copies");
+
+    for (const auto* notACopy : { "", ".pending.plectrifybackup", "notes.txt",
+                                  "backup-before-restore.plectrifybackup",
+                                  "2026-12-19 14-02-33-123 before lunch.plectrifybackup",
+                                  "2026-12-19 14-02-33-123 before backup.plectrifybackup",
+                                  "2026-12-19 14-02-33-123 before restore.zip",
+                                  "../2026-12-19 14-02-33-123 before restore.plectrifybackup",
+                                  "2026-12-19/14-02-33-123 before restore.plectrifybackup" })
+        check (kindOf (notACopy).isEmpty(), juce::String ("not a copy: ") + notACopy);
+
+    juce::StringArray names { "notes.txt", ".pending.plectrifybackup" };
+    for (int i = 0; i < 25; ++i)
+        names.add ("2026-12-" + juce::String (i + 1).paddedLeft ('0', 2) + " 10-00-00-000 before "
+                   + (i % 2 == 0 ? "restore" : "reset") + ".plectrifybackup");
+    // The user's own, older than every copy: still never pruned.
+    for (int i = 0; i < 5; ++i)
+        names.add ("2026-11-0" + juce::String (i + 1) + "10-00-00-000 backup.plectrifybackup");
+
+    const auto pruned = namesToPrune (names, 20);
+    check (pruned.size() == 5, "five of twenty-five copies are pruned, holds " + juce::String (pruned.size()));
+    for (const auto& name : pruned)
+        check (! name.endsWith (" backup.plectrifybackup"), "the user's own backup is never pruned: " + name);
+    check (! pruned.contains ("notes.txt") && ! pruned.contains (".pending.plectrifybackup"),
+           "pruning never touches a file that is not a copy");
+    check (pruned.contains ("2026-12-01 10-00-00-000 before restore.plectrifybackup")
+               && pruned.contains ("2026-12-05 10-00-00-000 before restore.plectrifybackup")
+               && ! pruned.contains ("2026-12-06 10-00-00-000 before reset.plectrifybackup"),
+           "the oldest are the ones pruned");
+    check (namesToPrune (names, 30).isEmpty(), "nothing is pruned under the limit");
+}
+
+void testRestoreFromItsOwnCopy()
+{
+    using namespace plectrify;
+
+    ScratchDir scratch ("safety-undo");
+    const auto root = scratch.dir;
+
+    write (root.getChildFile ("settings.json"), R"({"theme":"first"})");
+    write (root.getChildFile ("patches/first.patch"), R"({"name":"First"})");
+
+    // A backup of a different state, restored over the first.
+    ScratchDir other ("safety-undo-other");
+    write (other.dir.getChildFile ("settings.json"), R"({"theme":"second"})");
+    write (other.dir.getChildFile ("patches/second.patch"), R"({"name":"Second"})");
+    const auto archive = other.dir.getParentDirectory().getChildFile ("second.plectrifybackup");
+    const juce::ScopeGuard cleanup { [&] { archive.deleteFile(); } };
+    check (backup::writeArchive (archive, other.dir, "1.2.3").ok, "the second state is archived");
+
+    check (safety::restore (archive, root, "1.2.3").ok, "the second state is restored");
+    check (root.getChildFile ("patches/second.patch").existsAsFile(), "the second state is in place");
+
+    auto copies = safety::list (root);
+    check (copies.size() == 1 && copies[0].kind == safety::restoreKind,
+           "the restore left one copy, of the restore kind");
+    check (copies[0].patches == 1, "the copy's manifest counts are listed");
+
+    // Undo: restore that copy. It must bring the first state back, and leave a
+    // copy of the second behind so the undo can be undone in turn.
+    const auto copy = safety::find (root, copies[0].id);
+    check (copy.existsAsFile(), "the copy is found by its id");
+    check (safety::restore (copy, root, "1.2.3").ok, "restoring the copy succeeds");
+    check (root.getChildFile ("settings.json").loadFileAsString() == R"({"theme":"first"})"
+               && root.getChildFile ("patches/first.patch").existsAsFile()
+               && ! root.getChildFile ("patches/second.patch").existsAsFile(),
+           "restoring the copy brings the first state back");
+
+    copies = safety::list (root);
+    check (copies.size() == 2, "the undo took a copy of its own");
+    check (copy.existsAsFile(), "the copy that was restored is still there");
+    check (! root.getChildFile ("backups/.pending.plectrifybackup").exists(),
+           "no pending file is left behind");
+
+    // A file that is not a backup changes nothing and takes no slot.
+    const auto junk = root.getChildFile ("junk.plectrifybackup");
+    write (junk, "not a zip");
+    const auto refused = safety::restore (junk, root, "1.2.3");
+    check (! refused.ok && ! refused.dataRootChanged, "a file that is not a backup is refused untouched");
+    check (safety::list (root).size() == 2, "a refused restore takes no slot");
+
+    // find() names nothing outside the folder.
+    check (safety::find (root, "../settings.json") == juce::File(), "find refuses a path");
+    check (safety::find (root, "2000-01-01 00-00-00-000 before restore.plectrifybackup") == juce::File(),
+           "find refuses a copy that does not exist");
+}
+
+void testSafetyCopiesAreCappedAndAdoptLegacy()
+{
+    using namespace plectrify;
+
+    ScratchDir scratch ("safety-cap");
+    const auto root = scratch.dir;
+    write (root.getChildFile ("settings.json"), "{}");
+
+    // The single copy an older build kept, which joins the history first.
+    ScratchDir legacySource ("safety-cap-legacy");
+    write (legacySource.dir.getChildFile ("settings.json"), R"({"legacy":true})");
+    check (backup::writeArchive (root.getChildFile (safety::legacyResetName), legacySource.dir, "0.1.0").ok,
+           "a legacy copy is written");
+
+    auto copies = safety::list (root);
+    check (copies.size() == 1 && copies[0].kind == safety::resetKind, "the legacy copy is adopted as a reset copy");
+    check (! root.getChildFile (safety::legacyResetName).exists(), "the legacy file left the data root");
+
+    // The user's own backup, older than every copy that follows.
+    check (safety::take (root, safety::backupKind, "1.2.3").ok, "Back up now writes into the folder");
+
+    for (int i = 0; i < safety::keepCount + 3; ++i)
+        check (safety::take (root, safety::restoreKind, "1.2.3").ok, "copy " + juce::String (i) + " is taken");
+
+    copies = safety::list (root);
+    check (copies.size() == safety::keepCount + 1, "the folder keeps " + juce::String (safety::keepCount)
+                                                       + " copies and the backup, holds " + juce::String (copies.size()));
+    for (int i = 1; i < copies.size(); ++i)
+        check (copies[i - 1].id > copies[i].id, "the list is newest first");
+    check (copies.getLast().kind == safety::backupKind, "the user's backup, the oldest, was kept");
+    for (const auto& c : copies)
+        check (c.kind != safety::resetKind, "the adopted copy, the oldest safety copy, was pruned first");
+
+    // Nothing to copy: refused as a backup is, and the folder unchanged.
+    ScratchDir empty ("safety-cap-empty");
+    check (safety::take (empty.dir, safety::resetKind, "1.2.3").error == "empty",
+           "an empty data root has nothing to copy");
+}
+
 // Reset. The danger runs both ways: a reset that leaves a target behind brings
 // the old installation back on the next launch, and one that reaches past its
 // list deletes the scan cache, the crash blacklist or the only undo archive.
@@ -419,7 +555,9 @@ void testResetRemovesTargetsAndSparesTheRest()
     // What a reset must leave alone.
     const juce::StringArray kept { "known_plugins.xml", "plugin_folders.json", "scan_in_progress.txt", "plectrify.log",
                                    "backup-before-restore.plectrifybackup",
-                                   plectrify::reset::snapshotName, "WebView2/Local State",
+                                   "backup-before-reset.plectrifybackup",
+                                   "backups/2026-12-19 14-02-33-123 before reset.plectrifybackup",
+                                   "WebView2/Local State",
                                    "WebView2-Plugin/Local State", "crashes/crash.txt" };
     for (const auto& name : kept)
         write (root.getChildFile (name), "keep");
@@ -486,13 +624,15 @@ void testLeaseIsCountedPerHandle()
 
 int main()
 {
-    testDefaultFileName();
     testEntryAllowList();
     testManifest();
     testRoundTrip();
     testEmptyRootIsRefused();
     testBadArchivesCostNothing();
     testHostileArchiveIsFiltered();
+    testSafetyCopyNames();
+    testRestoreFromItsOwnCopy();
+    testSafetyCopiesAreCappedAndAdoptLegacy();
     testResetDoesNothingUnlessScheduled();
     testResetRemovesTargetsAndSparesTheRest();
     testResetCanBeCancelled();

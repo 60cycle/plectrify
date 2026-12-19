@@ -691,11 +691,14 @@ OS.
   and the browser window's size, position, monitor, page and scroll offset.
   **The one path `resolveAppFile` refuses to hand the web page**: everything else
   under this root is the page's own, and a bearer token is not. See *TONE3000*.
-- `backup-before-restore.plectrifybackup` — the one level of undo a restore
-  leaves behind; see *Backup, restore and reset* below.
-- `backup-before-reset.plectrifybackup` and, only between a reset being asked
-  for and the relaunch that performs it, `reset_pending` — see *Backup, restore
-  and reset* below.
+- `backups/` — what Settings → Back up now writes (never removed by the app),
+  and the safety copy every restore and reset takes of what it replaces (the
+  newest 50 kept), all listed in the Backup card, which can put any of them back
+  (`Source/backup/SafetyCopies.h`). Older builds kept one copy of each kind as
+  `backup-before-restore`/`-reset.plectrifybackup` in the root, which are
+  adopted into the folder on first use. See *Backup, restore and reset* below.
+- `reset_pending`, only between a reset being asked for and the relaunch that
+  performs it — see *Backup, restore and reset* below.
 
 Outside the per-user root, under the machine-wide content root —
 `%PROGRAMDATA%/Plectrify/` on Windows, `/Users/Shared/Plectrify/` on macOS,
@@ -722,10 +725,15 @@ user's work (`settings.json`, `working-rack.json`, `rigs/`, `patches/`,
 `audio_settings.xml`), and Settings → **Reset** returns the standalone to a
 fresh installation by scheduling the wipe for the next process. Both are
 standalone-only (`HostCapabilities::backup`) and report on the `backupState`
-stream rather than through `request()`. The page names no path: the engine
-opens the file dialog. A reset is refused while a Plectrify plugin holds the
-data root (`DataRootLease`). What is left out and why, the restore gates, the
-reload, and the reset's relaunch hand-over are in
+stream rather than through `request()`. The page names no path: **Back up
+now** writes into `backups/` in the data root with no dialog, and **Restore
+from file…** has the engine open one. A reset is refused while a Plectrify
+plugin holds the data root (`DataRootLease`). Each restore and reset first
+takes a **safety copy** of what it replaces into the same folder; only those
+are capped (the newest 50), the user's own backups never removed. The card
+lists the folder so any one can be put back by its id, never a path. What is
+left out and why, the restore gates, the backups folder, the reload, and the
+reset's relaunch hand-over are in
 [`Source/backup/AGENTS.md`](Source/backup/AGENTS.md).
 
 ### Updating
@@ -863,7 +871,9 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   - `Plectrify.TunerDetector` — tuner DSP on synthetic tones.
   - `Plectrify.Backup` — which zip entries a restore may write into the data
     root, the manifest's version ceiling, a full archive round trip over two
-    temporary trees, and what a scheduled reset removes and spares.
+    temporary trees, the backups folder (undoing a restore from its own copy,
+    the cap of 50 that spares the user's own backups, the legacy files), and
+    what a scheduled reset removes and spares.
   - `Plectrify.NamStateCodec` / `Plectrify.Tone3000Auth` /
     `Plectrify.Tone3000Library` — the TONE3000 slice's pure rules: state
     rewriting, PKCE, download paths, which model gets picked, where the

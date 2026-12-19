@@ -31,8 +31,11 @@
       drawer with nothing left to remove them by: the folder was no longer
       listed, pruneMissingPlugins drops only files that are gone, and a
       Rescan only adds.
-    - The two undo archives (backup-before-restore / backup-before-reset), which
-      are the only way back from either operation.
+    - backups/ — Back up now's archives and the copies every restore and
+      reset takes first (SafetyCopies.h), including the one this reset just took, and the two
+      single copies older builds kept in the root (backup-before-restore /
+      backup-before-reset) until SafetyCopies adopts them. They are the only
+      way back from either operation.
     - WebView2/ and WebView2-Plugin/ — the page's browser profiles. Nothing in
       them is the user's (the theme mirrored into localStorage follows
       settings.json once it loads), and the plugin's may be held open by a DAW
@@ -75,10 +78,6 @@ inline const char* const markerName = "reset_pending";
     its command line to that instance and exiting — which is what a second
     launch of a single-instance app otherwise does. */
 inline const char* const relaunchFlag = "--plectrify-after-reset";
-
-/** The one level of undo a reset leaves, written before it is scheduled, in the
-    same format and place as the restore's own. */
-inline const char* const snapshotName = "backup-before-reset.plectrifybackup";
 
 /** Every name directly under the data root that a reset removes, files and
     directories alike. Named rather than discovered, the same rule the backup

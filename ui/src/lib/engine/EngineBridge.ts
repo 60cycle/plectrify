@@ -18,7 +18,7 @@ import type {
   StatusState,
   TemplateParamValue,
 } from './types';
-import type { BackupState } from './backup';
+import type { BackupState, SafetyCopy } from './backup';
 import type { PluginThumbnailState } from './pluginThumbnails';
 import type { PluginFormat } from './legacyPlugins';
 import type { UpdateInstallState } from './updateInstall';
@@ -625,29 +625,43 @@ export interface EngineBridge {
   setEditorSize(width: number, height: number): void;
 
   /** Write every rig, patch, the working session and the app's preferences to
-      one archive, at a path the user picks in a native save dialog.
+      one archive in the backups folder — no dialog; it joins
+      subscribeSafetyCopies as kind `backup` and is never removed by the app.
 
       Standalone only (HostCapabilities.backup) — a DAW session's rack rides its
-      project document, not this. Fire-and-forget rather than a promise: the
-      user may sit in a file dialog for minutes, far past the bridge's request
-      deadline, so the outcome arrives on subscribeBackup instead. */
+      project document, not this. Fire-and-forget like the rest of this
+      family: the outcome arrives on subscribeBackup. */
   createBackup(): void;
   /** Replace this machine's rigs, patches, working session and preferences with
-      an archive's, chosen in a native open dialog.
+      an archive's, chosen in a native open dialog — for one from somewhere
+      else; the backups folder's own are put back with restoreSafetyCopy.
 
-      Destructive and total — the engine writes a one-level undo snapshot beside
-      the data root first. Confirm before calling. The page must reload once the
-      state reports `done`: the engine has replaced the files under it, and the
-      reload is what re-reads them. */
+      Destructive and total — the engine takes a safety copy of what is here
+      first (subscribeSafetyCopies). Confirm before calling. The page must
+      reload once the state reports `done`: the engine has replaced the files
+      under it, and the reload is what re-reads them. */
   restoreBackup(): void;
+  /** Put back one of the backups folder's archives — the user's own backup or
+      a safety copy — by the id subscribeSafetyCopies gave it. A restore in every other respect: it takes
+      a safety copy of its own first (so it can be undone too), reports on
+      subscribeBackup as action `restore`, and owes the same reload. */
+  restoreSafetyCopy(id: string): void;
+  /** Subscribe to the backups folder: the user's backups, all kept, and the
+      safety copies restores and resets take, of which the engine keeps the
+      newest fifty. Newest first.
+      Replays the last list at once; empty until the engine has sent one, and
+      always empty where HostCapabilities.backup is false. */
+  subscribeSafetyCopies(listener: (copies: SafetyCopy[]) => void): () => void;
+  /** Open the backups folder in the OS file browser (native engine only). */
+  revealSafetyCopies(): void;
   /** Erase this installation's rigs, patches, songs, settings, audio setup,
       loop recordings and TONE3000 sign-in, and restart as a fresh install
       would — setup wizard included. Installed plugins and downloaded captures
       stay, and so does the plugin scan.
 
-      Destructive and total — the engine snapshots rigs, patches, songs and
-      settings into a backup beside the data root first (what a backup holds;
-      loop recordings and the audio setup are not in it). Confirm before
+      Destructive and total — the engine takes a safety copy of rigs, patches,
+      songs and settings first (what a backup holds; loop recordings and the
+      audio setup are not in it), which the reset keeps. Confirm before
       calling, saying so. Refused while a Plectrify plugin runs in another
       app, which shares the data root. The app restarts on success, so the
       only outcome that ever arrives is a `failed` one (action `reset`) — or,

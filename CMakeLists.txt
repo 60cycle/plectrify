@@ -404,6 +404,7 @@ target_sources(Plectrify PRIVATE
     Source/app/WindowLookAndFeel.cpp
     Source/backup/AppReset.cpp
     Source/backup/BackupArchive.cpp
+    Source/backup/SafetyCopies.cpp
     Source/update/UpdateInstaller.cpp
     Source/update/UpdateManifest.cpp)
 
@@ -989,7 +990,8 @@ if (BUILD_TESTING)
 
     # Backup, restore and reset: which zip entries may be written into the data
     # root, the manifest's version ceiling, a full write/read round trip over
-    # two temporary trees, and what a scheduled reset removes and spares. The
+    # two temporary trees, the safety copies a restore and a reset keep, and
+    # what a scheduled reset removes and spares. The
     # entry allow-list is a trust boundary of the same kind as the catalogue's
     # — the destination is the web page's file sandbox — so it is compiled with
     # Catalogue.cpp, whose isSafeArchiveEntryName it builds on rather than
@@ -999,6 +1001,7 @@ if (BUILD_TESTING)
     target_sources(PlectrifyBackupTests PRIVATE
         Source/backup/AppReset.cpp
         Source/backup/BackupArchive.cpp
+        Source/backup/SafetyCopies.cpp
         Source/plugins/Catalogue.cpp
         Tests/backup/BackupArchiveTests.cpp)
     target_include_directories(PlectrifyBackupTests PRIVATE Source/backup Source/plugins)

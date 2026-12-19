@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { CaretLeftIcon, CaretRightIcon, PlusIcon, XIcon } from 'phosphor-svelte';
+  import { CaretLeftIcon, CaretRightIcon, ImageIcon, PlusIcon, XIcon } from 'phosphor-svelte';
   import { onDestroy, onMount } from 'svelte';
-  import Card from '../../lib/components/Card.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
   import menu from '../../lib/components/optionsMenu.module.css';
   import SegmentedControl from '../../lib/components/SegmentedControl.svelte';
   import Select from '../../lib/components/Select.svelte';
+  import SettingsSection from './SettingsSection.svelte';
   import type { EngineBridge } from '../../lib/engine/EngineBridge';
   import type { AppSettings, Rig } from '../../lib/engine/types';
   import {
@@ -40,9 +40,14 @@
     engine: EngineBridge;
     appSettings: AppSettings;
     onSetAppSettings: (settings: Partial<AppSettings>) => void;
+    /** One section of the Settings accordion: the panel owns which is open.
+        Closed until asked for: the pictures, effects and sliders are long,
+        and Settings is mostly visited for something else. */
+    open: boolean;
+    onToggle: () => void;
   }
 
-  let { engine, appSettings, onSetAppSettings }: Props = $props();
+  let { engine, appSettings, onSetAppSettings, open, onToggle }: Props = $props();
 
   const base = import.meta.env.BASE_URL;
 
@@ -50,9 +55,6 @@
   let rigBackground = $state<string | undefined>(undefined);
   let rigs = $state<Rig[]>([]);
   let error = $state('');
-  /** Closed until asked for: the pictures, effects and sliders are a long
-      card, and Settings is mostly visited for something else. */
-  let open = $state(false);
   /** Which own image is asking "remove?". */
   let confirmingRemove = $state<string | null>(null);
   /** All rigs, or the rack playing now. Opens on whichever is in force. */
@@ -106,8 +108,9 @@
   }
   const shown = $derived(describe(inForce));
 
-  /** The heading's second line: what is set besides the picture. */
-  const summary = $derived(
+  /** What is set besides the picture — the heading's tooltip, since the
+      heading itself has room for the name alone. */
+  const lookSummary = $derived(
     [
       rigBackground !== undefined && 'This rig',
       inForce !== 'none' &&
@@ -125,8 +128,8 @@
       .join(' · ') || kindName(inForce),
   );
 
-  /** The heading's second line when nothing is adjusted: what kind of thing
-      is behind the rack. */
+  /** The look summary when nothing is adjusted: what kind of thing is behind
+      the rack. */
   function kindName(choice: string): string {
     if (choice.startsWith('live:')) return 'Live effect';
     if (choice.startsWith('custom:')) return 'Your own image';
@@ -305,372 +308,347 @@
   </button>
 {/snippet}
 
-<Card>
-  <!-- The heading is the toggle, and says what is set while closed: the
-       picture, its name, and the look over it. -->
-  <button
-    type="button"
-    class="flex w-full items-center gap-[.6rem] px-[.6rem] py-[.5rem] text-left outline-none hover:bg-[color-mix(in_srgb,var(--color-ink)_4%,transparent)] focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
-    aria-expanded={open}
-    onclick={() => (open = !open)}
-  >
+<!-- The heading says what is set while closed: the picture's name and a small
+     preview, with the look over it as the name's tooltip. -->
+{#snippet backgroundSummary()}
+  <span class="truncate" title={lookSummary}>{shown.name}</span>
+  <!-- No preview for None: an empty frame beside the word would only repeat it. -->
+  {#if shown.preview}
     <span
-      class={[
-        'relative block aspect-video w-[4.4rem] flex-none overflow-hidden rounded-[.25rem] border',
-        shown.preview
-          ? 'border-[color-mix(in_srgb,var(--color-ink)_14%,transparent)] bg-space'
-          : 'border-dashed border-[color-mix(in_srgb,var(--color-ink)_22%,transparent)]',
-      ]}
+      class="relative block aspect-video w-[1.9rem] flex-none overflow-hidden rounded-[.2rem] border border-[color-mix(in_srgb,var(--color-ink)_14%,transparent)] bg-space"
     >
-      {#if shown.preview}
-        <img
-          src={shown.preview}
-          alt=""
-          class={['size-full object-cover', inForce.startsWith('live:') && 'live-preview']}
-        />
-      {/if}
-      {#if appSettings.rackBackgroundColorize && shown.preview}
+      <img
+        src={shown.preview}
+        alt=""
+        class={['size-full object-cover', inForce.startsWith('live:') && 'live-preview']}
+      />
+      {#if appSettings.rackBackgroundColorize}
         <span class="absolute inset-0 mix-blend-color" style:background-color="hsl({hue} 80% 50%)"
         ></span>
       {/if}
     </span>
-    <span class="flex min-w-0 flex-1 flex-col gap-[.1rem]">
-      <span class="text-[.6rem] font-semibold tracking-[.14em] text-muted uppercase"
-        >Background</span
-      >
-      <span class="truncate text-[.82rem] font-medium text-ink">{shown.name}</span>
-      <span
-        class="truncate text-[.66rem] text-[color-mix(in_srgb,var(--color-ink)_50%,transparent)]"
-        >{summary}</span
-      >
-    </span>
-    <CaretRightIcon
-      size={11}
-      weight="bold"
-      class={['flex-none text-muted transition-transform duration-150', open && 'rotate-90']}
-    />
-  </button>
+  {/if}
+{/snippet}
 
-  {#if open}
-    <div class="border-t border-[color-mix(in_srgb,var(--color-ink)_8%,transparent)] pt-[.5rem]">
-      <div class="px-[.6rem]">
-        <SegmentedControl
-          label="Background for"
-          fill
-          value={scope}
-          options={[
-            { value: 'all', label: 'All rigs', class: 'whitespace-nowrap' },
-            {
-              value: 'rig',
-              label: activeRig ? 'This rig' : 'This rack',
-              class: 'whitespace-nowrap',
-            },
-          ]}
-          onSelect={(value) => {
-            scopeTouched = true;
-            scope = value;
-          }}
-        />
-      </div>
-      <p
-        class="px-[.6rem] pt-[.3rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-      >
-        {#if scope === 'all'}
-          Behind every rig that has no background of its own.
-        {:else if activeRig}
-          Saved with “{activeRig.name}”.
-        {:else}
-          Saved with the rack, and with it when you save it as a rig.
-        {/if}
-      </p>
-
-      <!-- One kind of background at a time: three grids one under another made
-           a card longer than the panel. -->
-      <div class="px-[.6rem] pt-[.7rem] pb-[.5rem]">
-        <SegmentedControl
-          label="Kind of background"
-          fill
-          value={tab}
-          options={[
-            { value: 'live', label: 'Live' },
-            { value: 'pictures', label: 'Pictures' },
-            { value: 'own', label: 'Yours', ariaLabel: 'Your images' },
-          ]}
-          onSelect={(value) => (tab = value)}
-        />
-      </div>
-      {#if tab === 'live'}
-        <p
-          class="px-[.6rem] pb-[.45rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-        >
-          Moves with what you play. Rests in standby.
-        </p>
+<SettingsSection label="Background" icon={ImageIcon} summary={backgroundSummary} {open} {onToggle}>
+  <div class="pt-[.3rem]">
+    <div class="px-[.6rem]">
+      <SegmentedControl
+        label="Background for"
+        fill
+        value={scope}
+        options={[
+          { value: 'all', label: 'All rigs', class: 'whitespace-nowrap' },
+          {
+            value: 'rig',
+            label: activeRig ? 'This rig' : 'This rack',
+            class: 'whitespace-nowrap',
+          },
+        ]}
+        onSelect={(value) => {
+          scopeTouched = true;
+          scope = value;
+        }}
+      />
+    </div>
+    <p
+      class="px-[.6rem] pt-[.3rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
+    >
+      {#if scope === 'all'}
+        Behind every rig that has no background of its own.
+      {:else if activeRig}
+        Saved with “{activeRig.name}”.
+      {:else}
+        Saved with the rack, and with it when you save it as a rig.
       {/if}
-      <div class={gridClass}>
-        {#if scope === 'rig'}
-          {@render tile(undefined, 'Same as all rigs', null)}
-        {/if}
-        {@render tile('none', 'None', null)}
-        {#if tab === 'pictures'}
-          {#each BUILTIN_BACKGROUNDS as background (background.id)}
-            {@render tile(background.id, background.name, builtinPreviewUrl(background, base))}
-          {/each}
-        {:else if tab === 'live'}
-          {#each LIVE_BACKGROUNDS as background (background.id)}
-            {@render tile(background.id, background.name, livePreviewUrl(background, base))}
-          {/each}
-        {:else}
-          {#each customs as image (image.id)}
-            <div class="group relative">
-              {@render tile(`custom:${image.id}`, 'Your image', image.preview)}
-              {#if confirmingRemove === image.id}
-                <div
-                  class="absolute inset-0 flex flex-col justify-center gap-[.3rem] rounded-[.3rem] bg-[color-mix(in_srgb,var(--color-space)_90%,transparent)] px-[.4rem] text-[.65rem]"
-                >
-                  <!-- Stacked and full width: a third of the card is too narrow
+    </p>
+
+    <!-- One kind of background at a time: three grids one under another made
+           a card longer than the panel. -->
+    <div class="px-[.6rem] pt-[.7rem] pb-[.5rem]">
+      <SegmentedControl
+        label="Kind of background"
+        fill
+        value={tab}
+        options={[
+          { value: 'live', label: 'Live' },
+          { value: 'pictures', label: 'Pictures' },
+          { value: 'own', label: 'Yours', ariaLabel: 'Your images' },
+        ]}
+        onSelect={(value) => (tab = value)}
+      />
+    </div>
+    {#if tab === 'live'}
+      <p
+        class="px-[.6rem] pb-[.45rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
+      >
+        Moves with what you play. Rests in standby.
+      </p>
+    {/if}
+    <div class={gridClass}>
+      {#if scope === 'rig'}
+        {@render tile(undefined, 'Same as all rigs', null)}
+      {/if}
+      {@render tile('none', 'None', null)}
+      {#if tab === 'pictures'}
+        {#each BUILTIN_BACKGROUNDS as background (background.id)}
+          {@render tile(background.id, background.name, builtinPreviewUrl(background, base))}
+        {/each}
+      {:else if tab === 'live'}
+        {#each LIVE_BACKGROUNDS as background (background.id)}
+          {@render tile(background.id, background.name, livePreviewUrl(background, base))}
+        {/each}
+      {:else}
+        {#each customs as image (image.id)}
+          <div class="group relative">
+            {@render tile(`custom:${image.id}`, 'Your image', image.preview)}
+            {#if confirmingRemove === image.id}
+              <div
+                class="absolute inset-0 flex flex-col justify-center gap-[.3rem] rounded-[.3rem] bg-[color-mix(in_srgb,var(--color-space)_90%,transparent)] px-[.4rem] text-[.65rem]"
+              >
+                <!-- Stacked and full width: a third of the card is too narrow
                      for a question and two buttons side by side. -->
-                  <button
-                    type="button"
-                    class="w-full rounded-[.2rem] bg-danger py-[.15rem] font-medium text-white hover:brightness-110"
-                    onclick={() => removeImage(image.id)}>Remove</button
-                  >
-                  <button
-                    type="button"
-                    class="w-full rounded-[.2rem] py-[.15rem] text-muted ring-1 ring-[color-mix(in_srgb,var(--color-ink)_18%,transparent)] hover:text-ink"
-                    onclick={() => (confirmingRemove = null)}>Keep</button
-                  >
-                </div>
-              {:else}
                 <button
                   type="button"
-                  class="absolute top-[.2rem] right-[.2rem] flex size-[1.1rem] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-space)_75%,transparent)] text-muted opacity-0 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100"
-                  aria-label="Remove this image"
-                  onclick={() => (confirmingRemove = image.id)}
+                  class="w-full rounded-[.2rem] bg-danger py-[.15rem] font-medium text-white hover:brightness-110"
+                  onclick={() => removeImage(image.id)}>Remove</button
                 >
-                  <XIcon size={10} weight="bold" />
-                </button>
-              {/if}
-            </div>
-          {/each}
-          <!-- Built like a picture tile — a preview-sized area and a caption
-             under it — so it lines up with the tiles beside it. -->
-          <button
-            type="button"
-            class="group block w-full rounded-[.3rem] border border-dashed border-[color-mix(in_srgb,var(--color-ink)_22%,transparent)] text-left text-muted outline-none hover:border-[color-mix(in_srgb,var(--color-ink)_45%,transparent)] hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
-            title="Choose an image of your own"
-            onclick={chooseImage}
-          >
-            <span class="flex aspect-video w-full items-center justify-center">
-              <span
-                class="flex size-[1.6rem] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_7%,transparent)] group-hover:bg-[color-mix(in_srgb,var(--color-ink)_12%,transparent)]"
+                <button
+                  type="button"
+                  class="w-full rounded-[.2rem] py-[.15rem] text-muted ring-1 ring-[color-mix(in_srgb,var(--color-ink)_18%,transparent)] hover:text-ink"
+                  onclick={() => (confirmingRemove = null)}>Keep</button
+                >
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="absolute top-[.2rem] right-[.2rem] flex size-[1.1rem] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-space)_75%,transparent)] text-muted opacity-0 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100"
+                aria-label="Remove this image"
+                onclick={() => (confirmingRemove = image.id)}
               >
-                <PlusIcon size={13} weight="bold" />
-              </span>
+                <XIcon size={10} weight="bold" />
+              </button>
+            {/if}
+          </div>
+        {/each}
+        <!-- Built like a picture tile — a preview-sized area and a caption
+             under it — so it lines up with the tiles beside it. -->
+        <button
+          type="button"
+          class="group block w-full rounded-[.3rem] border border-dashed border-[color-mix(in_srgb,var(--color-ink)_22%,transparent)] text-left text-muted outline-none hover:border-[color-mix(in_srgb,var(--color-ink)_45%,transparent)] hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+          title="Choose an image of your own"
+          onclick={chooseImage}
+        >
+          <span class="flex aspect-video w-full items-center justify-center">
+            <span
+              class="flex size-[1.6rem] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_7%,transparent)] group-hover:bg-[color-mix(in_srgb,var(--color-ink)_12%,transparent)]"
+            >
+              <PlusIcon size={13} weight="bold" />
             </span>
-            <span class={captionClass}>Add image…</span>
-          </button>
-        {/if}
-      </div>
-      {#if error}
-        <p class="px-[.6rem] pt-[.3rem] text-[.7rem] leading-[1.35] text-danger">{error}</p>
+          </span>
+          <span class={captionClass}>Add image…</span>
+        </button>
       {/if}
+    </div>
+    {#if error}
+      <p class="px-[.6rem] pt-[.3rem] text-[.7rem] leading-[1.35] text-danger">{error}</p>
+    {/if}
 
-      <!-- The look over whatever is chosen, for every rig, in three groups:
+    <!-- The look over whatever is chosen, for every rig, in three groups:
            how much of it shows, its colour, and how it moves with the music.
            Reset puts the first two back; Pulse has its own. -->
-      <div class={['mt-[.8rem]', groupClass]}>
-        <div class="flex items-center justify-between px-[.6rem] pb-[.2rem]">
-          <span class={headingClass}>Adjust</span>
-          <button type="button" class={resetClass} disabled={!adjusted} onclick={resetLook}
-            >Reset</button
-          >
-        </div>
-        <label class={rowClass}>
-          <span>Dim</span>
-          <input
-            type="range"
-            class="w-full accent-accent"
-            min="0"
-            max={MAX_BACKGROUND_DIM}
-            step="0.05"
-            aria-valuetext={`${Math.round(dim * 100)}%`}
-            value={dim}
-            oninput={(e) => setSlider('rackBackgroundDim', Number(e.currentTarget.value), false)}
-            onchange={(e) => setSlider('rackBackgroundDim', Number(e.currentTarget.value), true)}
-          />
-          <span class={valueClass}>{Math.round(dim * 100)}%</span>
-        </label>
-        <label class={rowClass}>
-          <span>Blur</span>
-          <input
-            type="range"
-            class="w-full accent-accent"
-            min="0"
-            max={MAX_BACKGROUND_BLUR}
-            step="1"
-            aria-valuetext={blur === 0 ? 'Off' : `${blur} pixels`}
-            value={blur}
-            oninput={(e) => setSlider('rackBackgroundBlur', Number(e.currentTarget.value), false)}
-            onchange={(e) => setSlider('rackBackgroundBlur', Number(e.currentTarget.value), true)}
-          />
-          <span class={valueClass}>{blur === 0 ? 'Off' : `${blur}px`}</span>
-        </label>
+    <div class={['mt-[.8rem]', groupClass]}>
+      <div class="flex items-center justify-between px-[.6rem] pb-[.2rem]">
+        <span class={headingClass}>Adjust</span>
+        <button type="button" class={resetClass} disabled={!adjusted} onclick={resetLook}
+          >Reset</button
+        >
       </div>
-      <div class={groupClass}>
-        <div class="px-[.6rem] pb-[.2rem]">
-          <span class={headingClass}>Colour</span>
-        </div>
-        <!-- Colorize is its hue and a switch on one row: the hue only means
+      <label class={rowClass}>
+        <span>Dim</span>
+        <input
+          type="range"
+          class="w-full accent-accent"
+          min="0"
+          max={MAX_BACKGROUND_DIM}
+          step="0.05"
+          aria-valuetext={`${Math.round(dim * 100)}%`}
+          value={dim}
+          oninput={(e) => setSlider('rackBackgroundDim', Number(e.currentTarget.value), false)}
+          onchange={(e) => setSlider('rackBackgroundDim', Number(e.currentTarget.value), true)}
+        />
+        <span class={valueClass}>{Math.round(dim * 100)}%</span>
+      </label>
+      <label class={rowClass}>
+        <span>Blur</span>
+        <input
+          type="range"
+          class="w-full accent-accent"
+          min="0"
+          max={MAX_BACKGROUND_BLUR}
+          step="1"
+          aria-valuetext={blur === 0 ? 'Off' : `${blur} pixels`}
+          value={blur}
+          oninput={(e) => setSlider('rackBackgroundBlur', Number(e.currentTarget.value), false)}
+          onchange={(e) => setSlider('rackBackgroundBlur', Number(e.currentTarget.value), true)}
+        />
+        <span class={valueClass}>{blur === 0 ? 'Off' : `${blur}px`}</span>
+      </label>
+    </div>
+    <div class={groupClass}>
+      <div class="px-[.6rem] pb-[.2rem]">
+        <span class={headingClass}>Colour</span>
+      </div>
+      <!-- Colorize is its hue and a switch on one row: the hue only means
              something while it is on, so it dims rather than disappearing. -->
-        <div class={rowClass}>
-          <span>Colorize</span>
-          <input
-            type="range"
-            class={['hue-slider w-full', !appSettings.rackBackgroundColorize && 'opacity-35']}
-            min="0"
-            max="359"
-            step="1"
-            aria-label="Colorize hue"
-            aria-valuetext={`${hue} degrees`}
-            value={hue}
-            disabled={!appSettings.rackBackgroundColorize}
-            oninput={(e) => setSlider('rackBackgroundHue', Number(e.currentTarget.value), false)}
-            onchange={(e) => setSlider('rackBackgroundHue', Number(e.currentTarget.value), true)}
-          />
-          <span class="flex justify-end">
-            <button
-              type="button"
-              role="switch"
-              class="flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              aria-checked={appSettings.rackBackgroundColorize}
-              aria-label="Colorize"
-              onclick={() =>
-                onSetAppSettings({ rackBackgroundColorize: !appSettings.rackBackgroundColorize })}
-              ><span class={menu.switch} aria-hidden="true"></span></button
-            >
-          </span>
-        </div>
-        <div class={rowClass}>
-          <span>Filter</span>
-          <Select
-            options={filterOptions}
-            value={appSettings.rackBackgroundFilter}
-            filterable={false}
-            size="sm"
-            variant="plain"
-            class="h-[1.65rem] w-full"
-            aria-label="Background filter"
-            onSelect={(value) =>
-              onSetAppSettings({ rackBackgroundFilter: normalizeBackgroundFilter(value) })}
-          />
-          <!-- Stepping through, as beside a module's capture: the quickest
-               way to compare filters is to flick from one to the next. -->
-          <span class="flex justify-end">
-            <IconButton
-              label="Previous filter"
-              disabled={filterIndex <= 0}
-              onclick={() => stepFilter(-1)}
-            >
-              <CaretLeftIcon size={12} weight="bold" aria-hidden="true" />
-            </IconButton>
-            <IconButton
-              label="Next filter"
-              disabled={filterIndex >= BACKGROUND_FILTERS.length - 1}
-              onclick={() => stepFilter(1)}
-            >
-              <CaretRightIcon size={12} weight="bold" aria-hidden="true" />
-            </IconButton>
-          </span>
-        </div>
-      </div>
-      <div class={groupClass}>
-        <div class="flex items-center justify-between px-[.6rem] pb-[.2rem]">
-          <span class={headingClass}>Pulse</span>
-          <span class="flex items-center gap-[.4rem]">
-            <button type="button" class={resetClass} disabled={!pulseAdjusted} onclick={resetPulse}
-              >Reset</button
-            >
-            <button
-              type="button"
-              role="switch"
-              class="flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              aria-checked={appSettings.rackBackgroundPulse}
-              aria-label="Pulse with the music"
-              onclick={() =>
-                onSetAppSettings({ rackBackgroundPulse: !appSettings.rackBackgroundPulse })}
-              ><span class={menu.switch} aria-hidden="true"></span></button
-            >
-          </span>
-        </div>
-        <!-- Always here, so it can be found: over a live effect, which
-             already moves with the music, it is greyed with a line saying so. -->
-        {#if !pictureInForce}
-          <p class="px-[.6rem] pb-[.2rem] text-[.7rem] leading-[1.35] text-muted">
-            Brightens a picture as you play. Live effects move by themselves.
-          </p>
-        {/if}
-        {#if appSettings.rackBackgroundPulse}
-          <fieldset
-            class={['m-0 min-w-0 border-0 p-0', !pictureInForce && 'opacity-40']}
-            disabled={!pictureInForce}
+      <div class={rowClass}>
+        <span>Colorize</span>
+        <input
+          type="range"
+          class={['hue-slider w-full', !appSettings.rackBackgroundColorize && 'opacity-35']}
+          min="0"
+          max="359"
+          step="1"
+          aria-label="Colorize hue"
+          aria-valuetext={`${hue} degrees`}
+          value={hue}
+          disabled={!appSettings.rackBackgroundColorize}
+          oninput={(e) => setSlider('rackBackgroundHue', Number(e.currentTarget.value), false)}
+          onchange={(e) => setSlider('rackBackgroundHue', Number(e.currentTarget.value), true)}
+        />
+        <span class="flex justify-end">
+          <button
+            type="button"
+            role="switch"
+            class="flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            aria-checked={appSettings.rackBackgroundColorize}
+            aria-label="Colorize"
+            onclick={() =>
+              onSetAppSettings({ rackBackgroundColorize: !appSettings.rackBackgroundColorize })}
+            ><span class={menu.switch} aria-hidden="true"></span></button
           >
-            <label class={rowClass}>
-              <span>Depth</span>
-              <input
-                type="range"
-                class="w-full accent-accent"
-                min={PULSE_DEPTH.min}
-                max={PULSE_DEPTH.max}
-                step={PULSE_DEPTH.step}
-                aria-valuetext={`${Math.round(pulseDepth * 100)}%`}
-                value={pulseDepth}
-                oninput={(e) =>
-                  setSlider('rackBackgroundPulseDepth', Number(e.currentTarget.value), false)}
-                onchange={(e) =>
-                  setSlider('rackBackgroundPulseDepth', Number(e.currentTarget.value), true)}
-              />
-              <span class={valueClass}>{Math.round(pulseDepth * 100)}%</span>
-            </label>
-            <label class={rowClass}>
-              <span>Decay</span>
-              <input
-                type="range"
-                class="w-full accent-accent"
-                min={PULSE_DECAY_MS.min}
-                max={PULSE_DECAY_MS.max}
-                step={PULSE_DECAY_MS.step}
-                aria-valuetext={`${pulseDecay} milliseconds`}
-                value={pulseDecay}
-                oninput={(e) =>
-                  setSlider('rackBackgroundPulseDecay', Number(e.currentTarget.value), false)}
-                onchange={(e) =>
-                  setSlider('rackBackgroundPulseDecay', Number(e.currentTarget.value), true)}
-              />
-              <span class={valueClass}>{pulseDecay}ms</span>
-            </label>
-            <label class={rowClass}>
-              <span>Sensitivity</span>
-              <input
-                type="range"
-                class="w-full accent-accent"
-                min={PULSE_SENSITIVITY.min}
-                max={PULSE_SENSITIVITY.max}
-                step={PULSE_SENSITIVITY.step}
-                aria-valuetext={`${Math.round(pulseSensitivity * 100)}%`}
-                value={pulseSensitivity}
-                oninput={(e) =>
-                  setSlider('rackBackgroundPulseSensitivity', Number(e.currentTarget.value), false)}
-                onchange={(e) =>
-                  setSlider('rackBackgroundPulseSensitivity', Number(e.currentTarget.value), true)}
-              />
-              <span class={valueClass}>{Math.round(pulseSensitivity * 100)}%</span>
-            </label>
-          </fieldset>
-        {/if}
+        </span>
+      </div>
+      <div class={rowClass}>
+        <span>Filter</span>
+        <Select
+          options={filterOptions}
+          value={appSettings.rackBackgroundFilter}
+          filterable={false}
+          size="sm"
+          variant="plain"
+          class="h-[1.65rem] w-full"
+          aria-label="Background filter"
+          onSelect={(value) =>
+            onSetAppSettings({ rackBackgroundFilter: normalizeBackgroundFilter(value) })}
+        />
+        <!-- Stepping through, as beside a module's capture: the quickest
+               way to compare filters is to flick from one to the next. -->
+        <span class="flex justify-end">
+          <IconButton
+            label="Previous filter"
+            disabled={filterIndex <= 0}
+            onclick={() => stepFilter(-1)}
+          >
+            <CaretLeftIcon size={12} weight="bold" aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            label="Next filter"
+            disabled={filterIndex >= BACKGROUND_FILTERS.length - 1}
+            onclick={() => stepFilter(1)}
+          >
+            <CaretRightIcon size={12} weight="bold" aria-hidden="true" />
+          </IconButton>
+        </span>
       </div>
     </div>
-  {/if}
-</Card>
+    <div class={groupClass}>
+      <div class="flex items-center justify-between px-[.6rem] pb-[.2rem]">
+        <span class={headingClass}>Pulse</span>
+        <span class="flex items-center gap-[.4rem]">
+          <button type="button" class={resetClass} disabled={!pulseAdjusted} onclick={resetPulse}
+            >Reset</button
+          >
+          <button
+            type="button"
+            role="switch"
+            class="flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            aria-checked={appSettings.rackBackgroundPulse}
+            aria-label="Pulse with the music"
+            onclick={() =>
+              onSetAppSettings({ rackBackgroundPulse: !appSettings.rackBackgroundPulse })}
+            ><span class={menu.switch} aria-hidden="true"></span></button
+          >
+        </span>
+      </div>
+      <!-- Always here, so it can be found: over a live effect, which
+             already moves with the music, it is greyed with a line saying so. -->
+      {#if !pictureInForce}
+        <p class="px-[.6rem] pb-[.2rem] text-[.7rem] leading-[1.35] text-muted">
+          Brightens a picture as you play. Live effects move by themselves.
+        </p>
+      {/if}
+      {#if appSettings.rackBackgroundPulse}
+        <fieldset
+          class={['m-0 min-w-0 border-0 p-0', !pictureInForce && 'opacity-40']}
+          disabled={!pictureInForce}
+        >
+          <label class={rowClass}>
+            <span>Depth</span>
+            <input
+              type="range"
+              class="w-full accent-accent"
+              min={PULSE_DEPTH.min}
+              max={PULSE_DEPTH.max}
+              step={PULSE_DEPTH.step}
+              aria-valuetext={`${Math.round(pulseDepth * 100)}%`}
+              value={pulseDepth}
+              oninput={(e) =>
+                setSlider('rackBackgroundPulseDepth', Number(e.currentTarget.value), false)}
+              onchange={(e) =>
+                setSlider('rackBackgroundPulseDepth', Number(e.currentTarget.value), true)}
+            />
+            <span class={valueClass}>{Math.round(pulseDepth * 100)}%</span>
+          </label>
+          <label class={rowClass}>
+            <span>Decay</span>
+            <input
+              type="range"
+              class="w-full accent-accent"
+              min={PULSE_DECAY_MS.min}
+              max={PULSE_DECAY_MS.max}
+              step={PULSE_DECAY_MS.step}
+              aria-valuetext={`${pulseDecay} milliseconds`}
+              value={pulseDecay}
+              oninput={(e) =>
+                setSlider('rackBackgroundPulseDecay', Number(e.currentTarget.value), false)}
+              onchange={(e) =>
+                setSlider('rackBackgroundPulseDecay', Number(e.currentTarget.value), true)}
+            />
+            <span class={valueClass}>{pulseDecay}ms</span>
+          </label>
+          <label class={rowClass}>
+            <span>Sensitivity</span>
+            <input
+              type="range"
+              class="w-full accent-accent"
+              min={PULSE_SENSITIVITY.min}
+              max={PULSE_SENSITIVITY.max}
+              step={PULSE_SENSITIVITY.step}
+              aria-valuetext={`${Math.round(pulseSensitivity * 100)}%`}
+              value={pulseSensitivity}
+              oninput={(e) =>
+                setSlider('rackBackgroundPulseSensitivity', Number(e.currentTarget.value), false)}
+              onchange={(e) =>
+                setSlider('rackBackgroundPulseSensitivity', Number(e.currentTarget.value), true)}
+            />
+            <span class={valueClass}>{Math.round(pulseSensitivity * 100)}%</span>
+          </label>
+        </fieldset>
+      {/if}
+    </div>
+  </div>
+</SettingsSection>
 
 <style>
   /* The light theme draws live effects light (the renderer turns their

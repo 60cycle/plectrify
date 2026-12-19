@@ -1,22 +1,24 @@
 ---
 title: Backing up your work
-description: Save every rig, patch, song and setting to one file, carry it to another machine, and put it back.
+description: Save every rig, patch, song and setting to one file, put it back, and carry it to another machine.
 ---
 
 Everything you make in Plectrify — your rigs, your patches, the knobs you mapped, your songs
 and setlists, your MIDI bindings — lives in one folder on this computer. **Backup** puts all of
-it into a single file you choose the location of, so it can go on a USB stick, into a
-cloud-synced folder, or onto a second machine.
+it into a single file, kept in Plectrify's backups folder, which you can copy onto a USB stick,
+into a cloud-synced folder, or onto a second machine.
 
 Open **Settings** in the sidebar and look for the **Backup** card.
 
 ## Making a backup
 
-Click **Back up…**, pick where the file goes, and that is it. The file is named
-`Plectrify backup <date>.plectrifybackup` by default; it is an ordinary zip, so you can open it
-with any unzipping tool and see what is inside.
+Click **Back up now**. There is nothing to choose: the backup goes straight into the backups
+folder and appears at the top of the **Backups** list in the card. Plectrify never deletes a
+backup you made; remove old ones yourself in the folder when you no longer want them.
 
-A line under the button tells you where it landed.
+The folder button beside **Backups** opens the folder in your file manager. Each backup is an
+ordinary `.plectrifybackup` file named for when it was made. It is a zip, so any unzipping tool
+can show you what is inside.
 
 ## What is in it
 
@@ -40,30 +42,39 @@ machine keeps its own, and a fresh install still gets to choose a good one for i
 
 ## Restoring
 
-Click **Restore…**, confirm, and pick a backup file.
+Open the **Backups** list, click the backup you want, and confirm with **Put back**. For a
+backup file from somewhere else, such as another computer, use **Restore from file…** instead and
+pick the file.
 
 **A restore replaces everything.** Your current rigs and patches are not merged with the
 backup's — they are replaced by them. That is what makes a restore predictable: afterwards the
 machine holds exactly what the backup describes, with nothing left over from before.
 
-Because there is no undoing that by hand, Plectrify saves a copy of what you have now first,
-as `backup-before-restore.plectrifybackup` in its data folder:
-
-- **Windows** — `%APPDATA%\Plectrify\`
-- **macOS** — `~/Library/Application Support/Plectrify/`
-- **Linux** — `~/.config/Plectrify/`
-
-If a restore turns out to be the wrong one, restore that file instead.
+Because there is no undoing that by hand, Plectrify saves a **safety copy** of what you have
+now first. See [Safety copies](#safety-copies) below: if a restore turns out to be the wrong one,
+put back the copy it took.
 
 Plectrify reloads when the restore finishes. That is how the restored rigs and settings come
 into view, and it takes a second or two.
 
+## Safety copies
+
+Every restore, and every **Reset Plectrify…** in the Reset card, first saves a copy of your
+rigs, patches, songs and settings as they were. Safety copies are listed under **Backups** with
+your own backups, marked **Before restore** or **Before reset**, and put back the same way. The
+newest copy is the undo for whatever you did last. Putting a copy back is itself a restore, so
+it saves a copy of what you have now first, and you can change your mind again.
+
+The last 50 safety copies are kept; the oldest drops off when a 51st is taken. Your own
+backups do not count towards that and are never removed.
+
 ## Moving to a new computer
 
-1. On the old machine: **Back up…**, and put the file somewhere both machines can reach.
+1. On the old machine: **Back up now**, then open the backups folder with the folder button and
+   copy the newest file somewhere both machines can reach.
 2. On the new one: install Plectrify, then install the same packages from **Packages**, and
    sign in to **TONE3000** if you use it.
-3. **Restore…** the backup.
+3. **Restore from file…** and pick that file.
 
 Do the packages before the restore rather than after, and your rigs will have their plugins
 waiting when they load.

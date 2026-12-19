@@ -52,11 +52,6 @@ namespace
 }
 
 //==============================================================================
-juce::String defaultBackupFileName (juce::Time now)
-{
-    return "Plectrify backup " + now.formatted ("%Y-%m-%d") + fileExtension;
-}
-
 bool isBackupEntryName (const juce::String& entryName)
 {
     // The traversal, drive-letter and UNC gate CatalogueInstaller already puts
@@ -249,6 +244,8 @@ Result readArchive (const juce::File& source, const juce::File& dataRoot)
         result.error = "dataRoot";
         return result;
     }
+
+    result.dataRootChanged = true;
 
     dataRoot.getChildFile (rigsDir).deleteRecursively();
     dataRoot.getChildFile (patchesDir).deleteRecursively();

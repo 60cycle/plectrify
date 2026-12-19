@@ -400,6 +400,7 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         // hiding the surface — the standalone shell owns the chooser.
         .withEventListener ("createBackup",  onActivity ([this] (juce::var v) { if (host.capabilities().backup) host.handleCreateBackup (v); }))
         .withEventListener ("restoreBackup", onActivity ([this] (juce::var v) { if (host.capabilities().backup) host.handleRestoreBackup (v); }))
+        .withEventListener ("restoreSafetyCopy", onActivity ([this] (juce::var v) { if (host.capabilities().backup) host.handleRestoreSafetyCopy (v); }))
         .withEventListener ("resetApp",      onActivity ([this] (juce::var v) { if (host.capabilities().backup) host.handleResetApp (v); }))
         .withEventListener ("requestBackupState", [this] (juce::var) { host.handleRequestBackupState(); })
         // Installing an update from inside the app. User intent, and gated

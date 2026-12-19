@@ -661,86 +661,22 @@ page hides the surface behind `HostCapabilities`).
   twice; flipping it adds or removes one edge, so it is gapless and needs no
   suspension.
 - `NoiseGate` (`Source/audio/NoiseGate.h`, owned by the router) — the built-in
-  noise gate, last thing in the router: after input gain and after both meters,
-  before the first module. It is a **downward expander on the clean guitar
-  signal**, where a pedalboard puts a gate and for the same reason: the gap
-  between a played note and the pickup's hum is widest before the amp's
-  compression pulls the two together, and whatever the amp sim then amplifies
-  has already been quietened. A peak detector (instant attack, 20 ms decay)
-  because the IN meter the threshold is set against is a peak meter; opens at
-  the threshold, closes only after sitting 6 dB under it for the whole hold.
-  What closed *means* is the **shape**: soft and firm are expander slopes (2
-  and 4 dB of attenuation per dB below the close threshold), easing a dying
-  note out at a multiple of its own decay; hard is the classic gate, straight
-  to the floor. The floor is the **range** (10–70 dB), which is also how far
-  the gain has to climb when opening and so the main thing that decides
-  whether the opening clicks. Gain moves at the user's attack and release,
-  both in constant dB per second over the range; switching it off has its own
-  30 ms ramp back to unity whatever the attack says, and switching it on over
-  silence closes at the release rate like any other close. The first version fixed attack at 0.5 ms and
-  the slope at 6 and was heard as cutting off and switching on abruptly —
-  which is why all three are controls now. Threshold, shape, attack, hold,
-  release and range are the controls (`noiseGate*` on `StatusState`, mirrored
-  in `ui/src/lib/engine/noiseGate.ts` — keep its ranges and the shape codec in
-  step with the header); hysteresis and the detector are fixed. Persisted in
-  `audio_settings.xml` and the plugin's
-  host-saved document alike; offered by both hosts, so no capability gates it.
-  It sits after the meters on purpose: the IN meter shows what the gate hears,
-  and auto-standby keeps watching the real input rather than a gate closed over
-  it. The page's GATE pill beside the IN meter is the mute pill's mirror — click
-  for on/off, hover for the slideout — and doubles as the lamp: bright while
-  open, dimmed while closed, so a silent rig can be told from a dead cable.
-  The slideout has the same Simple/Expert switch as the looper and metronome
-  (`noiseGateViewMode`): Simple is on/off and the threshold, which is the
-  whole job on most rigs; Expert reveals shape, attack, hold, release and
-  range behind the shared slide reveal.
-  `Plectrify.NoiseGate` pins the behaviour against synthetic signals.
+  noise gate, last thing in the router (after input gain and both meters, before
+  the first module): a downward expander on the clean guitar signal, with
+  threshold, shape, attack, hold, release and range as controls (`noiseGate*` on
+  `StatusState`, mirrored in `ui/src/lib/engine/noiseGate.ts` — keep its ranges
+  and the shape codec in step with the header). Offered by both hosts and
+  pinned by `Plectrify.NoiseGate`; the design reasoning is in
+  [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
 - `OutputLevelProcessor` (same header) — fixed final node: master gain, meter,
   and **five independent mute reasons** (MIDI tuner, rig load, standby, feedback
   guard, the user's own mute), each its own atomic so none clears another's. The
-  feedback guard is the only *latching* one: nothing in the engine ever releases
-  it — a rig is an acoustic loop, so an automatic release would just re-enter
-  it. The status bar's `MUTE` pill is the only way out, and the click is the
-  player saying they have turned something down.
-
-  The user's mute is deliberately **not** that latch written by hand: disarming
-  the guard drops the latch, and a rig muted on purpose must not come back up
-  because of it. It is the one mute reason the page owns outright
-  (`StatusState.outputMuted`), it is transient — no session starts muted — and
-  the guard stands down while it is engaged, since nothing reaches the speaker
-  for a loop to close through. The `MUTE` pill is always on the bar, amber for a
-  hand mute and red for a trip; the guard's on/off, its explanation and the
-  mute's own MIDI learn (`outputMute`) live in a slideout above it, built like
-  the tuner's. That footswitch is ungated in both directions — a panic control
-  that a modal could swallow is not one.
-
-  **Loudness is not the test, and assuming it was is what made the first version
-  useless.** It required RMS ≥ -3 dBFS, on the theory that a runaway loop
-  saturates. Real feedback often does not: a high-pitched squeal is close to a
-  sine, and one sitting at -8 dBFS peak is about -11 dBFS RMS — painful, and
-  nowhere near that threshold. What actually separates feedback from playing is
-  that it does not *move*: a note decays, a chord changes, a loop finds its level
-  and holds it. So the slow path looks for a level that is audible (≥ -20 dBFS
-  RMS, above a high-gain amp sim's idle hiss, which is itself perfectly steady)
-  and does not *fall* — never sagging more than 4 dB below its own running peak
-  — for 1 s. The saturated case keeps a fast path of its own at 0.3 s.
-
-  **Rising is free, and that is half the speed.** An earlier version asked for a
-  level confined to a window, which meant a squeal that took half a second to
-  build restarted the count the whole way up and was charged the build time on
-  top of the dwell. Only a drop ends a run now, so counting starts the moment
-  the loop crosses the floor. The sag allowance and the dwell are the two dials:
-  raise either if playing ever trips it, lower the dwell if it feels slow.
-
-  Detection reads the *incoming* buffer, ahead of the fader and the mute ramp,
-  and stands down whenever another mute reason is engaged — a half-built chain
-  during a rig load is not evidence of anything. Arming is persisted in
-  `audio_settings.xml`; the latch deliberately is not. It is **off by default**
-  and labelled Beta in its slideout while the detector is still being tuned
-  against real rigs: a guard that mutes a rig it should not is worse than one
-  the player turned on deliberately. Both defaults — the atomic's initialiser
-  and `audio_settings.xml`'s fallback — must agree, plus the page's
-  `defaultStatus`.
+  feedback guard is the only *latching* one — nothing in the engine releases it,
+  only the status bar's `MUTE` pill — and it is off by default; that default
+  must agree in the atomic's initialiser, `audio_settings.xml`'s fallback and
+  the page's `defaultStatus`. How it tells feedback from playing, and why the
+  user's mute is not the latch, is in
+  [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
 
   ⚠ These are header-inline functions, so **editing this header alone is not
   enough**: MSBuild will not recompile a `.cpp` whose headers changed, and the
@@ -773,57 +709,13 @@ page hides the surface behind `HostCapabilities`).
   while a scan runs.
 
   **The standalone scans in a separate process** (`PluginScanWorker.h`,
-  issue #40). A scan instantiates every plugin file it finds, and a plugin
-  is arbitrary code: one that crashes takes the process down, and one that
-  leaves a thread, a timer or a window procedure behind after JUCE unloads
-  it takes the process down *later* — seconds after "Scan complete", which
-  is what 0.1.8 did on a machine full of VST2-era `.dll`s, with no dump and
-  no log line because a plugin had also replaced the crash handler on its
-  way through. So the scan thread no longer loads anything: for each file it
-  asks a **worker** — this same executable, relaunched with
-  `--plectrify-scan-worker:<pipe>` (JUCE's `ChildProcessCoordinator` /
-  `ChildProcessWorker`, the AudioPluginHost arrangement) — which loads the
-  file and sends back the `PluginDescription`s as XML. `Main.cpp` constructs
-  a `PluginScanWorker` instead of the main window when it sees that command
-  line, allows itself beside the running instance, and gives the worker its
-  own `plectrify-scan.log` (whose last "Scanning …" line names the file a
-  dead worker was loading) and *no* crash handler: its deaths are the point,
-  and a dump per crashing plugin per scan would fill `crashes/` with other
-  people's bugs. On Windows it suppresses the OS error boxes a missing
-  dependency or a crash would otherwise park behind the app. The worker is
-  killed when the scan ends, so anything a plugin left running dies with
-  it. `OutOfProcessPluginScanner` is the app's side, a
-  `KnownPluginList::CustomScanner`: a worker that dies **after** a request
-  was sent, or that does not answer within 90 s, means that file is
-  blacklisted (returning false there is what blacklists); a worker found
-  dead **before** the next request could be sent was killed by the previous
-  file's leftovers, so a fresh one is started and nobody is blamed. Two
-  fresh workers in a row dying before describing a single file means the
-  worker itself cannot run here, and the rest of that scan falls back to
-  in-process loading, logged. How a death is *noticed* is per platform: a
-  broken pipe reports it at once on Linux and macOS, but on Windows the app
-  owns the named pipe and JUCE's server end answers a broken pipe by
-  waiting for the next client, so only the ping timeout would say — 20 s
-  per crashing plugin, measured. The worker therefore sends its process id
-  as its first message and the app polls a handle to the process while it
-  waits (`OutOfProcessPluginScanner::Worker::processHasExited`), with a
-  short grace for a reply the worker wrote before it died — a plugin that
-  answered and then took the worker down with a leftover thread is not a
-  crash of that file. The dead-man's-pedal file is written only for
-  in-process scans — out of process, the app being killed mid-scan is no
-  evidence against the file the worker happened to hold — but a pedal an
-  older build left behind is still honoured at the start of every scan.
-  `PlectrifyScanWorkerProbe` (manual, not a CTest) drives this scanner
-  against real workers over a list of plugin files round after round and
-  compares the rounds; it is what found the reply hand-over crash a single
-  scan only hits when two consecutive descriptions are the same length.
-
-  **The VST3 build still scans in-process.** Inside a DAW the executable is
-  the DAW's, so there is no worker to launch; `HostServices::
-  pluginScanWorkerExecutable()` is the switch (the standalone answers with
-  its own exe, the plugin inherits the empty default) and
-  `PluginManager::setScanWorkerExecutable` is what it feeds. Shipping a
-  scanner binary inside the plugin bundle is the way to close that gap.
+  `OutOfProcessPluginScanner`, issue #40): the scan relaunches this executable
+  as a worker that loads each plugin file and sends back its descriptions, so a
+  plugin that crashes — at once or later, from a thread it left behind — costs
+  that file a blacklist entry instead of taking the app down. The VST3 build
+  still scans in-process, since a DAW holds no executable of ours to launch.
+  How deaths are noticed per OS and what gets blamed is in
+  [`Source/plugins/AGENTS.md`](Source/plugins/AGENTS.md).
 - `MainComponent` (`Source/app/`) — the standalone shell and the engine's
   `HostServices`: owns the device manager, `AudioProcessorPlayer`, the web
   view and the MIDI inputs, and the `PlectrifyEngine` that owns everything
@@ -1298,35 +1190,13 @@ trademark line (site footer, README). Three rules, each load-bearing:
    false (so the chips never appear and the hint names `.vst3` alone) and
    everything else unchanged. Builds without it must stay green.
 
-What follows from hosting a second format: a plugin's identity is **name +
-format** (`PluginFormat = 'vst3' | 'legacy'`, absent → `'vst3'`, on
-`PluginInfo`, `RackModule` and `Patch.pluginFormat`), because vendors ship
-both formats under one name and a VST3 state chunk loaded into a same-named
-`.dll` is a broken module — `pluginIdentityKey` / `patchFitsModule` /
-`patchFitsPlugin` in `patches.ts` are the only comparison, used by the card's
-patch menu, the drawer tile, the drop target and `applyPatchTone`. Freeware
-lives wherever its installer put it, so **Settings → Plugin folders** adds
-folders to the search path: engine-owned (`PluginManager::addUserFolder`,
-`plugin_folders.json`), the page names no path in either direction (Add opens
-the OS folder picker on the engine's side, Remove hands back a pushed path),
-the added folder is scanned at once through the existing scan queue, and the
-list rides its own `pluginFoldersChanged` stream rather than `appInfo`, which
-the diagnostics paste into public issues. **Each format walks only its own
-places** (`PluginManager::pathsForFormat`): its default locations, every user
-folder, and — VST3 alone — the managed and bundled directories. The legacy
-format's search takes every loose `.dll` it meets, so walking the VST3 folders
-too LoadLibrary'd vendor helper DLLs during the scan and reported the 32-bit
-ones as skipped plugins. A folder the user adds is searched by both, since
-naming the format is exactly what they did not do. Each format's file list is
-built once per scan and shared by the scanner and the skipped-plugin pass. And
-because JUCE's scanner is
-silent about a binary it cannot load, `PluginBinary.h` reads the PE/ELF/
-Mach-O header of every file the scan found and produced nothing for — every
-per-architecture binary in a bundle, silent if any could be the host's — and the
-"Skipped plugins" dialog shows a reason (`bits32`, `wrongArch` →
-`describeSkipReason`) instead of a Retry button for those. **32-bit plugins
-are out of scope** — no bridge; the dialog points Windows users at jBridge —
-as are AU and CLAP hosting.
+A plugin's identity is therefore **name + format** (`PluginFormat = 'vst3' |
+'legacy'`, absent → `'vst3'`): vendors ship both formats under one name, and
+`pluginIdentityKey` / `patchFitsModule` / `patchFitsPlugin` in `patches.ts` are
+the only comparison. Settings → **Plugin folders**, which folders each format
+walks and the skipped-plugin reasons are in
+[`Source/plugins/AGENTS.md`](Source/plugins/AGENTS.md). **32-bit plugins are
+out of scope** (no bridge), as are AU and CLAP hosting.
 
 ## Code style
 

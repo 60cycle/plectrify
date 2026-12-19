@@ -3,6 +3,7 @@ import {
   chainKey,
   formatTrimDb,
   HOT_TARGET_PEAK_DB,
+  levelModeFor,
   LOUDNESS_TARGET_RMS_DB,
   planAutoLevel,
   type AutoLevelInput,
@@ -194,6 +195,18 @@ describe('planAutoLevel — output', () => {
     const unmeasured = input([{ id: 'amp', peak: -10, rms: -30 }]);
     unmeasured.capture.output = at(-10, -30, 0);
     expect(planAutoLevel(unmeasured).outputGainDb).toBeNull();
+  });
+});
+
+describe('levelModeFor', () => {
+  it('follows the setting after a chain change', () => {
+    expect(levelModeFor('auto', 'hot')).toBe('hot');
+    expect(levelModeFor('auto', 'match')).toBe('match');
+  });
+
+  it('sets every module when the player presses LEVEL', () => {
+    expect(levelModeFor('manual', 'hot')).toBe('match');
+    expect(levelModeFor('manual', 'match')).toBe('match');
   });
 });
 

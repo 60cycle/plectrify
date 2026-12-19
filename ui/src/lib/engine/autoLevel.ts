@@ -47,6 +47,20 @@ export interface LevelCaptureResult {
 export type AutoLevelModules = 'hot' | 'match';
 export const AUTO_LEVEL_MODULES: readonly AutoLevelModules[] = ['hot', 'match'];
 
+/**
+ * Which rule a levelling pass uses. The automatic pass after a chain change
+ * follows the setting (`hot` by default: it only fixes what clips, so a change
+ * never moves a sound the player already set). The global LEVEL button is the
+ * player asking for the whole rig to be set, so it always matches every
+ * module.
+ */
+export function levelModeFor(
+  trigger: 'auto' | 'manual',
+  setting: AutoLevelModules,
+): AutoLevelModules {
+  return trigger === 'manual' ? 'match' : setting;
+}
+
 /** The output level auto level aims the whole chain at. */
 export type AutoLevelLoudness = 'quiet' | 'normal' | 'loud';
 export const AUTO_LEVEL_LOUDNESS: readonly AutoLevelLoudness[] = ['quiet', 'normal', 'loud'];

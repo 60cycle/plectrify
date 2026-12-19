@@ -4,8 +4,9 @@
   /**
    * Auto level on the status bar, beside the mute: while a capture runs it says
    * so and fills as the playing adds up (a click cancels); otherwise it is a
-   * quiet "LEVEL" that levels the chain now — the one way to level by hand
-   * with auto level off, so it is on the bar either way.
+   * quiet "LEVEL" that sets every module of the current rig and the output
+   * now, whatever the auto-level mode — the global level, so it is on the bar
+   * whether auto level is on or off.
    */
   interface Props {
     listening: boolean;
@@ -27,7 +28,7 @@
   )}
   aria-label={listening
     ? 'Auto level is listening — keep playing. Click to cancel'
-    : 'Level the whole chain now — play for a few seconds'}
+    : 'Set the level of every module in this rig — play for a few seconds'}
   onclick={() => (listening ? onCancel() : onLevelNow())}
 >
   <span

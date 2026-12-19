@@ -643,7 +643,7 @@
           </span>
           <span class={menu.switch} aria-hidden="true"></span>
         </button>
-        <CardRow label="Modules" class="font-sans text-[.8rem] font-medium">
+        <CardRow label="After a change" class="font-sans text-[.8rem] font-medium">
           <Select
             options={autoLevelModuleOptions}
             value={appSettings.autoLevelModules}
@@ -651,7 +651,7 @@
             size="sm"
             variant="plain"
             class="h-[1.65rem] min-w-[9.5rem]"
-            aria-label="How auto level sets the modules"
+            aria-label="How auto level sets the modules after a change to the chain"
             onSelect={(value) =>
               onSetAppSettings({ autoLevelModules: value === 'match' ? 'match' : 'hot' })}
           />
@@ -691,6 +691,7 @@
           </span>
           <span class={menu.switch} aria-hidden="true"></span>
         </button>
+        <p class={hintClass}>LEVEL on the status bar sets every module of the rig at once.</p>
         {#if capabilities.outputLimiter}
           <p class={hintClass}>The output limiter holds every peak under −1 dBFS. Always on.</p>
         {/if}

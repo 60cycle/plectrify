@@ -120,7 +120,10 @@ them into trims and an output level are pure TypeScript
 signal order, carry each change forward, and in the default mode **only turn
 down a module that goes over full scale** (`hot`, "Only when too hot") — a
 boost keeps driving the amp the way it was set; `match` sets each module to
-put out what it is fed. The output gain then aims at the chosen loudness
+put out what it is fed. The status bar's **LEVEL** button is the global
+level: it always uses `match`, setting every module of the current rig at
+once whatever the setting says (`levelModeFor`) — the setting governs only the
+automatic pass, which must not move a sound the player already set. The output gain then aims at the chosen loudness
 without pushing the loudest peak more than 2 dB into the limiter. The page's
 controller (`ui/src/features/levels/`) arms a capture after any change to the
 chain's modules or routing, never after a knob, a bypass or a rig load (a

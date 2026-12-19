@@ -3,6 +3,7 @@ import type { EngineBridge } from '../../lib/engine/EngineBridge';
 import {
   AUTO_LEVEL_LISTEN_SECONDS,
   chainKey,
+  levelModeFor,
   planAutoLevel,
   type AutoLevelChange,
 } from '../../lib/engine/autoLevel';
@@ -25,7 +26,8 @@ export interface AutoLevelContext {
 }
 
 /** Why a capture is running: the chain changed with auto level on, or the
-    user asked (Level now, a CLIP badge), which works with it off too. */
+    user pressed LEVEL, which works with it off too and sets every module of
+    the rig (see `levelModeFor`). */
 type Reason = 'auto' | 'manual';
 
 /** The last levelling, for the toast and its Undo. */
@@ -166,7 +168,8 @@ export class AutoLevelController {
     if (seconds >= AUTO_LEVEL_LISTEN_SECONDS && !this.reading) void this.finish();
   }
 
-  /** Level now: measure and set the chain, whatever the setting says. */
+  /** The global LEVEL: measure and set every module of the rig and the
+      output, whatever the auto-level settings say. */
   levelNow(): void {
     this.listen('manual');
   }
@@ -234,7 +237,7 @@ export class AutoLevelController {
       rack,
       routing,
       capture,
-      modules: settings.autoLevelModules,
+      modules: levelModeFor(reason, settings.autoLevelModules),
       loudness: settings.autoLevelLoudness,
       outputGainDb: status.outputGainDb,
     });

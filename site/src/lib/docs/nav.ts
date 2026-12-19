@@ -28,6 +28,12 @@ export const DOC_NAV: DocSection[] = [
         blurb: 'Install, pick an audio device, scan your plugins, make a sound.',
       },
       {
+        href: '/docs/opening-on-windows',
+        label: 'Running it on Windows',
+        blurb:
+          'SmartScreen warns and Smart App Control blocks the unsigned build. Here is why, and the way past.',
+      },
+      {
         href: '/docs/opening-on-macos',
         label: 'Opening it on macOS',
         blurb: 'Gatekeeper calls the build damaged. It is not; here is the way past it.',

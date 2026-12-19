@@ -93,6 +93,21 @@ Grab the latest installer from the
   (from 0.1.7; older installs need the newest `.deb` installed once).
 
 > [!IMPORTANT]
+> The Windows build is **not code-signed** yet. SmartScreen may warn about the
+> installer (**More info → Run anyway**), and if **Smart App Control** is on,
+> it blocks `Plectrify.exe` outright and offers no way to run it anyway. The only
+> way past that is to turn Smart App Control off (**Settings → Privacy & security →
+> Windows Security → App & browser control**), or with this one line in
+> PowerShell (it asks for administrator permission):
+>
+> ```powershell
+> Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -Command "Set-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy -Name VerifiedAndReputablePolicyState -Value 0; CiTool.exe --refresh"'
+> ```
+>
+> On older Windows 11 builds this cannot be undone without resetting Windows. See
+> the [full instructions](https://plectrify.com/docs/opening-on-windows).
+
+> [!IMPORTANT]
 > The macOS build is signed but **not notarized**, so macOS blocks the
 > installer at first and may claim it *"is damaged"*. It isn't: go to
 > **System Settings → Privacy & Security → Open Anyway**, or see the

@@ -164,68 +164,18 @@ Mac and serves Release's UI from `ui/` beside the binary like Windows; a
 plugin's resources live in `Contents/Resources`, which `moduleResourceDir`
 maps from the `.vst3`'s `Contents/x86_64-linux`.
 
-**Linux specifics.** It is the third target, not a replacement, and it uses
-the native title bar like macOS. Its paths: data root `~/.config/Plectrify`,
-managed plugins `~/.vst3` (shared with other vendors, so non-exclusive exactly
-as on macOS), content root `/var/lib/Plectrify`, created mode 1777 by the
-.deb's postinst — a dev machine needs `sudo install -d -m 1777
-/var/lib/Plectrify` once, which the dev loop warns about. A first run opens at
-most 32 input channels (`inputChannelsToOpen`): PipeWire's ALSA `default`
-device advertises 128 and its converter crashes beyond 64. **JACK means
-PipeWire's JACK**, and the app has to make that so itself
-(`Source/app/PipeWireJack.h`): JUCE's JACK type dlopens `libjack.so.0` by
-name, and distributions keep PipeWire's copy out of the loader's default path
-on purpose (Ubuntu ships the enabling `ld.so.conf` fragment only as an example
-under `/usr/share/doc/pipewire`), so the name lands on jackd2's client
-library, which finds no `jackd`, lists no device, and the first-run choice
-falls back to ALSA — which opens the interface exclusively and silences every
-other application for as long as the app runs. So, before the device manager
-creates its types, `MainComponent` loads PipeWire's library by full path when
-PipeWire's socket exists; glibc then resolves JUCE's lookup by soname to the
-copy already loaded. Only while PipeWire runs: a machine running a real
-`jackd` keeps its own JACK. The paths and the rule are pure and pinned in
-`Plectrify.AudioSetupRules`. Upstream Neural Amp
-Modeler is iPlug2 with no Linux target, so `Source/namplugin/` is our own JUCE
-VST3 around NeuralAmpModelerCore and AudioDSPTools (pinned in
-`CMakeLists.txt`), built in-tree as `PlectrifyNam` rather than fetched through
-`bundled-plugins.json`. It is deliberately named `NeuralAmpModeler` and keeps
-upstream's parameter order and iPlug2 state layout, so `NamStateCodec`, the
-TONE3000 knob template and every patch work unchanged — keep both in step with
-upstream. The core is C++20 and compiled as an OBJECT library, because its
-architecture registry lives in static initialisers a static archive drops.
-The release is a .deb (`scripts/release.linux.ts`, which explains why not an
-AppImage), asset slug `linux-x64`. **Updates come through APT, not by
-re-downloading**: Ubuntu's App Center opens a newer local .deb and shows
-"Installed" with no upgrade, so the package installs a deb822 source plus the
-public key, pointing at a signed flat repository the Linux release job uploads
-beside the .deb (`Packages`, `Release`, `InRelease` at
-`/releases/latest/download/`). Promotion is therefore the switch for Linux
-users exactly as for the download buttons, and refuses a release without those
-files. The signing key is the `APT_SIGNING_KEY` secret of the `apt-signing`
-environment; `scripts/aptRepository.ts` and RELEASING.md carry the reasoning
-and the rotation rule. The update notice tells Linux users to use Software
-Updater instead of offering a download; on Windows and macOS it installs the
-update itself (see *Updating* under Architecture).
-
-**Window chrome is per-platform.** Windows gets Plectrify's own title bar, the
-themed surface `WindowLookAndFeel` draws, with square caption buttons; macOS
-uses the **native** title bar (`setUsingNativeTitleBar`). Do not port the custom
-bar there. A borderless mac window gives up rounded corners, the system shadow,
-Spaces, tabbing and full screen — AppKit refuses `toggleFullScreen:` for one,
-which is why the maximise control did nothing — and buys only a bar that matches
-the page's colours. On macOS `WindowLookAndFeel` is still installed, but only
-`getWindowBackgroundColour()` is ever consulted; the title bar follows the
-system appearance rather than the UI's theme, and that is the accepted trade.
-The web page's edge strips (`WindowResizeHandles`) stay on both: the web view
-covers the client area either way.
-
-**The app icon** splits the same way. `ICON_BIG`/`ICON_SMALL` still feed the
-Windows resource, while on macOS `cmake/MakeMacAppIcon.cmake` rebuilds the whole
-.icns ladder from the same 1024 px art and overwrites JUCE's inside the bundle
-(before either script codesigns, so it is inside the seal). That script's header
-explains why the generated one will not do; the short version is that JUCE
-writes only the sizes it was handed, and the art is full-bleed where Apple's
-grid expects margins.
+**Linux, window chrome and the app icon** are in
+[`Source/app/AGENTS.md`](Source/app/AGENTS.md). The rules that hold
+everywhere: Linux is the third target, with data root `~/.config/Plectrify`,
+managed plugins `~/.vst3` (shared with other vendors, so non-exclusive as on
+macOS) and content root `/var/lib/Plectrify` (a dev machine needs
+`sudo install -d -m 1777 /var/lib/Plectrify` once); "JACK" there means
+PipeWire's JACK, loaded by full path (`Source/app/PipeWireJack.h`); Neural Amp
+Modeler is our own JUCE build in `Source/namplugin/`, which keeps upstream's
+name, parameter order and state layout — keep it in step; and Linux updates
+come through APT from a signed repository the release uploads, so promotion is
+the switch there too. Windows draws Plectrify's own title bar, macOS and Linux
+use the native one: do not port the custom bar to macOS.
 
 To drive CMake directly on Windows, use the VS-bundled binary (e.g.
 `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`):
@@ -272,58 +222,15 @@ id, so it is deliberately not the dev-server port.
 
 ### Website (`site/`)
 
-`plectrify.com` — a **fully static** SvelteKit site (adapter-static) served by
-an **assets-only Cloudflare Worker**: no server, no database, no
-authentication. It is a fourth independent package alongside root tools, `ui/`
-and `packaging/`, and the native build neither depends on it nor is depended on
-by it.
-
-```sh
-pnpm --dir site install    # must run in site/, see below
-pnpm --dir site dev        # http://localhost:5173
-pnpm --dir site build      # → site/build/, the folder the Worker serves
-pnpm --dir site check      # svelte-check
-pnpm --dir site run deploy # build, then publish to plectrify.com
-```
-
-`www.plectrify.com` 301s to the apex via a proxied CNAME and one Cloudflare
-redirect rule, both in the dashboard and neither in this repo — a redirect is
-not a deploy, and the edge answers it before any Worker runs. DNS alone could
-not: a CNAME makes www *arrive*, and knows nothing of paths or status codes.
-`site/README.md` records the rule, since nothing in git will.
-
-`wrangler.jsonc` declares the Worker: `assets.directory` and a custom-domain
-route, and deliberately **no `main`** — with no script, every request is
-answered by Cloudflare's asset server rather than by code that has to stay
-correct. `static/_headers` (caching plus two security headers) is read verbatim
-there as it was on Pages, and `not_found_handling` is left at its default so an
-unmatched URL is a real 404 — the same reason `fallback` is unset in
-`svelte.config.js`. Note `deploy` needs `pnpm run`: bare `pnpm deploy` is one of
-pnpm's own subcommands. `wrangler` uploads whatever is in `build/`, so
-`wrangler.jsonc` declares `build.command` and wrangler runs `pnpm build` itself
-before every `deploy`/`versions upload` — neither a stale local `build/` nor a
-CI clone with none at all can ship the wrong thing.
-
-`site/` carries its own `pnpm-workspace.yaml`, whose only job is to make it a
-pnpm root. pnpm walks up from the invocation directory looking for one, so
-without it the repo root's file is found and the install silently succeeds
-having done nothing. **`ui/` and `packaging/` have the same exposure** — if
-either ever reports "Already up to date" with no `node_modules`, that is the
-cause and the fix is the same file.
-
-Two things about its content are load-bearing:
-
-- **Docs are `.md`** under `src/routes/docs/`, wrapped by
-  `src/lib/docs/_docs.svelte` via mdsvex. A new page is a file **plus** an
-  entry in `src/lib/docs/nav.ts` — the hand-ordered table of contents, which
-  also drives the sidebar and the prev/next links. Use fenced code blocks for
-  the ASCII signal-flow diagrams; an indented block does not survive mdsvex.
-
-Design tokens are lifted from `ui/src/app.css` under the *same names*, and the
-Inter and JetBrains Mono woff2 files in `site/src/lib/fonts/` are copies of the
-app's (in `src/lib`, not `static/`, so Vite fingerprints them and
-`hooks.server.ts` can preload them). The site is dark only; the app has both
-themes.
+`plectrify.com` — a fully static SvelteKit site served by an assets-only
+Cloudflare Worker, independent of the native build either way. Run its
+commands as `pnpm --dir site …`; it carries its own `pnpm-workspace.yaml` so the
+install resolves there (`ui/` and `packaging/` have the same exposure: an
+"Already up to date" with no `node_modules` means that file is missing). Deploy
+with `pnpm --dir site run deploy` — bare `pnpm deploy` is pnpm's own
+subcommand. A new docs page is a `.md` under `src/routes/docs/` **plus** an
+entry in `src/lib/docs/nav.ts`. The rest is in [`site/AGENTS.md`](site/AGENTS.md)
+and the human runbook [`site/README.md`](site/README.md).
 
 ### Plugin catalogue (`packaging/`)
 
@@ -463,115 +370,19 @@ open one, and how pluginval found a page that guessed standalone and applied
 the standalone's autosaved working rack over the DAW's session. Layout may
 safely default; where the session lives may not.
 
-**The plugin build** (`juce_add_plugin(PlectrifyPlugin ...)` — VST3
-everywhere, plus AU on macOS for Logic and GarageBand, the hosts that load no
-other format; the same `PLECTRIFY_ENGINE_SOURCES` and one
-`plectrify_configure_target()` function, so the targets cannot drift on
-definitions; `JUCE_ASIO` stays app-only) takes over the
-`AudioProcessorPlayer`'s job in
-`prepareToPlay`/`processBlock`, honouring the graph's suspension under its
-callback lock exactly as the player did. Buses are mono-or-stereo in, stereo
-out; the router always taps channel 0 (the DAW routes; the graph's render-time
-clamp covers mono). The engine publishes graph latency on a diff every tick →
-`setLatencySamples`, so the DAW's delay compensation tracks the chain — the
-standalone's no-op keeps its behaviour unchanged. Host MIDI is collected
-lock-free in `processBlock` and flushed to the page's `midiEvents` stream on
-the engine tick with `MidiInputManager`'s exact coalescing rule, so MIDI learn
-works unmodified — except in Logic, deliberately: the AU registers as a plain
-effect (`aufx`, not JUCE's default `aumf`) because Logic files
-"MIDI-controlled Effects" outside the Audio FX menu on audio tracks, the one
-place a guitar rig must appear, and an aufx receives no MIDI there.
-Discoverability wins; the trade is documented at the `AU_MAIN_TYPE` line in
-`CMakeLists.txt`, and auval warns about the pairing and passes. **The editor
-resizes by handles the page draws**, in both plugin formats
-(`EditorResizeHandles` → `setEditorSize` → `HostServices::handleSetEditorSize`
-→ the editor's `setSize`, the plugin-initiated resize every host honours,
-GarageBand included). Two separate reasons converge on that. The AU has no
-alternative at all: AUv2 gives a host no way to learn a view is resizable, so
-no AU host offers a border drag, and JUCE's own corner grip sits beneath the
-native web view. A VST3 host does offer one (`IPlugView::canResize` is a real
-contract) — but its border is a hairline that the web view abuts, and the view
-swallows every pointer event a step inside it, so the only place that resizes
-is a two-pixel line the user has to hunt for. That is exactly why the
-standalone draws `WindowResizeHandles` over its own edges, and the handles here
-are the same idea with the other half of the mechanism: no hosted editor has an
-OS sizing loop to hand the drag to, so these track the pointer themselves and
-stream a size per animation frame. Right and bottom only — a plugin may ask its
-host for a *size* and nothing more, so a left or top drag could not hold the
-opposite edge still — with the corner the one visible affordance. The plugin's
-WebView2 profile is `WebView2-Plugin`, never the app's — two processes must
-not share a profile lock. `moduleResourceDir()` in `AppPaths.h` is what lets
-`provideUiResource` and the bundled-plugin directory resolve inside either the
-exe's folder or a plugin bundle's `Contents/Resources` (`.vst3` and
-`.component` alike).
-
-**Host-saved state.** `getStateInformation` persists one JSON document
-(`PlectrifyEngine::currentHostState()`): the rack in `applyRigEntries`' shape,
-the split topology, the page's session blob, the fixed-node settings the
-standalone keeps in `audio_settings.xml`, and the editor size. VST3 hosts may
-ask off the message thread, so the engine keeps a capture cache refreshed on
-its tick (rate-limited to ~2 s — a capture serializes every plugin's state)
-and captures fresh when asked on the message thread. `setStateInformation`
-applies through the ordinary rig-apply path under the load mute and its
-watchdog; the load generation makes the latest state win over one still
-applying. The page's session metadata rides the same document instead of
-`working-rack.json`: the plugin build's page uses the `writeSession` /
-`readSession` bridge events (engine memory), because a global file would be
-fought over by two instances and dies with no one to read it when the DAW
-project moves machines. On restore the plugin's page **adopts** the session's
-metadata without re-applying the rack — the engine's rack is already live, and
-rebuilding it on every editor open would cut audio.
-
-**Six things the plugin does not offer**, each declined through
-`HostCapabilities` so the page hides the surface and the engine drops the work.
-Auto Standby, because offline render and freeze are the host's business. The
-**metronome**, because the DAW has one locked to the project tempo and this one
-is not — host-tempo sync is unbuilt, so all it could add is a second click
-drifting against the host's. The **looper**, because the DAW records to the
-timeline where the player actually wants the audio, while this one writes a WAV
-into the shared data root the project cannot carry — and because it preallocates
-~46 MB of loop buffer per instance, the largest thing the plugin does with
-memory on a session with a Plectrify per guitar track. And the **feedback
-guard**: the acoustic loop is real when tracking live through a DAW, but
-sustained program material reads as "audible and not falling" and nothing ever
-releases the latch by design, so a trip during an offline bounce silently mutes
-the rest of the render with the clearing pill possibly behind a closed editor.
-And **backup and restore**, because the archive is the *global* data root while
-a DAW session's rack rides its project document instead — so Back up would
-archive rigs and settings this instance is not playing, and Restore would
-replace them under every other Plectrify in the session at once, mid-render,
-with no way to tell the other editors what happened. It belongs where there is
-one instance and one session. And the **in-app update** (`selfUpdate`), because
-it ends by quitting the process to let the installer replace the files, and
-the process is the DAW — which also has the very bundle the installer replaces
-loaded; the notice keeps its browser "Download" button there. The tuner remains.
-
-Declining a tool takes its **node out of the chain**, not just its panel off the
-screen: `RackProcessor::setToolAvailability` is called from the engine's
-constructor, before anything prepares the graph, because `AudioProcessorGraph`
-prepares and renders every node it owns whether or not it is connected — so a
-looper that is merely unwired still pays for its buffers. What each tool's
-setters and getters *store* is untouched, and `buildHostStateJson` still writes
-and reads every key, so one host's document round-trips through the other
-unchanged. The MUTE pill is never gated with the guard above it: a hand mute is
-a panic control every host owes the player.
-
-Both release pipelines ship the plugin self-contained (`ui/` + the bundled NAM
-in `Contents/Resources`): the Windows installer behind a default-on task into
-`{commoncf64}\VST3`, the mac artifact as one installer pkg that always
-installs every build — app to `/Applications`, sealed `Plectrify.vst3` to the
-machine-wide `/Library/Audio/Plug-Ins/VST3`, sealed `Plectrify.component` to
-`/Library/Audio/Plug-Ins/Components`. A pkg rather than a DMG because
-that folder does not exist on a Mac that never had a VST3 installed (stock
-macOS creates `Components` and `HAL` under `/Library/Audio/Plug-Ins`, never
-`VST3`), so a disk image's drag target dangles on exactly the machines a first
-install meets; `customize="never"` makes an app/plugin version skew
-unrepresentable, the Windows `[InstallDelete]` promise by other means. The
-Steinberg VST3 SDK notice electing GPLv3 is in `THIRD_PARTY_NOTICES.md`,
-ASIO-notice pattern. Still to come: out-of-process scanning *inside a DAW* —
-the standalone scans in a worker process (see `PluginManager` under *Audio*),
-but Rescan from the plugin still loads plugins in-process, where a crashing
-plugin takes the host down, because the bundle ships no executable to launch.
+**The plugin build** (`juce_add_plugin(PlectrifyPlugin ...)`, `Source/plugin/`:
+VST3 everywhere plus AU on macOS) shares `PLECTRIFY_ENGINE_SOURCES` and
+`plectrify_configure_target()` with the app, so the targets cannot drift. It
+persists one JSON document as host-saved state
+(`PlectrifyEngine::currentHostState()`), keeps the page's session there instead
+of in `working-rack.json`, and on restore *adopts* that session without
+re-applying the rack. It declines six things through `HostCapabilities` — Auto
+Standby, the metronome, the looper, the feedback guard, backup and restore, and
+the in-app update — and a declined tool's node is taken out of the chain
+(`RackProcessor::setToolAvailability`), not merely hidden; the MUTE pill is
+never gated. Its WebView2 profile is `WebView2-Plugin`, never the app's.
+Editor resizing, MIDI, latency, the AU's `aufx` type and packaging are in
+[`Source/plugin/AGENTS.md`](Source/plugin/AGENTS.md).
 
 ### UI ↔ engine contract
 

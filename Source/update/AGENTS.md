@@ -10,7 +10,7 @@ The page checks GitHub's API once per launch for the newest release
 (`ui/src/features/info/updateCheck.ts`, `updateStore.svelte.ts`) and the
 start-up notice (`UpdateNotice.svelte`) says so. What the notice *does* about
 it is per platform. On Linux it points at Software Updater, since the .deb
-installs an APT source (above). **On Windows and macOS the standalone installs
+installs an APT source (see *Linux* in [`Source/app/AGENTS.md`](../app/AGENTS.md)). **On Windows and macOS the standalone installs
 the update itself** (`HostCapabilities::selfUpdate`, `Source/update/`): the
 Install button sends `installUpdate`, and `UpdateInstaller` fetches the
 platform's manifest (`release-manifest.json`, `release-manifest-macos.json`;

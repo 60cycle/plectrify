@@ -47,7 +47,7 @@ files. The signing key is the `APT_SIGNING_KEY` secret of the `apt-signing`
 environment; `scripts/aptRepository.ts` and RELEASING.md carry the reasoning
 and the rotation rule. The update notice tells Linux users to use Software
 Updater instead of offering a download; on Windows and macOS it installs the
-update itself (see *Updating* under Architecture).
+update itself (see [`Source/update/AGENTS.md`](../update/AGENTS.md)).
 
 ## Window chrome
 

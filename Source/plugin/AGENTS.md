@@ -118,6 +118,6 @@ install meets; `customize="never"` makes an app/plugin version skew
 unrepresentable, the Windows `[InstallDelete]` promise by other means. The
 Steinberg VST3 SDK notice electing GPLv3 is in `THIRD_PARTY_NOTICES.md`,
 ASIO-notice pattern. Still to come: out-of-process scanning *inside a DAW* —
-the standalone scans in a worker process (see `PluginManager` under *Audio*),
+the standalone scans in a worker process (see [`Source/plugins/AGENTS.md`](../plugins/AGENTS.md)),
 but Rescan from the plugin still loads plugins in-process, where a crashing
 plugin takes the host down, because the bundle ships no executable to launch.

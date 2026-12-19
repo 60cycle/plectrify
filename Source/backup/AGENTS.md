@@ -6,7 +6,7 @@ rules that hold everywhere; the reasoning lives here.
 
 ## Backup and restore
 
-The per-user root above is the user's whole body of work, and until Settings
+The per-user root (*Persistence* in the root AGENTS.md) is the user's whole body of work, and until Settings
 grew a **Backup** card it had no way out: no export, no import and no file
 dialog anywhere in the app. `Source/backup/BackupArchive.{h,cpp}` is the whole feature
 — a plain zip named `*.plectrifybackup` holding `settings.json`,

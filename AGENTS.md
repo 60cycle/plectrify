@@ -680,7 +680,7 @@ OS.
   its smaller copies `<stem>.h<height>.jpg`, and a `<stem>.json` naming the
   plugin (name + format) and the picture's size, no index, since
   every Plectrify on the machine writes here. Left out of backups (a capture can
-  be taken again), removed by a reset. See *Drawer thumbnails*.
+  be taken again), removed by a reset. See *Module drawer and pictures*.
 - `backgrounds/` — the user's own rack background images (`<id>.jpg`, long
   edge 2560, plus `<id>.preview.jpg` for the picker), stored and served like
   `plugin-thumbnails/` (`BackgroundImageStore`). Work, so backed up and reset.
@@ -690,10 +690,10 @@ OS.
   **The one path `resolveAppFile` refuses to hand the web page**: everything else
   under this root is the page's own, and a bearer token is not. See *TONE3000*.
 - `backup-before-restore.plectrifybackup` — the one level of undo a restore
-  leaves behind; see *Backup and restore* below.
+  leaves behind; see *Backup, restore and reset* below.
 - `backup-before-reset.plectrifybackup` and, only between a reset being asked
-  for and the relaunch that performs it, `reset_pending` — see *Resetting the
-  app* below.
+  for and the relaunch that performs it, `reset_pending` — see *Backup, restore
+  and reset* below.
 
 Outside the per-user root, under the machine-wide content root —
 `%PROGRAMDATA%/Plectrify/` on Windows, `/Users/Shared/Plectrify/` on macOS,
@@ -730,7 +730,7 @@ reload, and the reset's relaunch hand-over are in
 
 The page checks GitHub once per launch for a newer release and the start-up
 notice says so. On Linux it points at Software Updater (the .deb installs an
-APT source, see *Linux specifics*); on Windows and macOS the standalone installs
+APT source, see *Build and run*); on Windows and macOS the standalone installs
 the update itself (`HostCapabilities::selfUpdate`, `Source/update/`): it fetches
 the platform's release manifest from `/releases/latest/download/` (so promotion
 is the switch, as for the download buttons), downloads the installer, verifies

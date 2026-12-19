@@ -41,12 +41,16 @@
   let dragging = false;
   let moved = false;
   let startX = 0;
+  // Where the track was when the drag began: the drag maps the pointer against
+  // this, not the live rect, so nothing that moves during the drag can change
+  // which value a pointer position means.
+  let dragBounds: DOMRect | null = null;
 
   const clampTrim = (value: number) =>
     Math.max(MIN_TRIM_DB, Math.min(MAX_TRIM_DB, Math.round(value / STEP_DB) * STEP_DB));
 
   function trimAt(event: PointerEvent) {
-    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const bounds = dragBounds ?? (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (bounds.width <= 0) return trimDb;
     const t = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
     return clampTrim(MIN_TRIM_DB + t * span);
@@ -58,6 +62,7 @@
     input.focus();
     input.setPointerCapture(event.pointerId);
     dragging = true;
+    dragBounds = input.getBoundingClientRect();
     onDraggingChange?.(true);
     moved = false;
     startX = event.clientX;
@@ -81,6 +86,7 @@
   function endDrag() {
     if (!dragging) return;
     dragging = false;
+    dragBounds = null;
     onDraggingChange?.(false);
   }
 
@@ -97,8 +103,17 @@
   }
 </script>
 
+<!-- Both labels have fixed widths: the track takes what is left, and a label
+     that grew with its text ("0", then "−10.5", or AUTO dropping off as the
+     drag begins) resized the track under the pointer, moving the marker and
+     what each pointer position meant — the bar flickered as it was dragged. -->
 <div class="flex items-center gap-2" style:--level={level} style:--trim={markerAt}>
-  <span class="font-mono text-[.62rem] font-bold tracking-[.08em] text-ink/55">OUT</span>
+  <span
+    class={cn(
+      'w-[2.1rem] flex-none font-mono text-[.62rem] font-bold tracking-[.08em]',
+      auto ? 'text-accent' : 'text-ink/55',
+    )}>{auto ? 'AUTO' : 'OUT'}</span
+  >
   <div class="relative h-[.35rem] min-w-0 flex-1 rounded-full bg-ink/10">
     <span class="absolute inset-0 overflow-hidden rounded-[inherit]">
       <span
@@ -140,8 +155,8 @@
   </div>
   <span
     class={cn(
-      'rounded-[.25rem] px-[.3rem] font-mono text-[.62rem] font-bold whitespace-nowrap tabular-nums',
-      auto ? 'border border-accent/40 text-accent' : 'text-ink/70',
-    )}>{auto ? `AUTO ${formatTrimDb(trimDb)}` : formatTrimDb(trimDb)}</span
+      'w-[2.4rem] flex-none text-right font-mono text-[.62rem] font-bold whitespace-nowrap tabular-nums',
+      auto ? 'text-accent' : 'text-ink/70',
+    )}>{formatTrimDb(trimDb)}</span
   >
 </div>

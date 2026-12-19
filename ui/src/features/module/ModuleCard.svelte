@@ -1846,7 +1846,7 @@
     bottom: calc(100% + 0.4rem);
     left: 50%;
     z-index: 30;
-    width: 11rem;
+    width: 12rem;
     transform: translateX(-50%);
     padding: 0.3rem 0.55rem;
     border: 1px solid color-mix(in srgb, var(--color-ink) 14%, transparent);

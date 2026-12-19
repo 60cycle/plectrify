@@ -134,6 +134,11 @@ public:
             setUsingNativeTitleBar (false);
            #endif
 
+            // Paint the chrome in the page's theme from the first frame, rather
+            // than in a fixed one until the page has loaded and pushed its own.
+            windowLookAndFeel.setTheme (WindowLookAndFeel::Theme::fromSettingsFile (
+                plectrify::appDataDir().getChildFile ("settings.json")));
+            setBackgroundColour (windowLookAndFeel.getWindowBackgroundColour());
             setLookAndFeel (&windowLookAndFeel);
 
             // Both no-op under a native title bar.
@@ -148,7 +153,7 @@ public:
 
             auto* content = new MainComponent();
             content->reportResetLeftovers (resetLeftBehind);
-            content->onWindowThemeChanged = [this] (bool light) { setChromeTheme (light); };
+            content->onWindowThemeChanged = [this] (const WindowLookAndFeel::Theme& theme) { setChromeTheme (theme); };
             setContentOwned (content, true);
 
             setResizable (true, false);
@@ -268,16 +273,16 @@ public:
             file.replaceWithText (juce::JSON::toString (plectrify::WindowPlacement::toVar (bounds)));
         }
 
-        // Repaints the JUCE-drawn chrome in the UI's colour theme. The window
+        // Repaints the JUCE-drawn chrome in the UI's theme. The window
         // controls are children of this window, so one repaint covers them.
         // On macOS this leaves only the frame colour behind the web view: the
         // title bar there is AppKit's and follows the system appearance.
-        void setChromeTheme (bool light)
+        void setChromeTheme (const WindowLookAndFeel::Theme& theme)
         {
-            if (light == windowLookAndFeel.isUsingLightTheme())
+            if (theme == windowLookAndFeel.getTheme())
                 return;
 
-            windowLookAndFeel.setLightTheme (light);
+            windowLookAndFeel.setTheme (theme);
             setBackgroundColour (windowLookAndFeel.getWindowBackgroundColour());
             repaint();
         }

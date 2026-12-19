@@ -389,7 +389,7 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 void MainComponent::handleSetWindowTheme (const juce::var& payload)
 {
     if (onWindowThemeChanged != nullptr)
-        onWindowThemeChanged (payload["theme"].toString() == "light");
+        onWindowThemeChanged (WindowLookAndFeel::Theme::fromPayload (payload));
 }
 
 void MainComponent::emitBackupState (const juce::String& action, const juce::String& phase,

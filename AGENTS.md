@@ -137,20 +137,7 @@ pnpm app --plugin    # build the Debug VST3 and install it for this user's DAWs
                      #   pipeline, not the dev loop.
 ```
 
-### Removing an installation
-
-`pnpm purge` uninstalls Plectrify and clears every trace it left — the
-application, the VST3 and (on macOS) the AU, the per-user data root, the
-machine-wide content root, the Windows Add/Remove Programs entry, the macOS
-installer receipts and the Linux .deb (through `dpkg --purge`). Unlike the rest
-of `scripts/`, it is **one file for every OS** (`scripts/uninstall.ts`): a purge
-is a list of paths, not a build, so the branches differ in nothing but the
-paths. It prints what it would remove and deletes nothing without `--yes`;
-`--keep-user-data` spares rigs and patches and `--keep-packages` spares plugins
-installed from the Packages panel, which is what the shipped uninstallers
-already do. On macOS and Linux the managed plugin directory is shared with
-every other VST3 vendor, so only the files the install markers name are removed
-there — never the folder.
+### Platform notes
 
 Platform notes: Windows builds into `build/` (VS generator, multi-config) and
 carries two hazards the script owns — the MSBuild `.tlog` interrupted-build
@@ -164,68 +151,18 @@ Mac and serves Release's UI from `ui/` beside the binary like Windows; a
 plugin's resources live in `Contents/Resources`, which `moduleResourceDir`
 maps from the `.vst3`'s `Contents/x86_64-linux`.
 
-**Linux specifics.** It is the third target, not a replacement, and it uses
-the native title bar like macOS. Its paths: data root `~/.config/Plectrify`,
-managed plugins `~/.vst3` (shared with other vendors, so non-exclusive exactly
-as on macOS), content root `/var/lib/Plectrify`, created mode 1777 by the
-.deb's postinst — a dev machine needs `sudo install -d -m 1777
-/var/lib/Plectrify` once, which the dev loop warns about. A first run opens at
-most 32 input channels (`inputChannelsToOpen`): PipeWire's ALSA `default`
-device advertises 128 and its converter crashes beyond 64. **JACK means
-PipeWire's JACK**, and the app has to make that so itself
-(`Source/app/PipeWireJack.h`): JUCE's JACK type dlopens `libjack.so.0` by
-name, and distributions keep PipeWire's copy out of the loader's default path
-on purpose (Ubuntu ships the enabling `ld.so.conf` fragment only as an example
-under `/usr/share/doc/pipewire`), so the name lands on jackd2's client
-library, which finds no `jackd`, lists no device, and the first-run choice
-falls back to ALSA — which opens the interface exclusively and silences every
-other application for as long as the app runs. So, before the device manager
-creates its types, `MainComponent` loads PipeWire's library by full path when
-PipeWire's socket exists; glibc then resolves JUCE's lookup by soname to the
-copy already loaded. Only while PipeWire runs: a machine running a real
-`jackd` keeps its own JACK. The paths and the rule are pure and pinned in
-`Plectrify.AudioSetupRules`. Upstream Neural Amp
-Modeler is iPlug2 with no Linux target, so `Source/namplugin/` is our own JUCE
-VST3 around NeuralAmpModelerCore and AudioDSPTools (pinned in
-`CMakeLists.txt`), built in-tree as `PlectrifyNam` rather than fetched through
-`bundled-plugins.json`. It is deliberately named `NeuralAmpModeler` and keeps
-upstream's parameter order and iPlug2 state layout, so `NamStateCodec`, the
-TONE3000 knob template and every patch work unchanged — keep both in step with
-upstream. The core is C++20 and compiled as an OBJECT library, because its
-architecture registry lives in static initialisers a static archive drops.
-The release is a .deb (`scripts/release.linux.ts`, which explains why not an
-AppImage), asset slug `linux-x64`. **Updates come through APT, not by
-re-downloading**: Ubuntu's App Center opens a newer local .deb and shows
-"Installed" with no upgrade, so the package installs a deb822 source plus the
-public key, pointing at a signed flat repository the Linux release job uploads
-beside the .deb (`Packages`, `Release`, `InRelease` at
-`/releases/latest/download/`). Promotion is therefore the switch for Linux
-users exactly as for the download buttons, and refuses a release without those
-files. The signing key is the `APT_SIGNING_KEY` secret of the `apt-signing`
-environment; `scripts/aptRepository.ts` and RELEASING.md carry the reasoning
-and the rotation rule. The update notice tells Linux users to use Software
-Updater instead of offering a download; on Windows and macOS it installs the
-update itself (see *Updating* under Architecture).
-
-**Window chrome is per-platform.** Windows gets Plectrify's own title bar, the
-themed surface `WindowLookAndFeel` draws, with square caption buttons; macOS
-uses the **native** title bar (`setUsingNativeTitleBar`). Do not port the custom
-bar there. A borderless mac window gives up rounded corners, the system shadow,
-Spaces, tabbing and full screen — AppKit refuses `toggleFullScreen:` for one,
-which is why the maximise control did nothing — and buys only a bar that matches
-the page's colours. On macOS `WindowLookAndFeel` is still installed, but only
-`getWindowBackgroundColour()` is ever consulted; the title bar follows the
-system appearance rather than the UI's theme, and that is the accepted trade.
-The web page's edge strips (`WindowResizeHandles`) stay on both: the web view
-covers the client area either way.
-
-**The app icon** splits the same way. `ICON_BIG`/`ICON_SMALL` still feed the
-Windows resource, while on macOS `cmake/MakeMacAppIcon.cmake` rebuilds the whole
-.icns ladder from the same 1024 px art and overwrites JUCE's inside the bundle
-(before either script codesigns, so it is inside the seal). That script's header
-explains why the generated one will not do; the short version is that JUCE
-writes only the sizes it was handed, and the art is full-bleed where Apple's
-grid expects margins.
+**Linux, window chrome and the app icon** are in
+[`Source/app/AGENTS.md`](Source/app/AGENTS.md). The rules that hold
+everywhere: Linux is the third target, with data root `~/.config/Plectrify`,
+managed plugins `~/.vst3` (shared with other vendors, so non-exclusive as on
+macOS) and content root `/var/lib/Plectrify` (a dev machine needs
+`sudo install -d -m 1777 /var/lib/Plectrify` once); "JACK" there means
+PipeWire's JACK, loaded by full path (`Source/app/PipeWireJack.h`); Neural Amp
+Modeler is our own JUCE build in `Source/namplugin/`, which keeps upstream's
+name, parameter order and state layout — keep it in step; and Linux updates
+come through APT from a signed repository the release uploads, so promotion is
+the switch there too. Windows draws Plectrify's own title bar, macOS and Linux
+use the native one: do not port the custom bar to macOS.
 
 To drive CMake directly on Windows, use the VS-bundled binary (e.g.
 `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`):
@@ -245,6 +182,21 @@ cmake --build build --config Debug --target Plectrify
   inside the bundle at `Contents/Resources/ui` on macOS (staged before
   codesigning — the tree is part of the seal). The run/release scripts stage
   it; so does the Windows installer.
+
+### Removing an installation
+
+`pnpm purge` uninstalls Plectrify and clears every trace it left — the
+application, the VST3 and (on macOS) the AU, the per-user data root, the
+machine-wide content root, the Windows Add/Remove Programs entry, the macOS
+installer receipts and the Linux .deb (through `dpkg --purge`). Unlike the rest
+of `scripts/`, it is **one file for every OS** (`scripts/uninstall.ts`): a purge
+is a list of paths, not a build, so the branches differ in nothing but the
+paths. It prints what it would remove and deletes nothing without `--yes`;
+`--keep-user-data` spares rigs and patches and `--keep-packages` spares plugins
+installed from the Packages panel, which is what the shipped uninstallers
+already do. On macOS and Linux the managed plugin directory is shared with
+every other VST3 vendor, so only the files the install markers name are removed
+there — never the folder.
 
 ### UI commands (in `ui/`)
 
@@ -272,249 +224,30 @@ id, so it is deliberately not the dev-server port.
 
 ### Website (`site/`)
 
-`plectrify.com` — a **fully static** SvelteKit site (adapter-static) served by
-an **assets-only Cloudflare Worker**: no server, no database, no
-authentication. It is a fourth independent package alongside root tools, `ui/`
-and `packaging/`, and the native build neither depends on it nor is depended on
-by it.
-
-```sh
-pnpm --dir site install    # must run in site/, see below
-pnpm --dir site dev        # http://localhost:5173
-pnpm --dir site build      # → site/build/, the folder the Worker serves
-pnpm --dir site check      # svelte-check
-pnpm --dir site run deploy # build, then publish to plectrify.com
-```
-
-`www.plectrify.com` 301s to the apex via a proxied CNAME and one Cloudflare
-redirect rule, both in the dashboard and neither in this repo — a redirect is
-not a deploy, and the edge answers it before any Worker runs. DNS alone could
-not: a CNAME makes www *arrive*, and knows nothing of paths or status codes.
-`site/README.md` records the rule, since nothing in git will.
-
-`wrangler.jsonc` declares the Worker: `assets.directory` and a custom-domain
-route, and deliberately **no `main`** — with no script, every request is
-answered by Cloudflare's asset server rather than by code that has to stay
-correct. `static/_headers` (caching plus two security headers) is read verbatim
-there as it was on Pages, and `not_found_handling` is left at its default so an
-unmatched URL is a real 404 — the same reason `fallback` is unset in
-`svelte.config.js`. Note `deploy` needs `pnpm run`: bare `pnpm deploy` is one of
-pnpm's own subcommands. `wrangler` uploads whatever is in `build/`, so
-`wrangler.jsonc` declares `build.command` and wrangler runs `pnpm build` itself
-before every `deploy`/`versions upload` — neither a stale local `build/` nor a
-CI clone with none at all can ship the wrong thing.
-
-`site/` carries its own `pnpm-workspace.yaml`, whose only job is to make it a
-pnpm root. pnpm walks up from the invocation directory looking for one, so
-without it the repo root's file is found and the install silently succeeds
-having done nothing. **`ui/` and `packaging/` have the same exposure** — if
-either ever reports "Already up to date" with no `node_modules`, that is the
-cause and the fix is the same file.
-
-Two things about its content are load-bearing:
-
-- **Docs are `.md`** under `src/routes/docs/`, wrapped by
-  `src/lib/docs/_docs.svelte` via mdsvex. A new page is a file **plus** an
-  entry in `src/lib/docs/nav.ts` — the hand-ordered table of contents, which
-  also drives the sidebar and the prev/next links. Use fenced code blocks for
-  the ASCII signal-flow diagrams; an indented block does not survive mdsvex.
-
-Design tokens are lifted from `ui/src/app.css` under the *same names*, and the
-Inter and JetBrains Mono woff2 files in `site/src/lib/fonts/` are copies of the
-app's (in `src/lib`, not `static/`, so Vite fingerprints them and
-`hooks.server.ts` can preload them). The site is dark only; the app has both
-themes.
+`plectrify.com` — a fully static SvelteKit site served by an assets-only
+Cloudflare Worker, independent of the native build either way. Run its
+commands as `pnpm --dir site …`; it carries its own `pnpm-workspace.yaml` so the
+install resolves there (`ui/` and `packaging/` have the same exposure: an
+"Already up to date" with no `node_modules` means that file is missing). Deploy
+with `pnpm --dir site run deploy` — bare `pnpm deploy` is pnpm's own
+subcommand. A new docs page is a `.md` under `src/routes/docs/` **plus** an
+entry in `src/lib/docs/nav.ts`. The rest is in [`site/AGENTS.md`](site/AGENTS.md)
+and the human runbook [`site/README.md`](site/README.md).
 
 ### Plugin catalogue (`packaging/`)
 
-**One plugin is shipped rather than offered.** Neural Amp Modeler lives in
-`packaging/bundled-plugins.json`, not in the catalogue: both release scripts
-download the pinned archive, check its SHA-256 and stage the `.vst3` into the
-installation — `{app}\plugins` on Windows, `Contents/Resources/plugins` inside
-the mac bundle (inside the signature seal, and signed itself before the app is).
-`PluginManager::getBundledPluginDirectory()` is always on the scan path, and
-`scanBundledPluginsIfNeeded` scans **that directory alone** at startup when what
-is in it is not in the cache yet — scanning is user-triggered everywhere else
-because it loads code the user chose to install, but this binary is ours, in our
-folder, put there by our installer, and an app that assumes it is present cannot
-also ask the user to press Rescan first. The dev loop stages the same pinned
-archive into `third_party/plugins` (`pnpm app`), because a Debug tree has no
-installation to stage from and there is no longer a panel to install it from. It is
-bundled because every TONE3000 tone is a capture that loads into it, and a
-browser for a catalogue of captures with nothing to play them in is half a
-feature; a plugin the app *assumes* is present has no business being one the
-user might not have installed. It is therefore never listed by the Packages
-panel, cannot be uninstalled from inside the app, and goes when the app goes
-(unlike catalogue plugins, which are the user's). A machine that installed it
-from the panel under an older version has its copy retired once at startup
-(`CatalogueInstaller::retirePackageAsync`, guarded on the bundled copy actually
-existing) so the plugin list does not show it twice. Bundling makes Plectrify the
-distributor, so its MIT notice and source pointer are in
-`THIRD_PARTY_NOTICES.md` and in both SOURCE_OFFER texts. Updating it is a
-rebuild with `build-plugin`, an upload, and a new version/url/sha256 in that
-file — the catalogue is not involved.
-
-**A fresh installation installs the starter bundle by itself**, once, without
-being asked. An app whose rack accepts anything and whose drawer offers nothing
-is not a product on the first launch, and the bundle is already the answer the
-Packages panel gives — so the page gives it unprompted rather than making the
-first act of playing guitar a shopping trip. The rule is one pure function
-(`ui/src/lib/engine/starterBundle.ts`, tested), and the engine — not a panel —
-asks it when a catalogue push arrives: the panel may never be opened, and this
-is the one install nobody clicked.
-
-Three details carry it. It is **attempted once, not until it succeeds**:
-`AppSettings.starterInstallAttempted` is written *before* the run, so a failed
-or half-finished download leaves the user with the panel's own Install bundle
-button rather than a fetch that re-arms on every launch. It **settles without
-installing** when any package is already installed, because that machine is not
-new whatever settings.json says — and `normalizeAppSettings` reads a stored
-settings object with no such field as *already attempted*, since a settings file
-existing at all means the app has been used here; only its absence (where
-normalize is never reached and the defaults stand) is a first run. And the
-decision **waits for the stored settings** (`appSettingsLoaded`), because the
-defaults claim the install has not happened. Members this platform is not
-offered are dropped rather than queued — a bundle is one list of ids on every OS
-(see `packaging/catalogue.json`), and macOS is offered two of the five. The
-empty rack says what is happening for the minutes it takes
-(`subscribeStarterInstall` → `Rack.svelte`); per-package progress stays where it
-already lived, in the Packages panel.
-
-**That one run ends with a full scan**, not the narrow one every other install
-gets: the page sets `rescanAll` on the `installPackages` event and
-`MainComponent::requestFullRescan` walks the whole search path. It is the same
-first-run reasoning — a machine that has never been scanned knows about no VST3
-anywhere, so the plugins the user already had in their own folders are found in
-the same step as the ones just downloaded, instead of waiting for them to press
-Rescan. The narrow scan's argument (one folder of ours, fast enough that the
-drawer catches up) still holds everywhere else and is unchanged. The full walk
-runs even when the download failed — the folders are worth reading whatever the
-network did — and is queued behind a scan already in flight exactly as
-`scanManagedPlugins` is, taking precedence over a pending narrow one since it
-covers that directory too.
-
-**A package run scans the managed directory alone**, never the whole search
-path. `MainComponent::scanManagedPlugins` is what an install, an uninstall and
-the retirement above all call: `PluginManager::getManagedPluginDirectory()` is
-the only folder any of them can have written to, and one folder of ours scans
-fast enough that the drawer catches up while the user is still looking at the
-row they clicked. A full `scanForPlugins()` walks every VST3 folder on the
-machine, instantiating each plugin in this process, and takes long enough that
-the drawer once had to be covered with a "rescan to bring this list up to date"
-pane while it ran — a pane over a list that the scan's own progress push had
-already corrected. Removals are served just as well: every scan begins by
-pruning known-list entries whose file is gone, wherever it lived, so the narrow
-path costs nothing there either. The full scan stays for what it is for — the
-user pressing Rescan, and retrying a blacklisted plugin. When the run lands,
-the panel asks the drawer to scroll to what arrived and pulse it
-(`revealPackageInDrawer`); the drawer waits out the scan rather than its usual
-budget, since the thing named is not in the list until it ends.
-
-The plugin packages the **Packages** panel offers are not compiled in: the app
-fetches a signed JSON catalogue from Cloudflare R2 at runtime, so adding,
-updating or removing a plugin — and its licence notices — needs no new Plectrify
-release. `packaging/catalogue.json` is the single authoring source; Debug
-builds read it straight from the source tree (`PLECTRIFY_CATALOGUE_FILE`), so
-the dev loop is "edit the JSON, restart".
-
-Everything downloadable is one `packages` list — VST3s and cabinet IRs alike —
-and each entry carries two fields that look similar and must never be conflated:
-
-- **`kind`** (`plugin` | `content`) is a *trust* decision. A `plugin` is unzipped
-  into the VST3 load path and executed inside Plectrify's process; `content`
-  unpacks into a plain data folder (`installDir`) and is never loaded as code.
-  It is explicit and validated on both sides, never inferred from a category or
-  from which other fields happen to be present — the catalogue arrives over the
-  network, so anything that could move a payload into the load path is part of
-  the trust root. `CatalogueInstaller` is the only place it is acted on.
-- **`category`** is where the Packages panel files the entry, grouped by in
-  first-appearance order and printed verbatim. Purely cosmetic. Name these for
-  what a guitarist is after ("Amps", "Cabs & IRs", "Effects"), never for how the
-  thing is packaged — `validate` rejects a category of "Plugins" or "Content"
-  precisely because that invites the two fields to be read as one.
-
-A category is either one heading (`"Effects"`) or a **path** of them
-(`["Effects", "Reverb"]`), outermost first, which renders the last segment as a
-subsection of the ones before it. Both forms are accepted everywhere, so a
-section only grows a path once it needs dividing — Effects has, Amps has not.
-An entry that spans every subsection stays on the parent (the multi-effect racks
-sit under a bare `"Effects"`); the panel draws a parent's own rows above its
-subsections. Nesting is display and nothing else: the same cosmetic field,
-refused the same names at every depth, and no more able to move a payload than
-before. It is also why this did **not** bump `schemaVersion` — a build too old
-to read a path files those rows under "More downloads" and installs them
-correctly, where a bump would leave it with no catalogue at all.
-
-The same `category` field appears on `links`, and both lists are grouped by the
-one `groupByCategory` in `catalogue.ts` — which builds the tree, creating a
-parent node for a heading no entry sits directly under. So adding a section, at
-any depth, is a category in the JSON and a publish — never a UI change.
-
-**`tags` is the panel's filter chips**, and the second cosmetic field. It
-answers a different question from `category` — what the thing *is*, not where it
-is filed — and a package has one answer to the first and several to the second:
-a multi-effect rack is a distortion and a delay and a reverb, and it still sits
-in one section. Always an array (no bare-string shorthand: nothing predates the
-field), refused the same `Plugins`/`Content` names at the same depth of
-cosmetic-ness, and just as unable to move a payload. The chips were built from
-the top-level heading until that showed its limit — with everything on offer
-filed under "Effects" the row read "Effects 22" and narrowed nothing — so it did
-not bump `schemaVersion` either: a build too old to read `tags` shows the panel
-it always showed. Keep the vocabulary small and reuse it; a tag used once is a
-chip that filters twenty-two rows down to one. Omitting it is legitimate and
-means the entry answers to no chip (HISE, a build tool, is the one that does).
-
-Links carry it too, and that is the point of putting it on them: a chip asks
-what someone is after, and the honest answer to "amps" or "captures" is mostly
-things Plectrify does not host — so a chosen chip narrows the link cards rather
-than hiding them, and its count includes them. The narrowing *views*
-(Available/Installed/Updates) still drop the links whole, because those ask
-about the user's own disk, which no link is part of.
-
-**Per-platform assets.** Every payload lives in `assets`, keyed by platform
-slug, and **no platform is the default**:
-
-```json
-"assets": {
-  "macos-arm64": { "url": "…", "sha256": "…", "downloadBytes": 123, "include": ["…"] },
-  "windows-x64": { "url": "…", "sha256": "…", "downloadBytes": 456 }
-}
-```
-
-Keys are written alphabetically so the file cannot be read as "Windows, plus
-some others". The slugs are `linux-x64`, `macos-arm64` and `windows-x64`
-(`ASSET_PLATFORMS`). A `linux-x64` asset is either pinned from an upstream
-zip that unzips to a `.vst3`, or — when upstream ships a tarball, as Surge XT
-and Dragonfly do — re-hosted by `host-plugin`'s Linux half; `build-plugin` has
-no Linux route yet, which is why OpenSpatialDelay (source-only for every
-release that has ever had Linux in view) is not offered there. A patch pack
-whose patches bake no path (QDelay, Lupex Chorus, Dragonfly) carries a
-`.linux-x64` folder identical to its Windows one; one that does bake a path
-must be authored against `/var/lib/Plectrify`. At least one is required — a package offered nowhere is not a
-package — and a platform with no entry is not offered it: the row renders
-greyed with install disabled, visible rather than hidden, so the catalogue never
-looks quietly thinner per OS. Selection is one map lookup of
-`catalogueRuntimePlatform` (`CataloguePackage::assetFor`, acted on only in
-`CatalogueInstaller`). An asset's `include` may be omitted to inherit the
-package's, which is the usual case: `**/*.vst3/**` is layout-neutral, and
-keeping one copy on the package is what stops two from drifting. Each entry
-pins a hash that authorises code onto some platform's disk, so `validate`
-applies the same rules to all of them and `--verify-assets` re-downloads them
-all. One `version` covers every platform's payload, so a package's assets must
-come from the same upstream release; `validate` also refuses a package offered
-on a platform its `dependsOn` is not, which would queue an install that cannot
-succeed.
-
-This **is** `schemaVersion` 4. Windows used to live in flat
-`assetUrl`/`sha256`/`downloadBytes` fields with `assets` holding only the other
-platforms, and the asymmetry propagated: two code paths in every script that
-touched a payload, a `validate` rule refusing `windows-x64` as a "second source
-of truth", and a per-OS question that could only be asked one way round. Unlike
-`category` gaining its array form, an older build cannot read the new shape and
-get a slightly worse answer — it finds no `assetUrl` at all — so this bump is a
-real one: builds predating it reject the catalogue outright and keep their
-cached copy until updated. `Catalogue.cpp` says so by name rather than failing a
-field at a time.
+The **Packages** panel's plugins and content are not compiled in: the app
+fetches a signed JSON catalogue from Cloudflare R2 at runtime, authored in
+`packaging/catalogue.json` (a Debug build reads it straight from the source
+tree, `PLECTRIFY_CATALOGUE_FILE`). Each entry's **`kind`** (`plugin` |
+`content`) is a trust decision acted on only in `CatalogueInstaller`;
+**`category`** and **`tags`** are cosmetic and must never be read as `kind`.
+Payloads live in per-platform `assets` keyed `linux-x64` / `macos-arm64` /
+`windows-x64`, with no default platform (`schemaVersion` 4). Neural Amp Modeler
+alone is *bundled* (`packaging/bundled-plugins.json`) rather than offered; a
+fresh installation installs the starter bundle once by itself; and a package
+run scans only the managed directory. The reasoning for each is in
+[`packaging/AGENTS.md`](packaging/AGENTS.md), under *The catalogue in the app*.
 
 [`packaging/README.md`](packaging/README.md) is the short human runbook — the
 commands to run for a version bump or a publish.
@@ -639,115 +372,19 @@ open one, and how pluginval found a page that guessed standalone and applied
 the standalone's autosaved working rack over the DAW's session. Layout may
 safely default; where the session lives may not.
 
-**The plugin build** (`juce_add_plugin(PlectrifyPlugin ...)` — VST3
-everywhere, plus AU on macOS for Logic and GarageBand, the hosts that load no
-other format; the same `PLECTRIFY_ENGINE_SOURCES` and one
-`plectrify_configure_target()` function, so the targets cannot drift on
-definitions; `JUCE_ASIO` stays app-only) takes over the
-`AudioProcessorPlayer`'s job in
-`prepareToPlay`/`processBlock`, honouring the graph's suspension under its
-callback lock exactly as the player did. Buses are mono-or-stereo in, stereo
-out; the router always taps channel 0 (the DAW routes; the graph's render-time
-clamp covers mono). The engine publishes graph latency on a diff every tick →
-`setLatencySamples`, so the DAW's delay compensation tracks the chain — the
-standalone's no-op keeps its behaviour unchanged. Host MIDI is collected
-lock-free in `processBlock` and flushed to the page's `midiEvents` stream on
-the engine tick with `MidiInputManager`'s exact coalescing rule, so MIDI learn
-works unmodified — except in Logic, deliberately: the AU registers as a plain
-effect (`aufx`, not JUCE's default `aumf`) because Logic files
-"MIDI-controlled Effects" outside the Audio FX menu on audio tracks, the one
-place a guitar rig must appear, and an aufx receives no MIDI there.
-Discoverability wins; the trade is documented at the `AU_MAIN_TYPE` line in
-`CMakeLists.txt`, and auval warns about the pairing and passes. **The editor
-resizes by handles the page draws**, in both plugin formats
-(`EditorResizeHandles` → `setEditorSize` → `HostServices::handleSetEditorSize`
-→ the editor's `setSize`, the plugin-initiated resize every host honours,
-GarageBand included). Two separate reasons converge on that. The AU has no
-alternative at all: AUv2 gives a host no way to learn a view is resizable, so
-no AU host offers a border drag, and JUCE's own corner grip sits beneath the
-native web view. A VST3 host does offer one (`IPlugView::canResize` is a real
-contract) — but its border is a hairline that the web view abuts, and the view
-swallows every pointer event a step inside it, so the only place that resizes
-is a two-pixel line the user has to hunt for. That is exactly why the
-standalone draws `WindowResizeHandles` over its own edges, and the handles here
-are the same idea with the other half of the mechanism: no hosted editor has an
-OS sizing loop to hand the drag to, so these track the pointer themselves and
-stream a size per animation frame. Right and bottom only — a plugin may ask its
-host for a *size* and nothing more, so a left or top drag could not hold the
-opposite edge still — with the corner the one visible affordance. The plugin's
-WebView2 profile is `WebView2-Plugin`, never the app's — two processes must
-not share a profile lock. `moduleResourceDir()` in `AppPaths.h` is what lets
-`provideUiResource` and the bundled-plugin directory resolve inside either the
-exe's folder or a plugin bundle's `Contents/Resources` (`.vst3` and
-`.component` alike).
-
-**Host-saved state.** `getStateInformation` persists one JSON document
-(`PlectrifyEngine::currentHostState()`): the rack in `applyRigEntries`' shape,
-the split topology, the page's session blob, the fixed-node settings the
-standalone keeps in `audio_settings.xml`, and the editor size. VST3 hosts may
-ask off the message thread, so the engine keeps a capture cache refreshed on
-its tick (rate-limited to ~2 s — a capture serializes every plugin's state)
-and captures fresh when asked on the message thread. `setStateInformation`
-applies through the ordinary rig-apply path under the load mute and its
-watchdog; the load generation makes the latest state win over one still
-applying. The page's session metadata rides the same document instead of
-`working-rack.json`: the plugin build's page uses the `writeSession` /
-`readSession` bridge events (engine memory), because a global file would be
-fought over by two instances and dies with no one to read it when the DAW
-project moves machines. On restore the plugin's page **adopts** the session's
-metadata without re-applying the rack — the engine's rack is already live, and
-rebuilding it on every editor open would cut audio.
-
-**Six things the plugin does not offer**, each declined through
-`HostCapabilities` so the page hides the surface and the engine drops the work.
-Auto Standby, because offline render and freeze are the host's business. The
-**metronome**, because the DAW has one locked to the project tempo and this one
-is not — host-tempo sync is unbuilt, so all it could add is a second click
-drifting against the host's. The **looper**, because the DAW records to the
-timeline where the player actually wants the audio, while this one writes a WAV
-into the shared data root the project cannot carry — and because it preallocates
-~46 MB of loop buffer per instance, the largest thing the plugin does with
-memory on a session with a Plectrify per guitar track. And the **feedback
-guard**: the acoustic loop is real when tracking live through a DAW, but
-sustained program material reads as "audible and not falling" and nothing ever
-releases the latch by design, so a trip during an offline bounce silently mutes
-the rest of the render with the clearing pill possibly behind a closed editor.
-And **backup and restore**, because the archive is the *global* data root while
-a DAW session's rack rides its project document instead — so Back up would
-archive rigs and settings this instance is not playing, and Restore would
-replace them under every other Plectrify in the session at once, mid-render,
-with no way to tell the other editors what happened. It belongs where there is
-one instance and one session. And the **in-app update** (`selfUpdate`), because
-it ends by quitting the process to let the installer replace the files, and
-the process is the DAW — which also has the very bundle the installer replaces
-loaded; the notice keeps its browser "Download" button there. The tuner remains.
-
-Declining a tool takes its **node out of the chain**, not just its panel off the
-screen: `RackProcessor::setToolAvailability` is called from the engine's
-constructor, before anything prepares the graph, because `AudioProcessorGraph`
-prepares and renders every node it owns whether or not it is connected — so a
-looper that is merely unwired still pays for its buffers. What each tool's
-setters and getters *store* is untouched, and `buildHostStateJson` still writes
-and reads every key, so one host's document round-trips through the other
-unchanged. The MUTE pill is never gated with the guard above it: a hand mute is
-a panic control every host owes the player.
-
-Both release pipelines ship the plugin self-contained (`ui/` + the bundled NAM
-in `Contents/Resources`): the Windows installer behind a default-on task into
-`{commoncf64}\VST3`, the mac artifact as one installer pkg that always
-installs every build — app to `/Applications`, sealed `Plectrify.vst3` to the
-machine-wide `/Library/Audio/Plug-Ins/VST3`, sealed `Plectrify.component` to
-`/Library/Audio/Plug-Ins/Components`. A pkg rather than a DMG because
-that folder does not exist on a Mac that never had a VST3 installed (stock
-macOS creates `Components` and `HAL` under `/Library/Audio/Plug-Ins`, never
-`VST3`), so a disk image's drag target dangles on exactly the machines a first
-install meets; `customize="never"` makes an app/plugin version skew
-unrepresentable, the Windows `[InstallDelete]` promise by other means. The
-Steinberg VST3 SDK notice electing GPLv3 is in `THIRD_PARTY_NOTICES.md`,
-ASIO-notice pattern. Still to come: out-of-process scanning *inside a DAW* —
-the standalone scans in a worker process (see `PluginManager` under *Audio*),
-but Rescan from the plugin still loads plugins in-process, where a crashing
-plugin takes the host down, because the bundle ships no executable to launch.
+**The plugin build** (`juce_add_plugin(PlectrifyPlugin ...)`, `Source/plugin/`:
+VST3 everywhere plus AU on macOS) shares `PLECTRIFY_ENGINE_SOURCES` and
+`plectrify_configure_target()` with the app, so the targets cannot drift. It
+persists one JSON document as host-saved state
+(`PlectrifyEngine::currentHostState()`), keeps the page's session there instead
+of in `working-rack.json`, and on restore *adopts* that session without
+re-applying the rack. It declines six things through `HostCapabilities` — Auto
+Standby, the metronome, the looper, the feedback guard, backup and restore, and
+the in-app update — and a declined tool's node is taken out of the chain
+(`RackProcessor::setToolAvailability`), not merely hidden; the MUTE pill is
+never gated. Its WebView2 profile is `WebView2-Plugin`, never the app's.
+Editor resizing, MIDI, latency, the AU's `aufx` type and packaging are in
+[`Source/plugin/AGENTS.md`](Source/plugin/AGENTS.md).
 
 ### UI ↔ engine contract
 
@@ -837,86 +474,22 @@ page hides the surface behind `HostCapabilities`).
   twice; flipping it adds or removes one edge, so it is gapless and needs no
   suspension.
 - `NoiseGate` (`Source/audio/NoiseGate.h`, owned by the router) — the built-in
-  noise gate, last thing in the router: after input gain and after both meters,
-  before the first module. It is a **downward expander on the clean guitar
-  signal**, where a pedalboard puts a gate and for the same reason: the gap
-  between a played note and the pickup's hum is widest before the amp's
-  compression pulls the two together, and whatever the amp sim then amplifies
-  has already been quietened. A peak detector (instant attack, 20 ms decay)
-  because the IN meter the threshold is set against is a peak meter; opens at
-  the threshold, closes only after sitting 6 dB under it for the whole hold.
-  What closed *means* is the **shape**: soft and firm are expander slopes (2
-  and 4 dB of attenuation per dB below the close threshold), easing a dying
-  note out at a multiple of its own decay; hard is the classic gate, straight
-  to the floor. The floor is the **range** (10–70 dB), which is also how far
-  the gain has to climb when opening and so the main thing that decides
-  whether the opening clicks. Gain moves at the user's attack and release,
-  both in constant dB per second over the range; switching it off has its own
-  30 ms ramp back to unity whatever the attack says, and switching it on over
-  silence closes at the release rate like any other close. The first version fixed attack at 0.5 ms and
-  the slope at 6 and was heard as cutting off and switching on abruptly —
-  which is why all three are controls now. Threshold, shape, attack, hold,
-  release and range are the controls (`noiseGate*` on `StatusState`, mirrored
-  in `ui/src/lib/engine/noiseGate.ts` — keep its ranges and the shape codec in
-  step with the header); hysteresis and the detector are fixed. Persisted in
-  `audio_settings.xml` and the plugin's
-  host-saved document alike; offered by both hosts, so no capability gates it.
-  It sits after the meters on purpose: the IN meter shows what the gate hears,
-  and auto-standby keeps watching the real input rather than a gate closed over
-  it. The page's GATE pill beside the IN meter is the mute pill's mirror — click
-  for on/off, hover for the slideout — and doubles as the lamp: bright while
-  open, dimmed while closed, so a silent rig can be told from a dead cable.
-  The slideout has the same Simple/Expert switch as the looper and metronome
-  (`noiseGateViewMode`): Simple is on/off and the threshold, which is the
-  whole job on most rigs; Expert reveals shape, attack, hold, release and
-  range behind the shared slide reveal.
-  `Plectrify.NoiseGate` pins the behaviour against synthetic signals.
+  noise gate, last thing in the router (after input gain and both meters, before
+  the first module): a downward expander on the clean guitar signal, with
+  threshold, shape, attack, hold, release and range as controls (`noiseGate*` on
+  `StatusState`, mirrored in `ui/src/lib/engine/noiseGate.ts` — keep its ranges
+  and the shape codec in step with the header). Offered by both hosts and
+  pinned by `Plectrify.NoiseGate`; the design reasoning is in
+  [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
 - `OutputLevelProcessor` (same header) — fixed final node: master gain, meter,
   and **five independent mute reasons** (MIDI tuner, rig load, standby, feedback
   guard, the user's own mute), each its own atomic so none clears another's. The
-  feedback guard is the only *latching* one: nothing in the engine ever releases
-  it — a rig is an acoustic loop, so an automatic release would just re-enter
-  it. The status bar's `MUTE` pill is the only way out, and the click is the
-  player saying they have turned something down.
-
-  The user's mute is deliberately **not** that latch written by hand: disarming
-  the guard drops the latch, and a rig muted on purpose must not come back up
-  because of it. It is the one mute reason the page owns outright
-  (`StatusState.outputMuted`), it is transient — no session starts muted — and
-  the guard stands down while it is engaged, since nothing reaches the speaker
-  for a loop to close through. The `MUTE` pill is always on the bar, amber for a
-  hand mute and red for a trip; the guard's on/off, its explanation and the
-  mute's own MIDI learn (`outputMute`) live in a slideout above it, built like
-  the tuner's. That footswitch is ungated in both directions — a panic control
-  that a modal could swallow is not one.
-
-  **Loudness is not the test, and assuming it was is what made the first version
-  useless.** It required RMS ≥ -3 dBFS, on the theory that a runaway loop
-  saturates. Real feedback often does not: a high-pitched squeal is close to a
-  sine, and one sitting at -8 dBFS peak is about -11 dBFS RMS — painful, and
-  nowhere near that threshold. What actually separates feedback from playing is
-  that it does not *move*: a note decays, a chord changes, a loop finds its level
-  and holds it. So the slow path looks for a level that is audible (≥ -20 dBFS
-  RMS, above a high-gain amp sim's idle hiss, which is itself perfectly steady)
-  and does not *fall* — never sagging more than 4 dB below its own running peak
-  — for 1 s. The saturated case keeps a fast path of its own at 0.3 s.
-
-  **Rising is free, and that is half the speed.** An earlier version asked for a
-  level confined to a window, which meant a squeal that took half a second to
-  build restarted the count the whole way up and was charged the build time on
-  top of the dwell. Only a drop ends a run now, so counting starts the moment
-  the loop crosses the floor. The sag allowance and the dwell are the two dials:
-  raise either if playing ever trips it, lower the dwell if it feels slow.
-
-  Detection reads the *incoming* buffer, ahead of the fader and the mute ramp,
-  and stands down whenever another mute reason is engaged — a half-built chain
-  during a rig load is not evidence of anything. Arming is persisted in
-  `audio_settings.xml`; the latch deliberately is not. It is **off by default**
-  and labelled Beta in its slideout while the detector is still being tuned
-  against real rigs: a guard that mutes a rig it should not is worse than one
-  the player turned on deliberately. Both defaults — the atomic's initialiser
-  and `audio_settings.xml`'s fallback — must agree, plus the page's
-  `defaultStatus`.
+  feedback guard is the only *latching* one — nothing in the engine releases it,
+  only the status bar's `MUTE` pill — and it is off by default; that default
+  must agree in the atomic's initialiser, `audio_settings.xml`'s fallback and
+  the page's `defaultStatus`. How it tells feedback from playing, and why the
+  user's mute is not the latch, is in
+  [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
 
   ⚠ These are header-inline functions, so **editing this header alone is not
   enough**: MSBuild will not recompile a `.cpp` whose headers changed, and the
@@ -949,57 +522,13 @@ page hides the surface behind `HostCapabilities`).
   while a scan runs.
 
   **The standalone scans in a separate process** (`PluginScanWorker.h`,
-  issue #40). A scan instantiates every plugin file it finds, and a plugin
-  is arbitrary code: one that crashes takes the process down, and one that
-  leaves a thread, a timer or a window procedure behind after JUCE unloads
-  it takes the process down *later* — seconds after "Scan complete", which
-  is what 0.1.8 did on a machine full of VST2-era `.dll`s, with no dump and
-  no log line because a plugin had also replaced the crash handler on its
-  way through. So the scan thread no longer loads anything: for each file it
-  asks a **worker** — this same executable, relaunched with
-  `--plectrify-scan-worker:<pipe>` (JUCE's `ChildProcessCoordinator` /
-  `ChildProcessWorker`, the AudioPluginHost arrangement) — which loads the
-  file and sends back the `PluginDescription`s as XML. `Main.cpp` constructs
-  a `PluginScanWorker` instead of the main window when it sees that command
-  line, allows itself beside the running instance, and gives the worker its
-  own `plectrify-scan.log` (whose last "Scanning …" line names the file a
-  dead worker was loading) and *no* crash handler: its deaths are the point,
-  and a dump per crashing plugin per scan would fill `crashes/` with other
-  people's bugs. On Windows it suppresses the OS error boxes a missing
-  dependency or a crash would otherwise park behind the app. The worker is
-  killed when the scan ends, so anything a plugin left running dies with
-  it. `OutOfProcessPluginScanner` is the app's side, a
-  `KnownPluginList::CustomScanner`: a worker that dies **after** a request
-  was sent, or that does not answer within 90 s, means that file is
-  blacklisted (returning false there is what blacklists); a worker found
-  dead **before** the next request could be sent was killed by the previous
-  file's leftovers, so a fresh one is started and nobody is blamed. Two
-  fresh workers in a row dying before describing a single file means the
-  worker itself cannot run here, and the rest of that scan falls back to
-  in-process loading, logged. How a death is *noticed* is per platform: a
-  broken pipe reports it at once on Linux and macOS, but on Windows the app
-  owns the named pipe and JUCE's server end answers a broken pipe by
-  waiting for the next client, so only the ping timeout would say — 20 s
-  per crashing plugin, measured. The worker therefore sends its process id
-  as its first message and the app polls a handle to the process while it
-  waits (`OutOfProcessPluginScanner::Worker::processHasExited`), with a
-  short grace for a reply the worker wrote before it died — a plugin that
-  answered and then took the worker down with a leftover thread is not a
-  crash of that file. The dead-man's-pedal file is written only for
-  in-process scans — out of process, the app being killed mid-scan is no
-  evidence against the file the worker happened to hold — but a pedal an
-  older build left behind is still honoured at the start of every scan.
-  `PlectrifyScanWorkerProbe` (manual, not a CTest) drives this scanner
-  against real workers over a list of plugin files round after round and
-  compares the rounds; it is what found the reply hand-over crash a single
-  scan only hits when two consecutive descriptions are the same length.
-
-  **The VST3 build still scans in-process.** Inside a DAW the executable is
-  the DAW's, so there is no worker to launch; `HostServices::
-  pluginScanWorkerExecutable()` is the switch (the standalone answers with
-  its own exe, the plugin inherits the empty default) and
-  `PluginManager::setScanWorkerExecutable` is what it feeds. Shipping a
-  scanner binary inside the plugin bundle is the way to close that gap.
+  `OutOfProcessPluginScanner`, issue #40): the scan relaunches this executable
+  as a worker that loads each plugin file and sends back its descriptions, so a
+  plugin that crashes — at once or later, from a thread it left behind — costs
+  that file a blacklist entry instead of taking the app down. The VST3 build
+  still scans in-process, since a DAW holds no executable of ours to launch.
+  How deaths are noticed per OS and what gets blamed is in
+  [`Source/plugins/AGENTS.md`](Source/plugins/AGENTS.md).
 - `MainComponent` (`Source/app/`) — the standalone shell and the engine's
   `HostServices`: owns the device manager, `AudioProcessorPlayer`, the web
   view and the MIDI inputs, and the `PlectrifyEngine` that owns everything
@@ -1007,69 +536,20 @@ page hides the surface behind `HostCapabilities`).
   shell's). Navigation is deferred until a window peer exists (WebView2
   requirement) — see `parentHierarchyChanged()`.
 
-**A first launch chooses its own audio device.** With no `audio_settings.xml`,
-JUCE's default is the OS's default, which on Windows is shared-mode WASAPI on
-the built-in devices — a webcam microphone thirty milliseconds late. A guitarist
-who hears that first has already decided what the app is. So
-`chooseFirstRunAudioDevice` prefers ASIO where the machine offers it (falling
-back the moment it fails to open — a listed driver is not an openable one, and
-the wrong device beats no audio), takes the first block size lasting at least
-5 ms rather than the smallest on offer (too large feels slightly slow and still
-plays; too small crackles, and a rig that crackles reads as a broken app), and
-switches on every input channel the interface has. Both rules are pure functions
-in `Source/app/AudioSetupRules.h` with a CTest of their own, and the *same*
-recommendation is reported over the bridge so the wizard's "recommended" mark
-cannot drift from what the engine would have done. None of it ever runs against
-an existing setup: that one is the user's, however odd it looks from here.
-
 ### First-run setup
 
-**What the engine cannot choose, a wizard asks** (`ui/src/features/setup/`),
-once, on the launch after a fresh installation. The audio device is the one
-thing standing between installing Plectrify and hearing a guitar, and the native
-`AudioDeviceSelectorComponent` asks all of it at once, in driver vocabulary, in
-a grey OS dialog: driver family, device, channel mask, block size — four
-questions answerable only by someone who already knows the answers. So the
-wizard asks three, in the order a player can answer them, and the native dialog
-stays for everything else (channel masks, exclusive modes, MIDI) under
-Settings → **Advanced audio…**, with **Audio setup…** above it as the way back
-into the wizard.
+A first launch with no `audio_settings.xml` chooses its own device
+(`chooseFirstRunAudioDevice`, pure rules in `Source/app/AudioSetupRules.h`:
+ASIO where offered, the first block size of at least 5 ms, every input channel
+on) and never touches an existing setup. Then a skippable wizard
+(`ui/src/features/setup/`) asks what the engine cannot — the device, and, by
+metering every input with `InputProbe` while the player strums
+(`detectInputChannel`), which jack the guitar is in. It waits for
+`engine.settingsReady()` before deciding it is owed, because the defaults claim
+the machine is new. The reasoning is in
+[`ui/src/features/setup/AGENTS.md`](ui/src/features/setup/AGENTS.md).
 
-The step that earns the whole thing is the second one. *Which jack is your
-guitar in?* is unanswerable by anyone — interfaces number their jacks from 1 and
-their drivers from 0 — and getting it wrong is silence with nothing on screen to
-explain it. So it is not asked: `InputProbe` meters every input channel, the
-player strums, and `detectInputChannel` says which jack it heard. That rule is
-pure and tested, and deliberately **not** "the loudest channel": something is
-always loudest, and a detector that always has an opinion is one that
-confidently selects the webcam microphone. A channel has to clear an absolute
-floor *and* stand ×4 above the runner-up, and until both hold the honest answer
-is none. It reads a **running maximum** per channel, not a live level — a strum
-is one moment and the poll runs at 15 Hz — and the choice is committed the
-instant it is made rather than on Next, so the rig comes alive under the
-player's hands as the wizard says it heard them.
-
-Three things keep it from being an obstacle. It is **skippable at every step**,
-and skipping records the same `setupCompleted` that finishing does: a player who
-waved it away must not meet it again next launch. It waits for
-`engine.settingsReady()` before deciding it is owed at all — `subscribeAppSettings`
-replays the *defaults* to a subscriber before `settings.json` has come back, and
-the default of `setupCompleted` claims this machine is new, so acting on it
-would greet every existing user with a welcome screen for half a second. (Same
-reading as `starterInstallAttempted`: a stored settings object with no such
-field belongs to a machine that has been played on.) And its bridge surface is
-the ordinary shape — `subscribeAudioDevices` / `refreshAudioDevices` /
-`setAudioDevice` as state plus a partial change, `watchInputLevels` /
-`subscribeInputLevels` as an armed stream — with `MockEngine` implementing all
-of it against a synthetic two-interface machine, so the wizard is buildable in
-`pnpm dev` with no hardware at all.
-
-`refreshAudioDevices(true)` re-enumerates the driver families, which on Windows
-loads every installed ASIO driver in turn: slow, occasionally a vendor dialog,
-and therefore what a Refresh button sends and never what an opening panel does.
-`setAudioDevice` never answers with a result — the engine re-pushes what the
-driver actually settled on, because a rate or block size the hardware refuses
-comes back as the nearest one it took.
+### Rack operations
 
 **Replacing a module** is its own engine operation, not a remove plus an
 insert. A drawer tile dropped on a card rather than into a gap swaps the plugin
@@ -1101,173 +581,34 @@ between two lanes; no lane can be emptied or born by one. The TS mirror is
 `swapModulesInRack` in `rackMove.ts` — keep the two in step, as with
 `moveModuleInRack`/`moveSlot`.
 
-**The drawer's headings are automatic; tags are the user's** (`drawerGroups.ts`,
-`ui/src/lib/engine/drawerTags.ts`, `features/drawer/drawerTree.ts`). Tabs in the
-lid (`AppSettings.drawerOpenBar` keeps the open one): Favourites, starred
-patches and plugins mixed, there only while anything is starred (A–Z, recently
-starred via `favoriteOrder`, or dragged into `favoriteCustomOrder`); Patches;
-Plugins, which carries rescan and skipped. Beside them the search and a view
-menu (`DrawerViewMenu`: size, that order, plugin type, tag chips, Edit tags). The row under the lid
-holds the chips, off by default (`drawerTagRow`), and while filtered how many
-items show, with Clear filters. A search reads one tab at a time, so the others
-carry a count of their matches. The
-TONE3000 card is the first card on the Patches tab in every state, search
-included, because TONE3000 ask for a path to their catalogue wherever their
-tones appear. Patches
-sit under My patches, TONE3000 · gear and Pack · package name; plugins under
-their maker. Nobody files anything, and there is no hand order. What the user adds is
-tags, any number per patch or plugin, ticked in a menu on the card
-(`DrawerTagMenu`), plus Favourites (issue #89), all kept in
-`settings.json` (`patchTags` by patch id, `pluginTags` and `favoritePlugins` by
-`pluginTagKey`, format and name, `favoritePatches` by id). They live there and not
-in patch files because a pack patch is read-only and a plugin has no file of
-ours, and one store is what lets Edit tags rename or delete a tag everywhere at
-once. **Categories became tags without a migration**: a patch with no
-`patchTags` entry answers with its old `category` (or a pack `patch.json`'s) as
-its one tag, and its first tag edit writes an entry, empty included, so the
-category never comes back. Nothing writes `Patch.category` any more. A plugin also carries its maker as an automatic tag (`makerTagNames`: makers with a heading), never stored. A search or
-a chosen chip flattens a tab into one A–Z grid. Ctrl/⌘-clicked tags combine with OR and are kept per tab,
-as are the tags themselves (rename and delete act on one kind). The
-patch menu on a module card uses the same `patchGroups`, so the two cannot disagree.
+### Module drawer and pictures
 
-**Hiding a plugin** takes it out of the drawer and nothing else
-(`AppSettings.hiddenPlugins`, `ui/src/lib/engine/hiddenPlugins.ts`). The gesture
-is dragging a drawer plugin chip onto the Hidden plugins card in Settings, so the
-drawer carries no control for it and it is on offer only while Settings is open.
-The chip's drag has a type of its own, which is how the card mounts its
-`DropOverlay` (the same one a rack card uses for replace and swap, so a drop looks
-the same everywhere) for a bare plugin and not for a patch tile, and the card commits on `dragend` rather than at
-the drop: hiding removes the chip, and a drag source removed mid-gesture may never
-report the end Rack is waiting for. It is a
-filter on the page rather than a scan exclusion, because the scan's result is
-what the engine resolves a rig's plugins against (`findKnownPlugin`): a plugin
-skipped there would stop loading in every rig that uses it, while the point is
-only that a drum machine stops being offered. For the same reason `ModuleDrawer`
-filters its own copy and keeps the whole list for matching a patch tile to its
-plugin, so a hidden plugin's patches still drag onto the rack. Entries are the
-plugin's identity (name + format), not `PluginInfo.id`, which hashes the file's
-path and would bring a plugin back the day it moved.
-
-**Drawer thumbnails** (issue #26). A drawer plugin chip carries a small
-picture of the plugin's editor, and its tooltip a large one. The engine takes it
-itself the **first time the plugin's own editor is opened** (1.5 s after the
-window shows, `PlectrifyEngine::openEditorFor`), never during a scan: a scan has
-no crash guard around editors, a licence dialog per plugin, and nothing on
-screen to read back. JUCE's `createComponentSnapshot` cannot take it — a hosted
-editor draws into a native child window that JUCE's wrapper paints black over —
-so `Source/rackui/NativeWindowCapture*` reads the screen per OS: `PrintWindow`
-with `PW_RENDERFULLCONTENT` on Windows, `XGetImage` on Linux, and on macOS
-`CGWindowListCreateImage` resolved by `dlsym` (deprecated, gone from recent
-SDK headers, still in the OS, and needing no Screen Recording permission for
-the process's own window) with NSView caching as the fallback. Blank captures
-(`PluginThumbnailStore::looksBlank`) are discarded, and JUCE's generic
-parameter panel is never captured — it looks the same for every plugin. Each
-drawer plugin's picture menu (a button on a small chip, Picture… in a tile's ⋯
-menu) captures the editor, lets the user choose an image file (the engine's dialog: the page names
-no path) or removes the picture (issue #84). Those name a *plugin*
-(`pluginId`), not a module, since the plugin need not be in the rack: a capture
-from there is a one-plugin run of the batch below (`ThumbnailBatch::requested`),
-so it is standalone only, ignores the crash list and takes the plugin off it on
-success; inside a DAW the menu offers choose and remove alone. Pictures are
-keyed by name + format like `hiddenPlugins` and scaled to fit 600×400 as JPEG.
-The page is never sent their bytes: each `pluginThumbnail` event carries the
-picture's size and **addresses** the web view serves (`provideUiResource`
-answers `plugin-thumbnails/` for the store's own file names alone, checked by
-`PluginThumbnailStore::isServedName`), stamped with the file's modification
-time so a retake is fetched again. That works from the dev loop's Vite page
-too, which loads them from the `juce://` origin. Settings →
-**Plugin pictures** takes the missing ones, or retakes all, in one run
-(`captureAllThumbnails`): each plugin is created off the graph, its editor shown
-for two seconds, read back and destroyed before the next. That is the editor
-crash risk a scan avoids, so it is the user's explicit act, standalone only
-(`HostCapabilities::thumbnailBatch`), and guarded: a marker names the plugin on
-screen, and one left by a launch that died puts that plugin on a list later
-runs skip, until a capture by hand succeeds. The drawer rarely shows the stored
-picture itself (`features/drawer/drawerPicture.ts`): a browser decodes an image
-at its own size however small it is drawn, which with 300 plugins came to about
-200 MB. The store keeps smaller copies beside each picture
-(`PluginThumbnailStore::copyHeights`, made on store, or on first load for older
-pictures), and each tile is a plain `loading="lazy"` image of the shortest copy
-that covers its device pixels. What the browser keeps decoded after a scroll is a cache it releases
-under memory pressure, so the page does not unload pictures far from view. Two heavier versions were measured first and dropped: copies made in
-the page (held memory, stalled scrolling) and copies sent as data URLs (the page
-held every picture's bytes whether shown or not).
-
-**Module cards show the same picture** (issue #84) as their **cover** (#102):
-full width across the top of the card, with the header laid over it on a black
-scrim and the controls in a padded band below — the tone's photo wins, and the
-plugin picture takes over only if the photo fails to load. One height on every
-card (`COVER_HEIGHT_PX` in `features/module/cardPicture.ts`); the width is the
-card's, which its controls and title decide, with a floor (`coverMinWidth`) so a
-knobless card still shows a recognisable picture and a landscape capture is not
-cut to its middle. A wide card crops the picture top and bottom, accepted. The
-picture fades into the controls through a mask, not a gradient to the panel
-colour, so it fades into a tinted card too; the header over it draws no fill,
-separator or highlight, and keeps light text in both themes. It is drawn from
-the shortest copy that covers the measured cover (`pictureCopyFor`); clicking it
-opens the tone's page or the
-plugin's editor. Whether it shows is Settings → Rack pictures first
-(`AppSettings.rackPictures`): `showAll` and `hideAll` override every card,
-and only at `perModule`, the default, does the card's own choice count —
-`RackModule.picture`, Show or Hide in the module menu, absent = Show and only
-`hide` written, saved with the card's look in rigs, sessions, host state and
-patches, read through `asModulePicture`. **Drawer tiles show it too** (issue #90), patch and
-plugin alike, drawn like a card's cover: the picture fills the tile, the title
-and one line (a patch's plugin; a TONE3000 tone's photo and credit) on its
-scrim, one box per size (`patchCoverBox`), a ⋯ menu and the star in the corner
-(`TileCorner`). A patch's picture is its plugin's by name + format, under the same rule — the patch's own Picture choice,
-overridden by Rack pictures — and with none the tile keeps a placeholder. There is no knob preview any more. Every picture in the
-drawer is one height per size (`DRAWER_PICTURE_HEIGHTS`, `drawerPicture.ts`),
-chosen by the S/M/L/XL switch in the drawer's view menu, beside the
-plugin-type switch; Small is names only on every patch tile. An override leaves those choices
-untouched, so going back to Per module restores them.
+The drawer (`ui/src/features/drawer/`) groups patches and plugins under
+automatic headings; what the user adds is tags and favourites, kept in
+`settings.json` (`patchTags`, `pluginTags`, `favoritePlugins`,
+`favoritePatches`) rather than in patch files. The TONE3000 card stays the
+first card on the Patches tab in every state — TONE3000 ask for a path to
+their catalogue wherever their tones appear. Hiding a plugin is a page-side
+filter (`AppSettings.hiddenPlugins`), never a scan exclusion, because the
+scan's result is what rigs resolve their plugins against. Plugin pictures are
+taken by the engine from the plugin's own editor (never during a scan), kept in
+`plugin-thumbnails/`, served by address rather than sent as bytes, and drawn
+from the shortest stored copy that covers the tile; module cards show the same
+picture as their cover. Every key is the plugin's name + format, never
+`PluginInfo.id`. The details are in
+[`ui/src/features/drawer/AGENTS.md`](ui/src/features/drawer/AGENTS.md).
 
 ### Rack background
 
-Issue #92. Behind the rack workspace and the module drawer only
-(`RackBackground.svelte`, in the viewport column, so it never pans, zooms or
-moves with the drawer, which turns solid over it): none, a built-in picture
-(`ui/public/backgrounds/`: stage lighting generated by
-`ui/scripts/generate-backgrounds.py`, and CC0 photos — crowds from Wikimedia
-Commons, surfaces from Poly Haven — fetched by
-`ui/scripts/fetch-texture-backgrounds.py` — both lists must match
-`BUILTIN_BACKGROUNDS`, whose ids are stored and never change), one of the user's
-own images, or a **live** effect that reacts to the output. Then an optional
-filter (CRT, green/amber screen, VHS, pixel, dither,
-halftone, duotone, old film), an optional colorize (one hue laid
-over it in the `color` blend mode) and a dim layer in
-`--color-space`, which is what keeps cards readable in both themes; no
-`backdrop-filter` on cards. The global choice is `AppSettings.rackBackground`;
-a rig may carry its own (`StoredRack.background`, absent = the global one),
-saved in rig files, the working session and the host session alike, and not
-touched by scenes. The choice is a stable id (`builtin:…`, `live:…`,
-`custom:<id>`), resolved by the pure `rackBackground.ts`; a removed own image
-resolves to none.
-
-**Own images**: the page names no path. `chooseBackgroundImage` opens the
-engine's file dialog, `BackgroundImageStore` scales to a 2560 long edge as
-JPEG and makes a 16:9 preview, and `provideUiResource` serves
-`backgrounds/` for the store's own names alone (`isServedName`). Offered in
-both hosts.
-
-**Live effects are a cost budget, not a demo.** The output node carries a
-`SpectrumTap` (`Source/audio/SpectrumTap.h`): the audio thread only copies
-samples into a lock-free ring, and only while armed; the engine's 30 Hz timer
-runs one 2048-point FFT into 32 log bands and pushes `spectrum` as bytes. The
-page arms it (`watchSpectrum`) only while a live effect draws and the rig is
-awake. `backgroundRenderer.ts` draws one WebGL 1 pass at about a quarter of
-the screen's pixels (capped at 640 wide), at 30 fps or 12 in silence, a still
-frame in standby or under reduced motion, and a picture with a filter once
-rather than per frame. A filter is a second short pass at that resolution;
-scanlines are a static CSS layer. A picture without a filter is plain CSS.
-A picture **pulses** by default (`AppSettings.rackBackgroundPulse`): a black
-layer over it whose opacity follows the output level, written straight to the
-element so a frame is a compositor change, on the same armed spectrum stream.
-Depth, decay and sensitivity are settings; the envelope is the pure
-`pulseTarget` and `pulseEnvelope` in `rackBackground.ts`.
-In the light theme the filter pass turns a live effect's lightness over onto
-`--color-space`, keeping its hue (`uLight`), so it reads as ink on the page;
-pictures keep their own light.
+An optional picture, own image or live output-reactive effect behind the rack
+workspace and the drawer (`ui/src/features/rack/background/`, issue #92):
+global in `AppSettings.rackBackground`, or per rig in `StoredRack.background`,
+by a stable id (`builtin:…`, `live:…`, `custom:<id>`). Built-in ids are stored
+and never change; own images go through the engine's file dialog and
+`BackgroundImageStore`, never a path from the page. Live effects are a cost
+budget: the output's `SpectrumTap` is armed only while one draws and the rig is
+awake. The layers, filters, pulse and render budget are in
+[`ui/src/features/rack/background/AGENTS.md`](ui/src/features/rack/background/AGENTS.md).
 
 ### Persistence (all under the per-user data root)
 
@@ -1341,7 +682,7 @@ OS.
   its smaller copies `<stem>.h<height>.jpg`, and a `<stem>.json` naming the
   plugin (name + format) and the picture's size, no index, since
   every Plectrify on the machine writes here. Left out of backups (a capture can
-  be taken again), removed by a reset. See *Drawer thumbnails*.
+  be taken again), removed by a reset. See *Module drawer and pictures*.
 - `backgrounds/` — the user's own rack background images (`<id>.jpg`, long
   edge 2560, plus `<id>.preview.jpg` for the picker), stored and served like
   `plugin-thumbnails/` (`BackgroundImageStore`). Work, so backed up and reset.
@@ -1351,10 +692,10 @@ OS.
   **The one path `resolveAppFile` refuses to hand the web page**: everything else
   under this root is the page's own, and a bearer token is not. See *TONE3000*.
 - `backup-before-restore.plectrifybackup` — the one level of undo a restore
-  leaves behind; see *Backup and restore* below.
+  leaves behind; see *Backup, restore and reset* below.
 - `backup-before-reset.plectrifybackup` and, only between a reset being asked
-  for and the relaunch that performs it, `reset_pending` — see *Resetting the
-  app* below.
+  for and the relaunch that performs it, `reset_pending` — see *Backup, restore
+  and reset* below.
 
 Outside the per-user root, under the machine-wide content root —
 `%PROGRAMDATA%/Plectrify/` on Windows, `/Users/Shared/Plectrify/` on macOS,
@@ -1373,712 +714,64 @@ model), and on Linux likewise `~/.vst3`; the install markers live inside it at
 - `patches/` — installed **patches**. The one content folder the app reads
   itself, so it has rules of its own; see below.
 
-### Backup and restore
+### Backup, restore and reset
 
-The per-user root above is the user's whole body of work, and until Settings
-grew a **Backup** card it had no way out: no export, no import and no file
-dialog anywhere in the app. `Source/backup/BackupArchive.{h,cpp}` is the whole feature
-— a plain zip named `*.plectrifybackup` holding `settings.json`,
-`working-rack.json`, `rigs/`, `patches/` and `backgrounds/` (stored, not
-deflated: JPEG does not compress), plus a `plectrify-backup.json`
-manifest recording the format version, the writing app version and platform, and
-the counts. Any zip tool opens one.
-
-**`writeArchive` names its five sources rather than walking the root**, so a
-backup can never grow a file because one appeared beside them. What is left out
-is left out for a reason: `tone3000/credentials.json` is a bearer token,
-`known_plugins.xml` names this machine's plugin paths, `looper-sessions/` is
-bulk, and **`audio_settings.xml` is device state, not work** — restoring another
-machine's copy points the app at hardware that is not there, and its mere
-presence is what tells `chooseFirstRunAudioDevice` this is not a first run, so a
-restored machine would skip the ASIO-preferring choice and land on shared-mode
-WASAPI on the built-in microphone. Installed plugins and downloaded captures are
-absent too: those are payload the Packages panel and TONE3000 fetch again, not
-something Plectrify may put in a file the user carries around.
-
-**The page names no path, in either direction.** It emits `createBackup` /
-`restoreBackup` with no payload; `MainComponent` (the standalone shell, since
-the plugin declines `HostCapabilities::backup`) opens a `juce::FileChooser` and
-the *user* names the file. So `resolveAppFile`'s promise — that nothing the web
-page asks for reaches outside the data root — is untouched by a feature that
-writes anywhere on the disk. Neither call is a `request()`: someone can sit in a
-save dialog for minutes, far past the 15 s deadline, so the outcome arrives on a
-`backupState` stream, the `installPackages` shape. `Result::error` is a short
-token and the wording lives in `ui/src/lib/engine/backup.ts`, as
-`describeInstallError`'s does.
-
-**A restore is total, and gated three ways.** `readArchive` reads and accepts
-the manifest *before* deleting anything, so a file that is not a backup — or is
-one a newer build wrote — costs nothing; `isBackupEntryName` allow-lists what may
-be unpacked (the manifest, the two files, one level under `rigs/` or `patches/`,
-nothing else), building on `isSafeArchiveEntryName` rather than restating it;
-and the engine writes `backup-before-restore.plectrifybackup` into the data root
-before the first delete, which is the only way back. It also clears
-`restore_in_progress` and `working-rack.quarantine.json`: a stale sentinel means
-"the last launch died applying the working rack" and would quarantine the
-session that just arrived beside it.
-
-**The page reloads afterwards**, by itself, a beat after the line saying what
-arrived — and at once if the panel closes first. That is what re-runs
-`restorePreviousSession()` against the restored session and re-reads the
-restored settings, and it is owed from the moment the files land rather than
-from a click: until it happens the page shows the rack and preferences of the
-installation the archive replaced. From the moment a restore is asked for,
-`JuceEngine.restoringBackup` suppresses `writeWorkingSession` and
-`persistAppSettings`, or the page's in-memory copy of that *previous*
-installation would be written straight back over what was just restored.
-
-**The whole interaction is one card and no dialog**: the confirm takes over the
-Restore row (`InlineConfirmRow`, as every delete row in the app does), and the
-progress, the outcome and the standing description are one line under the rows
-that changes rather than appears — so the card never grows or shrinks under the
-pointer. A modal for this would put a scrim over the whole app and send the
-answer to the middle of the screen for a question asked in a corner, while
-blocking nothing that is actually blocked: until the OS file dialog opens, the
-rest of the app is usable.
-
-`MockEngine` implements the flow against `localStorage` with a browser download
-and a file input, so the confirm, the progress and the result line are all
-drivable in `pnpm dev`. Its archive is plain JSON and is **not** interchangeable
-with the app's zip — its "disk" is `localStorage`, so it never could be.
-
-### Resetting the app
-
-Settings → **Reset** puts the standalone back the way a fresh installation finds
-it: rigs, patches, songs, preferences, background images, the working session, the audio setup (so
-the first-run device choice and the setup wizard run again), the looper's
-recordings and the TONE3000 account, its window state and its cookie profile.
-The list is named, not discovered — `plectrify::reset::targets()` in
-`Source/backup/AppReset.h`, whose header also explains what it deliberately
-spares: everything under the content root (installed packages and downloaded
-captures are the user's, the uninstallers' promise), `known_plugins.xml` and the
-scan sentinel (dropping them would empty the drawer until a Rescan, since a
-launch with packages present settles the starter install without its full scan,
-and would re-load a plugin that crashed the last one), `plugin_folders.json`
-(the folders those cached entries came from, without which they could no longer
-be removed), both undo archives, the
-page's own WebView2 profiles (one may be held by a DAW right now), the log and
-`crashes/`. The legacy layouts the page still migrates (`presets/`,
-`presets.json`, `lastSession.rig`, `working-history.json`) are targets, or the
-next launch would bring the old patches and session back.
-
-**The running app cannot clear its own data**, so a reset is scheduled and then
-performed by the next process. The shell writes `audio_settings.xml` on the way
-out, the TONE3000 window saves its state on close, the page autosaves on a
-debounce, and a WebView2 profile cannot be deleted under its browser process.
-So `MainComponent::handleResetApp` snapshots the data root into
-`backup-before-reset.plectrifybackup` (kept by the reset itself), writes the
-`reset_pending` marker, starts a new instance with `--plectrify-after-reset`
-and quits. That flag makes `moreThanOneInstanceAllowed()` say yes for that one
-process, which then takes the very lock JUCE's instance check holds
-(`"juceAppLock_" + name`) and blocks until the old process has released it —
-the moment its last write is behind it — and keeps it, so later launches still
-step aside. `Main.cpp` then runs `performIfScheduled` before the main window
-exists, so nothing has read the data root yet. Any launch that finds the marker
-performs it, which is what makes the relaunch's failure modes harmless: a reset
-interrupted half-way finishes next time, because the marker goes last; and it
-goes whatever the pass managed, because a file some other process holds must
-not turn every future launch into another wipe — but what it could not remove
-is handed to the shell (`reportResetLeftovers`) and reported to the page, with
-the names, when it asks on boot (`requestBackupState`): the TONE3000 browser
-profile is the likeliest leftover, and an app that looks fresh while their site
-still knows the account would be a reset that lied. A relaunch that fails to
-start cancels the marker and reports `relaunch` instead of quitting into
-nothing — and the relaunch is honest about failing: on macOS and Linux it is a
-fork/exec of the executable itself with every inherited descriptor closed and
-an exec-failure pipe, because `startAsProcess` there either returns true
-unconditionally (NSWorkspace, no completion handler) or hands the new instance
-every file and device the old one and its plugins had open. The snapshot it
-takes first is `writeArchive`'s, so loop recordings and the audio setup are not
-in it and the confirm row says so; a snapshot that fails for any reason but an
-empty root refuses the reset (`snapshot`).
-
-**A reset is refused while a Plectrify plugin runs in a DAW** (`inUse`). The
-plugin reads and writes the same root, holds all of it in memory, and would
-write it straight back over the wipe on its next autosave; hiding the row inside
-the DAW says nothing about what the standalone may do to the DAW. So every
-plugin instance holds a `DataRootLease` (`Source/backup/DataRootLease.h`): a
-*shared* lock on `data-root.lock` in the data root, which the OS releases with
-its handle however the DAW exits, and `handleResetApp` probes it first by
-trying for the exclusive lock without waiting. Shared rather than exclusive,
-and per handle (`flock` / `LockFileEx`) rather than `juce::InterProcessLock`'s
-per-process fcntl lock or named mutex, because a mac DAW hosting both
-`Plectrify.vst3` and `Plectrify.component` has one copy of every static per
-bundle — so "one lock per process" cannot be arranged, a process-owned lock
-would be granted to the second bundle trivially and released for both when
-either closed, and a second DAW that found an exclusive lock taken would hold
-nothing and vanish from the probe when the first quit. Any number of leases
-coexist and the root reads as in use until the last is gone;
-`testLeaseIsCountedPerHandle` pins the two-in-one-process case. A relaunch that
-cannot take the app lock within 30 s cancels the marker rather than leaving it
-armed for a later launch to wipe work the snapshot predates.
-
-It rides the `backupState` stream as action `reset`, gated by the same
-`HostCapabilities::backup` and for the same reason, and only ever reports
-`working` or `failed` — success is the page ceasing to exist. The page suspends
-its autosave on the `working` push, not before sending the event, so a reset the
-engine never answers cannot leave the session unsaveable. `MockEngine`
-clears its `plectrify.*` localStorage keys and reloads, which is the relaunch's
-browser equivalent. One gap on macOS: WKWebView keeps TONE3000's site cookie in
-the system's per-app store, outside the data root, so their website may still
-recognise the account after Plectrify has forgotten it.
+Settings → **Backup** writes and restores a `*.plectrifybackup` zip of the
+user's work (`settings.json`, `working-rack.json`, `rigs/`, `patches/`,
+`backgrounds/` — never the TONE3000 credentials, the plugin cache or
+`audio_settings.xml`), and Settings → **Reset** returns the standalone to a
+fresh installation by scheduling the wipe for the next process. Both are
+standalone-only (`HostCapabilities::backup`) and report on the `backupState`
+stream rather than through `request()`. The page names no path: the engine
+opens the file dialog. A reset is refused while a Plectrify plugin holds the
+data root (`DataRootLease`). What is left out and why, the restore gates, the
+reload, and the reset's relaunch hand-over are in
+[`Source/backup/AGENTS.md`](Source/backup/AGENTS.md).
 
 ### Updating
 
-The page checks GitHub's API once per launch for the newest release
-(`ui/src/features/info/updateCheck.ts`, `updateStore.svelte.ts`) and the
-start-up notice (`UpdateNotice.svelte`) says so. What the notice *does* about
-it is per platform. On Linux it points at Software Updater, since the .deb
-installs an APT source (above). **On Windows and macOS the standalone installs
-the update itself** (`HostCapabilities::selfUpdate`, `Source/update/`): the
-Install button sends `installUpdate`, and `UpdateInstaller` fetches the
-platform's manifest (`release-manifest.json`, `release-manifest-macos.json`;
-`update::currentTarget()` names it, the platform slug it must carry and the
-installer's extension) from
-`/releases/latest/download/` — the same prefix as the download buttons, so
-promotion is the switch here too — checks it names a newer version than this
-build, downloads the installer it names, verifies the SHA-256 the manifest
-pins, starts the installer with `/SILENT`, and quits so it can replace the
-files; the installer relaunches the new version when it is done. The old path
-was six steps (release page, find the asset, browser warning, SmartScreen, UAC,
-the wizard's pages); this is one click and the UAC prompt. The mac path below
-the Windows one differs only in what happens after the hash check.
-
-Four things in the Windows run are load-bearing. **The app does not quit when it
-launches the installer.** Inno Setup's `Setup.exe` runs as-invoker and
-re-spawns itself elevated, so the UAC prompt is Setup's, not the launch's, and
-a declined prompt is exit code 2 with nothing on screen — had the app already
-quit, the user would be left with no app and no word why. So
-`packaging/windows/Plectrify.iss` creates the mutex
-`Global\PlectrifyUpdateInProgress` in `InitializeSetup`, which only runs in the
-elevated child, and the app polls for it while Setup is alive: mutex seen →
-`installing`, quit; Setup gone first → back to the offer (declined) or `failed`.
-**Setup then waits for the app to be gone** before it touches a file, by
-polling JUCE's single-instance mutex (`juceAppLock_Plectrify`, the same lock a
-reset's relaunch waits on in `Main.cpp`), which is released only after the
-app's last write; after a minute it stops with a message rather than racing
-the exit. **The relaunch is a `[Run]` entry with `runasoriginaluser`**, keyed
-on the `/PLECTRIFYRELAUNCH=1` parameter the app passes: the ordinary
-`postinstall` entry never fires under `/SILENT`, and an elevated Plectrify
-would run WebView2 as administrator and own what it writes into the profile.
-And **Setup is run with `/NOCLOSEAPPLICATIONS` and without
-`/SUPPRESSMSGBOXES`**: in silent mode Restart Manager would close a program
-holding a file "without asking", and the program would be the user's DAW; a
-suppressed message box answers file-in-use with Abort and leaves no app on
-screen. The app refuses the run outright while a plugin instance holds the
-data root (`dataRootInUseElsewhere`, the reset's probe — the installer
-replaces the bundle the DAW has loaded) and while a Packages-panel install is
-in flight (the quit would cut it short), and blocks Auto Standby for its
-duration — on both platforms.
-
-**On macOS the prompt is ours, so there is no handshake.** The pkg is unsigned
-and not notarized, but Gatekeeper only blocks a *quarantined* one, the
-quarantine attribute is set by the browser that downloaded it, and `installer`
-run as root makes no assessment — so the Open Anyway step a first install meets
-is never met by an update. (That is the design assumption; step 0 of
-`packaging/macos/UPDATE-TESTING.md` checks it.) `launch()` runs osascript with
-`do shell script … with administrator privileges`, the native password dialog,
-whose script backgrounds a root job and returns: exit 0 → `installing`, quit; a
-declined dialog is a non-zero exit carrying userCanceledErr (-128) → back to the
-offer. Every value reaches that job as an osascript argument through `quoted
-form of`, never spliced into script text. The job (`update::macInstallScript`,
-pinned in the CTest) **waits for the app's pid to be gone** (at most a minute,
-so the reopen starts the new bundle rather than activating the old process),
-**copies the pkg into a fresh root-owned `/tmp` directory with `cp -X` and
-hashes the copy again** — the download sits in a folder every process of the
-user can write, and the copy is what root installs — runs `installer -pkg …
--target /`, and **reopens `/Applications/Plectrify.app` as the user**
-(`launchctl asuser <uid> sudo -u '#<uid>' open`), whether the install worked or
-not, the twin of `runasoriginaluser`. The old process keeps its inodes while
-the bundle is replaced under it, which is why quitting after the password is
-safe. What the Developer Program would still buy is unchanged: TCC keys an
-ad-hoc app by its cdhash, so the microphone permission is asked again after
-every update, and the first install keeps its Open Anyway step and no
-publisher name.
-
-The download lands in `<temp>/Plectrify/updates/`, not the per-user root:
-that is roaming `%APPDATA%` on Windows, and a 40 MB installer has no business
-roaming (on macOS JUCE's temp directory is `~/Library/Caches/Plectrify`). The next launch empties the folder (a file the still-running Setup
-holds fails to delete and goes the time after). A file our own process writes
-carries no Mark-of-the-Web, so SmartScreen never interposes; the hash check is
-therefore the integrity gate, and both the manifest and the installer come
-over TLS from the same GitHub release. The installer is still unsigned, so the
-UAC prompt reads "Unknown publisher" — code signing is the fix for that, not
-anything here. It rides the `updateInstallState` stream rather than
-`request()`, the `installPackages`/`backupState` shape (a download outlives
-the 15 s deadline, and a page reloaded mid-download asks for the last state on
-boot); phases, reducer and wording are in `ui/src/lib/engine/updateInstall.ts`,
-the pure rules — what a manifest must say, which version counts as newer, the
-installer's command line — in `UpdateManifest.h` with the
-`Plectrify.UpdateManifest` CTest. `STANDALONE_CAPABILITIES.selfUpdate` is the
-one capability that defaults to **false** on the page: an engine older than
-the field has no handler for the event. A Debug build honours
-`PLECTRIFY_UPDATE_BASE_URL`, a directory holding a manifest and installer of
-one's own, which is how the whole run is exercised against a build that has
-not shipped — `packaging/windows/UPDATE-TESTING.md` and
-`packaging/macos/UPDATE-TESTING.md` are the recipes, variants included.
+The page checks GitHub once per launch for a newer release and the start-up
+notice says so. On Linux it points at Software Updater (the .deb installs an
+APT source, see *Build and run*); on Windows and macOS the standalone installs
+the update itself (`HostCapabilities::selfUpdate`, `Source/update/`): it fetches
+the platform's release manifest from `/releases/latest/download/` (so promotion
+is the switch, as for the download buttons), downloads the installer, verifies
+the SHA-256 the manifest pins, starts it and quits. The plugin build never
+offers it — the process is the DAW. The Windows mutex handshake, the macOS root
+job and why each step is shaped as it is are in
+[`Source/update/AGENTS.md`](Source/update/AGENTS.md).
 
 ### Installed patches
 
-An installed patch is an ordinary `kind: "content"` package with
-`installDir: "patches"`. Unlike IRs and captures — which are inert files some
-plugin opens — patches are Plectrify's own format, so the app has to read them:
-
-- **A read-only second root.** `readFile`/`listFiles` take an optional
-  `root: "shared"` resolved by `PlectrifyEngine::resolveSharedFile` against
-  `%PROGRAMDATA%/Plectrify/patches` alone. `writeFile` and `deleteFile` have no
-  `root` parameter at all, so the page still cannot write outside `%APPDATA%`;
-  scoping to `patches/` rather than the package root also keeps a read-only
-  lister out of `plugins/`.
-- **One patch is one folder**, named for its package id: `<id>/patch.json`
-  beside an `assets/` folder. Every patch shares the one `patches/` directory,
-  so that name is what keeps two apart — and package ids are unique across the
-  catalogue by construction, so nothing has to invent a namespace. `listFiles`
-  reports subdirectories separately from files (`dirs`), which is how
-  `readPatchDir` finds them; the shared root *is* the patches folder, so its
-  paths have no `patches/` part, and `patchPath` takes the root for exactly
-  that reason.
-- **A patch carries its own assets** — the capture or impulse response it
-  loads — and this is the one reason installed patches are folders while the
-  user's own stay single files. A plugin's state is opaque to Plectrify and bakes
-  in the *absolute path* of whatever it loaded, which we can neither find nor
-  rewrite. The only way a patch can be self-contained is for that path to be
-  identical on every machine, which is exactly what a fixed
-  `%PROGRAMDATA%/Plectrify/patches/<id>/assets/` (Windows) resp.
-  `/Users/Shared/Plectrify/patches/<id>/assets/` (macOS) gives. It follows that
-  authoring one means pointing the plugin at the *installed* copy and saving
-  from there — there is no in-app "bundle this file", because saving cannot
-  make a path machine-independent after the fact. It follows too that **those
-  directory names are part of the format**: renaming either invalidates the
-  state of every pack ever shipped for that OS, each of which must then be
-  re-authored against the new path and republished. The preset→patch rename got
-  away with a scripted byte substitution in the one existing pack only because
-  the two words are the same length, so no length prefix inside the plugin's
-  chunk moved. Do not count on that twice. And because the two roots differ,
-  **a patch pack is inherently per-OS**: each platform is a source folder of
-  its own, `packaging/content/<id>.windows-x64/` and `<id>.macos-arm64/`,
-  separately authored against that platform's root and built into that
-  platform's `assets` entry. Neither is the original — `host` refuses a patch
-  in a bare `content/<id>/` folder rather than guessing which root it was
-  saved against — and a patch package with no folder for a platform is simply
-  not offered there. Content that bakes no paths (loose captures, IRs) is the
-  OS-neutral shape, `content/<id>/`, whose one archive every platform's entry
-  points at.
-- **`preserveStructure: true` is what keeps the folder.** Content otherwise
-  unpacks flat (`CatalogueInstaller`), which suits an IR browser but would tear
-  a patch apart from its assets. It decides layout, never trust: the payload
-  still lands under `installDir`, is still never loaded as code, and every
-  archive entry still passes `isSafeArchiveEntryName`.
-- **Shipped patches never enter the user's directory.** They are held in a
-  separate field and merged only at the read boundary (`mergePatches`), because
-  every mutating path works off the user's list alone. They carry `readOnly`,
-  cannot be renamed, updated or deleted, and their rows offer nothing but the
-  **Pack** badge. Making an editable one is the ordinary path — load the patch
-  and save the module under a new name — so there is no separate duplicate
-  action, and the copy is a fresh capture of the live module rather than a
-  transcription of the shipped document.
-- **A patch names the plugin it needs**, via `dependsOn` on its own entry —
-  one package id, not a list — and never the other way round. Only that
-  direction is true: a patch is a knob mapping plus one plugin's saved state,
-  so it is meaningless without that plugin, while the plugin is complete with no
-  patches at all. It follows that installing the patch installs the plugin
-  first (`resolveInstallOrder`, expanded by `CatalogueInstaller` so every caller
-  gets the same answer), installing the plugin brings no patches, and adding,
-  revising or dropping a patch never touches the plugin's entry, its pin, its
-  hash or its provenance. The id must name a package in the same catalogue, may
-  not be the package's own, and may not complete a cycle — the app rejects the
-  first two and terminates on the third, `validate` refuses to publish any of
-  them. It must also reach every platform the package that needs it does, or the
-  row advertises as installable somewhere its own dependency is not and the
-  install fails by construction: `validate` refuses that catalogue, and a build
-  handed one anyway greys the row exactly as a missing payload of its own would
-  (`CatalogueInstaller::Item::available` spans the chain, not just the package).
-  Nothing further is restricted, because the edge can only pull in a
-  package the catalogue already offers on a row of its own, with its own `kind`,
-  hash and destination: a dependency decides what is installed, never what any
-  of it *is*.
-- **Name the package for what it delivers, not for what it contains.**
-  `amalgam-jtm45` / "JTM45", never `amalgam-patches`: a guitarist installs an
-  amp, and the panel prints these verbatim. Same reasoning as `category`.
-
-Build one with `pnpm --dir packaging host`, which is the single script for
-**every** pack Plectrify's own author made — patches, NAM captures, and whatever
-comes next. It is only ever for our own content: it checks each `.nam`'s
-`modeled_by` against the one `AUTHOR` constant it carries — a name that must
-never vary is not a flag — because TONE3000's terms forbid redistributing
-tones obtained there and the large GPL-labelled `.nam` collection relicenses
-other people's captures wholesale. `host-content` and `host-plugin` remain
-separate — they mirror a third party's files from a pinned upstream URL, which
-is a different licensing question and a different set of gates.
-
-Sources live in **`packaging/content/<packageId>/`**, checked into the repo, and
-the whole folder ships. These packages have no upstream to mirror, so the repo
-is where they live: a rebuild is then reproducible on any machine, and what is
-published is under the same review as the catalogue entry pinning its hash.
-Never build one out of `%APPDATA%`.
-
-**A Debug build reads those sources before the installed pack**, the same dev
-loop `PLECTRIFY_CATALOGUE_FILE` gives the catalogue: edit
-`packaging/content/<id>.<platform>/patch.json`, restart, and the pack is what
-the repo says it is — no `host`, no publish, no install. The override is keyed by the
-folder a patch occupies in `patches/` and applies file by file
-(`PlectrifyEngine::sharedPatchSources`), so it reads both shapes `host` ships —
-the wrapped single patch and a pack of several, whose subfolders install under
-their own names. It **shadows installed packs and never adds one**: the drawer
-lists only what is installed, since a pack without its package has no plugin to
-load (issue #43). So a new pack, or a new patch in an installed pack, shows up
-here after one `host` and one install from the Packages panel — no publish,
-since a Debug build reads the repo's catalogue. Only this platform's folder is read; the OS-neutral `content/<id>/` shape
-counts only if it holds a `patch.json`.
-
-**And a Debug build can write those sources back.** A pack patch loaded on a
-module offers *Update pack source "…"* in the patch menu wherever the repo has
-the folder it was built from, which re-captures the live mapping and tone into
-`packaging/content/<id>.<platform>/…/patch.json` — so authoring is arrange the
-knobs, click, `host`, rather than a hand-copy out of `%APPDATA%`. It is the one
-write in the app that leaves the per-user sandbox, and it is scoped hard: the
-target is always the *repo* folder, never the installed copy under the shared
-content root, so nothing can edit somebody's installation. A shipped build has
-no such path at all — `resolveWritableFile` answers a `"shared"` write with a
-refusal rather than falling back to `%APPDATA%`, and the page never asks what
-configuration it is in: `listFiles` reports which pack folders are writable
-(none, outside Debug) and `Patch.devSource` is what the menu reads.
-
-Assets are the one thing it cannot shadow, and for the reason the whole folder
-layout exists: a patch's plugin state names its capture by *absolute installed
-path*, which nothing here can rewrite. So the edited document is read beside
-the installed assets — which is the case that matters, since the document is
-what is being iterated on. Like the catalogue's bypass this is a compile-time
-symbol absent outside Debug, never a setting, and it is read-only exactly like
-the root it shadows.
-
-A folder holding a `patch.json` at its top level *is* a patch, and `host`
-ships it wrapped in a folder named for the package id — so the repo layout is
-`content/amalgam-jtm45.windows-x64/{patch.json,assets/}` (one such folder per
-platform, since the saved tone bakes that platform's install path) and the
-installed layout, on every OS, is `patches/amalgam-jtm45/{patch.json,assets/}`:
-the suffix names which build a folder is, never what it installs as. Anything
-else ships its own shape, flat, from a plain `content/<id>/`.
-
-There is deliberately no per-type script and no flag saying what to build. The
-catalogue entry already answers it: `include` says which files ship,
-`installDir` says what kind of pack it is, and `licenseId` says under what
-terms. Adding a new kind of authored content is a folder and an entry, not code.
-And because the archive is reproducible (`pack.ts` stamps every staged file to a
-fixed date before zipping), `host` can hash a fresh build against what the
-catalogue already pins: a pack whose files have not changed is skipped, and one
-that has changed gets its `version` and every platform's whole asset written
-back **together** — the hand-paste this replaces was the easiest way to publish
-a hash that did not match its bytes, and with two platforms it is also the
-easiest way to leave one of them pinned to last week's archive.
-
-That one zipper also records **Unix file types and modes**, which is what lets a
-macOS bundle survive the round trip at all: the Mach-O under `Contents/MacOS` is
-archived executable, and a framework's `Versions/Current` is archived as a link
-rather than as a second copy of what it points at (archived as content, a
-directory link fails outright and a file link is silently followed, breaking the
-signature seal over both). `CatalogueInstaller` restores the execute bit on the
-way out, because `juce::ZipFile` writes every entry 0644 and reads none of those
-bits — an installed bundle whose binary lost `+x` is intact and unloadable.
-Only an executable file or a link carries any of this, so a pack of plain data
-files still zips to the same bytes on either machine and no published pin moves.
-
-ProgramData rather than a profile folder, on Windows: these are ordinary VST3s
-and IRs the user can point any other host at, so they want a shared,
-conventional machine-wide path that every account can reach, and one that a
-domain profile does not roam a few hundred megabytes through. `Users` may
-create files and folders there by default, so no install needs elevation —
-with the caveat that each account owns what it creates, so a second account
-can add packages but not overwrite the first account's. Deliberately outside
-`%APPDATA%` too — it is native executable payload, and `resolveAppFile`'s
-sandbox, which the web page can read and delete within, must not reach it. The
-uninstaller leaves the whole folder alone; these are the user's plugins.
-
-macOS splits the two roles, because no stock location plays both. Plugins go
-to `~/Library/Audio/Plug-Ins/VST3` — the per-user VST3 convention other hosts
-already search; the machine-wide `/Library` is admin-owned, which would break
-the no-elevation model. Content goes to `/Users/Shared/Plectrify/<installDir>` —
-the one stock path that is both **identical on every machine** (a patch's
-plugin state bakes its assets' absolute paths, so a per-user root would
-produce packs that only work on their author's account) and user-writable
-without elevation, with the same each-account-owns-what-it-creates semantics
-ProgramData has — semantics the installer has to *establish* there rather than
-inherit. ProgramData carries an ACL granting every account the right to add
-something of its own; `/Users/Shared/Plectrify` would be created through the stock
-umask as 0755, owned by whichever account installed first, and no second account
-could add a package under it — or another patch beside an existing one — without
-elevation. So `createSharedContentDirectory` gives each level of that root the
-mode `/Users/Shared` itself carries, 1777: anyone may add, the sticky bit keeps
-each account able to remove only what it owns, and files stay at the umask that
-wrote them. Both roots stay outside the web page's sandbox. Trashing the app
-leaves both alone, same promise as the Windows uninstaller.
-
-That mac plugin directory is **not Plectrify's folder** — it is the user's, shared
-with every other VST3 installer — so a marker recording that we once wrote
-`Foo.vst3` is not on its own a licence to delete the `Foo.vst3` there now. Each
-install therefore records an `installedFileFingerprint` (a hash of the bundle's
-relative paths and sizes; no file contents, links recorded but never followed,
-hidden entries skipped so a `.DS_Store` cannot disown a plugin), and both
-destructive paths check it: an install refuses a name it does not account for
-rather than clobbering a vendor's build (`another copy is already installed`),
-and an uninstall whose fingerprint no longer matches drops the claim and leaves
-the file. Plugins only — content markers record none, because on macOS the
-content root is shared between accounts while these markers are per-user, and
-fingerprinting there would make a second account's install refuse the first
-account's files. Records written before fingerprints existed carry none and
-behave as they always did, so this is additive on disk and needs no migration.
-
-**Refusing an unclaimed name is a macOS rule, not a universal one.** Only that
-directory is shared; the Windows one is `%PROGRAMDATA%\Plectrify\plugins`, a
-folder of ours nothing else writes to, where a bundle no marker accounts for can
-only be debris from an install of our own. Applying the mac rule there produced
-a row that could never be installed again by any means the app offered — Retry
-gave the same refusal forever and a restart showed it "not installed" while its
-files sat in the load path. So the question "may this be replaced?" is
-`mayReplaceManagedPlugin`, and `PluginManager::managedPluginDirectoryIsExclusive`
-is the per-OS half of its answer: unclaimed is adoptable on Windows and refused
-on macOS. A *claimed* name whose fingerprint has moved is refused on both — the
-marker is still there to be removed if the user wants the name managed again.
-
-**And the debris itself is the deeper bug, fixed on both.** A file and the record
-of it cannot be written in one step, and quitting in between (the dev loop kills
-Plectrify to relink, which is how this was first found) orphaned the file. The
-marker is therefore written **twice**: a `MarkerState::pending` claim over the
-names about to be written, carrying no version and no fingerprints, and the real
-one after every bundle has moved. An empty version reads as not installed and
-does not trip the skip-if-current check, while the claim is what makes an
-interrupted attempt recoverable rather than permanent — on macOS too, where
-adoption is not available. Names are checked against the guard **before** the
-first is touched, so a package whose second bundle is somebody else's plugin
-refuses outright instead of replacing the first and then failing.
+An installed patch is a `kind: "content"` package with `installDir: "patches"`:
+one folder per package id (`<id>/patch.json` beside `assets/`) under the
+content root, which the page reads through `readFile`/`listFiles` with
+`root: "shared"` and can never write. A plugin's state bakes in the absolute
+path of whatever it loaded, so a pack carries its own assets at a fixed path,
+is **inherently per-OS** (`packaging/content/<id>.<platform>/`), and those
+directory names are part of the format. A patch names the plugin it needs with
+`dependsOn`, never the reverse. Shipped patches are `readOnly` and merged only
+at the read boundary (`mergePatches`). Packs are built with
+`pnpm --dir packaging host` from sources checked into the repo, never from
+`%APPDATA%`, and a Debug build reads — and can write back — those sources. The
+full rules, and why packages land where they do on each OS (the macOS
+managed-directory fingerprints included), are in
+[`packaging/AGENTS.md`](packaging/AGENTS.md).
 
 ### TONE3000
 
-Amp captures and impulse responses from the TONE3000 community, downloaded from
-inside the app and saved as **ordinary patches**. A downloaded tone is not a new
-kind of object: it lands in `patches/<id>.patch` like any other, appears in the
-module drawer and in a module's patch menu, and is recalled by a rig with no
-extra machinery. `Source/tone3000/` is the native slice; `ui/src/features/tone3000/`
-is what little of it is on the page.
-
-**Browsing happens on TONE3000, in a window of its own.** There is no in-app
-catalogue — no tabs, no filters, no tone grid, no model picker. The Browse
-button opens `Tone3000BrowserWindow` straight onto TONE3000's own pages (their
-sign-in, their search, their filters, their audition players), and the tone the
-user picks there comes back through the OAuth callback and is downloaded,
-chosen and applied without another question. This *replaced* an in-app panel
-that mirrored a fraction of their catalogue behind bounded list endpoints; the
-mirror could never be as good as the real thing, and the one thing it added —
-a step in between — was the thing to remove. What is left on the page is the
-button, the partnership splash, and a small status card while a capture
-downloads.
-
-**The window reopens where it was left** — size, position and monitor, in
-`state.json`, checked against the displays attached *now*
-(`Tone3000WindowState::place`, tested without a screen) so a window saved on a
-monitor since unplugged is centred rather than opened off the desktop. Bounds
-are read from the *peer* and polled once a second as well as taken from
-`moved`/`resized`, because a natively-dragged title bar on Windows reached
-neither hook, and the destructor sets `tearingDown` before anything else because
-tearing the content down resizes the window and that resize was being saved as
-a 128×128 stub.
-
-**The window is hidden, not destroyed.** Closing it keeps the page alive, so
-reopening in the same session is instant and nothing is reconstructed — the
-list, the search that was typed, the scroll position, all still there. Only
-signing out destroys it (its profile holds that account's cookie). The one case
-that cannot be resumed is a *picked* tone: that spends the flow's
-`authorization_id`, so `flowSpent` sends the next showing through a fresh
-authorization, and then back to where the user was. Keeping the page takes an
-opt-in: JUCE's `WebBrowserComponent` default navigates a hidden browser to
-`about:blank` and goes *back* through history when it is shown again, and for a
-user who has not signed in yet the page behind it is the authorize URL — so
-closing and reopening the window re-requested it and landed on "Error code: 9".
-The browser options therefore carry `withKeepPageLoadedWhenBrowserIsHidden()`
-on every platform, and `getCurrentUrl()` reads `about:blank` as no page.
-
-**A fresh authorization always means a fresh window** (`openBrowserWindow`, the
-only place one is constructed). A web view that has already carried one answers
-the next with a bare **"Error code: 9"** page, so `goTo` is for moving around
-*inside* a flow and nothing else. Two paths used to break that rule and are the
-two ways the window came back wrong: a hidden window whose page WebView2 had
-discarded was re-navigated to a fresh authorize URL (so a reopening showed
-either an empty frame or the error), and `restartFlow` traded TONE3000's honest
-"your session has expired" for the same code. Both now rebuild — the second
-deferred through `MessageManager::callAsync`, since it fires from inside the
-window's own page-load callback and would otherwise delete the object still
-executing. Anything reached with no page in the view is a rebuild, never a
-reload.
-
-**And that place is restorable, because their URLs carry it.** A Select URL is
-`/api/v1/select/tones/<slug-id>?authorization_id=…` or
-`/api/v1/select?creators=akka5&authorization_id=…`: path and filters, plus one
-single-use parameter. So what is stored (plain, in `state.json`, beside the
-bounds) is the URL **with `authorization_id` stripped** — a page, not a
-credential — and on the next opening it is re-attached to the authorization the
-fresh flow hands out (`Tone3000SelectUrl`, pure and tested). Saving the URL
-whole is what produced their "your session has expired" page every time.
-`/api/v1/session-expired` is still watched for by name and answered by
-`restartFlow`, once per opening so an expiry loop cannot rebuild the window under
-the user. Scroll rides along with the place: sampled once a second through
-`evaluateJavascript` (the only thing Plectrify ever asks their pages — one
-number and one address, and this window has no native bridge, so nothing can
-come the other way), and re-applied on arrival until the lazily-loaded grid is
-long enough to accept it.
-
-**But the place is read out of the document, not off the navigations**, because
-their catalogue is a single-page app: every filter, and opening a tone, changes
-the route from inside the page, and `pageFinishedLoading` fires for none of it.
-Watching navigations alone, the window's idea of where it was stayed
-`/api/v1/select` for a whole session of browsing — which is the main route it
-kept reopening on after a download. So `location.href` rides the same poll as
-the offset (`onSeen`), and **a tone's own page is deliberately never
-remembered** (`Tone3000SelectUrl::isTonePlace`): it is where every download is
-started from, so remembering it would reopen the window on the tone the user
-already has rather than on the list they picked it from. Leaving it
-unremembered is also what preserves that list's offset across a pick, since an
-offset is only ever saved for the page being remembered. The other half of that
-is `beginChase`, which every fresh flow calls *before* the view is replaced: the
-new one arrives blank and at the top, the poll does not wait for it to land, and
-its honest "/" and "0" would otherwise be written over the very place and offset
-being restored. The chase ends by arriving — and by every way of deciding not to
-go anywhere, since one that nothing can end would silence those reports for the
-life of the window.
-
-**A tone with several models is not a question.** They are the same capture at
-different weights, and someone holding a guitar should not be asked to choose:
-`Tone3000Library::chooseModel` picks — the asked-for architecture first (the
-other generation may not load at all), then `standard` size (`xl` ranks last;
-this runs in the audio callback), then the lowest id so two merged API pages
-cannot change the answer. A model the user picked on TONE3000's own page comes
-back on the callback and is never second-guessed.
-
-**All of it is native, and that is not an implementation detail.** The page runs
-from a local origin, so every API call would be cross-origin at TONE3000's
-discretion; its file sandbox is the per-user root, while downloads must land in
-the machine-wide content root; and an OAuth bearer token has no business in a
-document that also hosts third-party plugin UIs. So C++ owns the network, the
-tokens and the files, and TypeScript keeps exactly what it already owned — the
-patch document. The page never sees a token, a model URL or a byte of model data.
-
-**The one hole in the page's sandbox.** `tone3000/credentials.json` sits under
-the per-user root, and `MainComponent::resolveAppFile` **refuses any path whose
-first segment is `tone3000`** — the only deny in that sandbox. Everything else
-under the app data directory is the page's own to read, write and delete; a
-bearer credential is not.
-
-**How a tone gets into the plugin.** Neural Amp Modeler does not serialise its
-model, it serialises the model's *absolute path* and reloads from it. So loading
-a tone is: capture the module's live state, rewrite two strings, apply it back
-(`NamStateCodec`). Starting from the live state is why swapping tones keeps the
-player's own gain, EQ and noise gate. With no module on screen the plugin is
-instantiated off the graph for its factory state, which is why no template blob
-has to be shipped and kept in step with NAM's version. That factory path is the
-one place a tone starts fresh, so it also sets NAM's `NoiseGateActive` off on
-that instance: the rig's gate already sits ahead of the chain. It is also the
-one place the user's **tone template** values land: "Save as my starting knobs" on a
-NAM module stores its knob layout and where those knobs stand
-(`AppSettings.tone3000TemplateKnobs` / `tone3000TemplateValues`), the page
-states the values on every `tone3000Browse`, and `captureFactoryState` sets
-them on the off-graph instance after the gate. Not a changed
-plugin default, because Windows and macOS ship upstream's binary and a plain NAM
-module keeps upstream's gate-on. A swap on an existing module keeps that module's
-gate, and a patch already on disk keeps what it saved.
-
-`NamStateCodec` is the most delicate thing in the slice, and three details are
-load-bearing: the state is wrapped in JUCE's binary-XML envelope *and* in
-`MemoryBlock::toBase64Encoding`, which is **not** standard base64 (`<count>.<chars>`);
-both length prefixes must be recomputed; and `getStateInformation` writes
-`IComponent` **and** `IEditController`, applied in that order — so every element
-carrying the marker is rewritten, or a stale path silently undoes the change.
-It validates before it edits and returns `unsupportedLayout` rather than
-producing a blob that would corrupt a plugin's state. **After bumping NAM, re-run
-`ctest -R Plectrify.NamStateCodec` and load a tone by hand** (see step 7 of the
-source-built-plugin procedure in `packaging/AGENTS.md`); `Tests/tone3000/NamStateProbe.cpp` drives the
-real plugin and is deliberately not a CTest, because `ctest` must stay free of
-third-party binaries.
-
-**Downloads live at `<contentRoot>/tone3000/`**, named from ids alone —
-`nam/<toneId>-<modelId>.nam`, `ir/<toneId>-<modelId>.wav`. The name is part of
-the format: it is baked into every patch's plugin state, so a tone retitled
-upstream must not move the file. It follows that a patch can be *repaired* on
-another machine, or another operating system, by rewriting its paths to wherever
-that machine keeps its downloads — something a shipped patch pack can never do.
-This directory is deliberately **not** a package `installDir`: nothing in
-`packaging/` may pick these files up. They are the user's own downloads under
-TONE3000's terms, never Plectrify's to redistribute.
-
-**`architecture` is single-valued, and omitting it is not "all".** TONE3000 then
-applies its legacy A1 + Custom selection and *excludes* A2 — which is what current
-NAM captures are. Omitting it makes modern packs report no loadable models and
-makes TONE3000's own Select flow answer "not supported". `/models` therefore
-fetches both selections and merges by id, whichever generation is being browsed.
-
-That single value is also why **the generation is a setting**
-(`AppSettings.tone3000Architecture`, Settings → TONE3000): the Select flow
-lists one at a time, so a tone only ever published as A1 cannot be found while
-browsing for A2 (or for a Custom-only one). The page states it on every Browse
-— `'2'` by default, `'1'` or `'custom'` when switched, each TONE3000's own value
-and never omitted — and it is what the authorize URL and
-`chooseModel` are given. A change cannot reuse the open window, whose flow was
-authorized under the old filter, so `connect` rebuilds it through the fresh
-path; and it drops the remembered place, a list read under the other filter.
-The engine keeps the generation in `state.json` beside that place for the same
-reason. Omitting it (TONE3000's legacy A1 + Custom selection) is deliberately
-not offered: it adds nothing switching between A1 and Custom does not, and would
-need a token of our own to say "send nothing".
-
-**Plectrify ships non-commercial, so search is off.** TONE3000's free tier permits
-only the OAuth prompt flows and the bounded list endpoints — `favorited`,
-`downloaded`, `created`, `trending`, `latest`. `/tones/search` is outside it, and
-a key being technically able to reach it is not permission: their terms say
-access may be revoked for an integration that does not follow the guidelines.
-That is why `probeApiAccess` makes no request — the old version asked
-`/tones/search?page_size=1` to find out whether it could search, which was itself
-the thing it needed permission for, on every sign-in.
-
-Since browsing moved to TONE3000's own window this costs nothing: the user
-searches the whole catalogue over there, with their own account, and the only
-API calls Plectrify makes are the tone and model lookups behind a download.
-`Tone3000State.apiAccess` (`none` / `prompt` / `full`) now says whether the
-account is usable at all rather than which parts of a panel to show. A
-commercial integration must still be **reviewed and signed off by TONE3000
-before public launch**.
-
-**Attribution is an obligation.** Every TONE3000 patch stores its creator,
-licence and tone URL, and renders them on the drawer tile and in the patch menu,
-with the T3K mark linking to the tone's page. The provenance also rides on the
-**module** (`RackModule.tone3000`, set by `loadPatch` and cleared when an
-ordinary patch is loaded over it), which is what lets a card credit its tone
-without looking up a patch that may since have been renamed or deleted — and
-what **seals** it: a module playing a TONE3000 tone offers no knob-mapping
-editing, because every tone here is the same plugin with the same controls
-in the same cells and the mapping arrives with the tone. The seal stops there —
-the plugin's **own editor is offered like any other module's**. It was withheld
-once, on the grounds that it is where a capture would be re-pointed by hand, but
-it is also the only way to the rest of NAM (noise gate, the finer tone controls)
-that the six mapped knobs do not reach, and re-pointing a capture is undone by
-picking the tone again. Module-level editing — move, rename, colour, bypass,
-patches — was never sealed either. A TONE3000
-patch's drawer tile
-shows the **tone's photograph** in place of the plugin picture every other
-patch draws: they are all the same plugin, so its picture distinguishes
-nothing, while the picture of the amp is what someone is actually choosing
-between (it falls back to a placeholder if the image will not load). The record is built natively
-(`describeProvenance`) because the page never sees a tone — its field names and
-the patch document's are one contract, written in one place. Logo discipline is
-theirs: the full TONE3000 wordmark at entry points (splash, drawer tile), the
-compact T3K mark only afterwards, never both in one view.
-
-**Configuration** lives in `CMakeLists.txt` as cache variables, mirroring
-`PLECTRIFY_CATALOGUE_URL`: `PLECTRIFY_TONE3000_CLIENT_ID` (the *publishable*
-key — it is meant to be embedded, authorises nothing on its own, and PKCE is what
-proves a code may be redeemed), `PLECTRIFY_TONE3000_API`, and a redirect URI that
-differs per configuration (`localhost` in Debug, `https://plectrify.com/oauth/tone3000`
-in Release, prerendered in `site/`). The `t3k_cs_` **secret key is a server-side
-credential Plectrify has no use for and must never carry** — every request is made
-as the signed-in user, with their token, against their own rate limit.
-
+Amp captures and impulse responses from the TONE3000 community, downloaded
+inside the app and saved as **ordinary patches** (`Source/tone3000/`,
+`ui/src/features/tone3000/`). Browsing happens on TONE3000's own pages in a
+native window of its own; C++ owns the network, the tokens and the files, and
+the page never sees a token, a model URL or a byte of model data. Rules that
+hold everywhere: `tone3000/credentials.json` is the one path `resolveAppFile`
+refuses the page; downloads live at `<contentRoot>/tone3000/`, are named from
+ids alone (the name is baked into patch state) and are never picked up by
+`packaging/`; attribution (creator, licence, tone URL) renders wherever a tone
+appears; and the `t3k_cs_` secret key is never carried. The window's state,
+Select URLs, `NamStateCodec`, model choice and API tiers are in
+[`Source/tone3000/AGENTS.md`](Source/tone3000/AGENTS.md).
 
 ### Legacy plugins
 
@@ -2122,35 +815,13 @@ trademark line (site footer, README). Three rules, each load-bearing:
    false (so the chips never appear and the hint names `.vst3` alone) and
    everything else unchanged. Builds without it must stay green.
 
-What follows from hosting a second format: a plugin's identity is **name +
-format** (`PluginFormat = 'vst3' | 'legacy'`, absent → `'vst3'`, on
-`PluginInfo`, `RackModule` and `Patch.pluginFormat`), because vendors ship
-both formats under one name and a VST3 state chunk loaded into a same-named
-`.dll` is a broken module — `pluginIdentityKey` / `patchFitsModule` /
-`patchFitsPlugin` in `patches.ts` are the only comparison, used by the card's
-patch menu, the drawer tile, the drop target and `applyPatchTone`. Freeware
-lives wherever its installer put it, so **Settings → Plugin folders** adds
-folders to the search path: engine-owned (`PluginManager::addUserFolder`,
-`plugin_folders.json`), the page names no path in either direction (Add opens
-the OS folder picker on the engine's side, Remove hands back a pushed path),
-the added folder is scanned at once through the existing scan queue, and the
-list rides its own `pluginFoldersChanged` stream rather than `appInfo`, which
-the diagnostics paste into public issues. **Each format walks only its own
-places** (`PluginManager::pathsForFormat`): its default locations, every user
-folder, and — VST3 alone — the managed and bundled directories. The legacy
-format's search takes every loose `.dll` it meets, so walking the VST3 folders
-too LoadLibrary'd vendor helper DLLs during the scan and reported the 32-bit
-ones as skipped plugins. A folder the user adds is searched by both, since
-naming the format is exactly what they did not do. Each format's file list is
-built once per scan and shared by the scanner and the skipped-plugin pass. And
-because JUCE's scanner is
-silent about a binary it cannot load, `PluginBinary.h` reads the PE/ELF/
-Mach-O header of every file the scan found and produced nothing for — every
-per-architecture binary in a bundle, silent if any could be the host's — and the
-"Skipped plugins" dialog shows a reason (`bits32`, `wrongArch` →
-`describeSkipReason`) instead of a Retry button for those. **32-bit plugins
-are out of scope** — no bridge; the dialog points Windows users at jBridge —
-as are AU and CLAP hosting.
+A plugin's identity is therefore **name + format** (`PluginFormat = 'vst3' |
+'legacy'`, absent → `'vst3'`): vendors ship both formats under one name, and
+`pluginIdentityKey` / `patchFitsModule` / `patchFitsPlugin` in `patches.ts` are
+the only comparison. Settings → **Plugin folders**, which folders each format
+walks and the skipped-plugin reasons are in
+[`Source/plugins/AGENTS.md`](Source/plugins/AGENTS.md). **32-bit plugins are
+out of scope** (no bridge), as are AU and CLAP hosting.
 
 ## Code style
 
@@ -2187,26 +858,32 @@ as are AU and CLAP hosting.
 
 ## Testing
 
-- **Native**: two console-app CTest targets under `Tests/` —
-  `Plectrify.TunerDetector` (tuner DSP on synthetic tones),
-  `Plectrify.Backup` (which zip entries a restore may write into the data root,
-  the manifest's version ceiling, a full archive round trip over two
-  temporary trees, and what a scheduled reset removes and spares),
-  `Plectrify.NamStateCodec` / `Plectrify.Tone3000Auth` / `Plectrify.Tone3000Library`
-  (the TONE3000 slice's pure rules — state rewriting, PKCE, download paths,
-  which model gets picked, where the browser window reopens) and
-  `Plectrify.RackProcessor` (headless graph topology: slot order, connection
-  rebuilding, split-position arithmetic, using dummy in-memory plugins) and
-  `Plectrify.PluginBinary` (the PE/ELF/Mach-O header sniffing behind the
-  "Skipped plugins" reasons, on synthetic headers) and
-  `Plectrify.PluginScanWorker` (the scan worker's command-line marker and
-  request/reply codec; the process itself is exercised by every scan the
-  standalone runs) and
-  `Plectrify.StaleScanEntries` (which known entries a rescan of their file did
-  not find again — the ghost a plugin rebuilt under a new ID leaves, issue #94)
-  and `Plectrify.BackgroundImages` (the rack background store's served names,
-  scaling, preview crop and EXIF orientation, and `SpectrumTap`'s bands against synthetic tones).
-  Build the targets (`PlectrifyTests`, `PlectrifyRackTests`) then run
+- **Native**: console-app CTests under `Tests/`, built by two targets
+  (`PlectrifyTests`, `PlectrifyRackTests`):
+  - `Plectrify.TunerDetector` — tuner DSP on synthetic tones.
+  - `Plectrify.Backup` — which zip entries a restore may write into the data
+    root, the manifest's version ceiling, a full archive round trip over two
+    temporary trees, and what a scheduled reset removes and spares.
+  - `Plectrify.NamStateCodec` / `Plectrify.Tone3000Auth` /
+    `Plectrify.Tone3000Library` — the TONE3000 slice's pure rules: state
+    rewriting, PKCE, download paths, which model gets picked, where the
+    browser window reopens.
+  - `Plectrify.RackProcessor` — headless graph topology: slot order,
+    connection rebuilding, split-position arithmetic, using dummy in-memory
+    plugins.
+  - `Plectrify.PluginBinary` — the PE/ELF/Mach-O header sniffing behind the
+    "Skipped plugins" reasons, on synthetic headers.
+  - `Plectrify.PluginScanWorker` — the scan worker's command-line marker and
+    request/reply codec; the process itself is exercised by every scan the
+    standalone runs.
+  - `Plectrify.StaleScanEntries` — which known entries a rescan of their file
+    did not find again (the ghost a plugin rebuilt under a new ID leaves,
+    issue #94).
+  - `Plectrify.BackgroundImages` — the rack background store's served names,
+    scaling, preview crop and EXIF orientation, and `SpectrumTap`'s bands
+    against synthetic tones.
+
+  Build the targets, then run
   `ctest --test-dir build -C Debug --output-on-failure` (ctest sits beside the
   VS-bundled cmake). `pnpm app --dist` and both release scripts run these
   automatically.
@@ -2233,16 +910,34 @@ as are AU and CLAP hosting.
   (`cmake/Plectrify.entitlements`), paired with `audio-input`; the signed
   catalogue manifest stays the trust root for what gets installed.
 - User data lives under the per-user root (`%APPDATA%/Plectrify/` /
-  `~/Library/Application Support/Plectrify/`); don't write outside it.
+  `~/Library/Application Support/Plectrify/` / `~/.config/Plectrify/`); don't
+  write outside it.
 
 ## Keeping this file loadable
 
 This file is read whole into every agent session, and the tooling warns past
-150k characters (`wc -m AGENTS.md`). What belongs here is what an agent needs
-wherever it is working. A deep dive that only matters inside one folder lives
-beside that folder's code, with a pointer and the rules that hold everywhere
-left behind here: [`packaging/AGENTS.md`](packaging/AGENTS.md) (catalogue
-tooling and the source-built release procedure) and
-[`cmake/JUCE_PATCHES.md`](cmake/JUCE_PATCHES.md) (why each JUCE patch exists).
-When this file nears the limit, move the next such section out the same way
-rather than trimming the reasoning.
+150k characters (`wc -m AGENTS.md`); keep it **under about 80k** so there is
+room to grow. What belongs here is what an agent needs wherever it is working.
+A deep dive that only matters inside one folder lives beside that folder's
+code, in an `AGENTS.md` there, with a short stub here: what the thing is, the
+rules that hold everywhere, and a link. Each such folder also carries a
+one-line `CLAUDE.md` (`@AGENTS.md`), as the root does, so Claude Code loads it
+when working there. The folders that have one:
+
+- [`Source/app/`](Source/app/AGENTS.md) — Linux specifics, window chrome, the app icon
+- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the feedback guard
+- [`Source/backup/`](Source/backup/AGENTS.md) — backup and restore, resetting the app
+- [`Source/plugin/`](Source/plugin/AGENTS.md) — the VST3/AU build
+- [`Source/plugins/`](Source/plugins/AGENTS.md) — the out-of-process scan, legacy plugins
+- [`Source/tone3000/`](Source/tone3000/AGENTS.md) — TONE3000
+- [`Source/update/`](Source/update/AGENTS.md) — the in-app update
+- [`ui/src/features/drawer/`](ui/src/features/drawer/AGENTS.md) — tags, hiding, plugin pictures, card covers
+- [`ui/src/features/rack/background/`](ui/src/features/rack/background/AGENTS.md) — the rack background
+- [`ui/src/features/setup/`](ui/src/features/setup/AGENTS.md) — first-run device choice and wizard
+- [`packaging/`](packaging/AGENTS.md) — the catalogue in the app, installed patches, where packages land, the tooling and the source-built release procedure
+- [`site/`](site/AGENTS.md) — plectrify.com
+- [`cmake/JUCE_PATCHES.md`](cmake/JUCE_PATCHES.md) — why each JUCE patch exists
+
+A new feature's detail goes in its slice's file from the start, and the root
+gets the stub. When this file nears the limit, move the next such section out
+the same way rather than trimming the reasoning.

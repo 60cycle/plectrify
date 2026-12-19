@@ -502,6 +502,14 @@ page hides the surface behind `HostCapabilities`).
   only the release scripts wipe the `.dir` object directories first. The hazard
   is not special to this header, either: any header that changes a type's layout
   has it, `PlectrifyEngine.h` included.
+- **Module levels and auto level** (`Source/audio/ModuleLevel.h`): every slot
+  has a level stage behind its plugin that applies the module's trim
+  (`trimDb`, −24..+12 dB, saved with the rig) and meters it, and a capture
+  that records each module's level while the guitar is played. The page levels
+  the whole chain from one capture (`ui/src/lib/engine/autoLevel.ts`); the
+  default only turns down a module that clips. A −1 dBFS output limiter,
+  standalone only (`HostCapabilities.outputLimiter`), sits last. Details in
+  [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
 - `TunerDetector` (`Source/audio/`) — YIN pitch detection on a worker thread
   fed by a lock-free FIFO tapped off the input.
 - `InputProbe` (`Source/audio/`) — a **second `AudioIODeviceCallback`**, beside
@@ -935,7 +943,7 @@ one-line `CLAUDE.md` (`@AGENTS.md`), as the root does, so Claude Code loads it
 when working there. The folders that have one:
 
 - [`Source/app/`](Source/app/AGENTS.md) — Linux specifics, window chrome, the app icon
-- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the feedback guard
+- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the feedback guard, module levels and auto level
 - [`Source/backup/`](Source/backup/AGENTS.md) — backup and restore, resetting the app
 - [`Source/plugin/`](Source/plugin/AGENTS.md) — the VST3/AU build
 - [`Source/plugins/`](Source/plugins/AGENTS.md) — the out-of-process scan, legacy plugins

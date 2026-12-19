@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 
+#include "ModuleLevel.h"
 #include "NoiseGate.h"
 #include "PassthroughProcessor.h"
 #include "SpectrumTap.h"
@@ -28,7 +29,11 @@
 class InputRouterProcessor final : public PassthroughProcessor
 {
 public:
-    InputRouterProcessor() : PassthroughProcessor ("Guitar Input Router") {}
+    /** `gate` is the rack's auto-level measurement switch (see LevelCaptureGate):
+        this node is where it learns whether the guitar is being played. Null in
+        tests that build a router alone. */
+    explicit InputRouterProcessor (std::shared_ptr<LevelCaptureGate> gate = nullptr)
+        : PassthroughProcessor ("Guitar Input Router"), captureGate (gate), capture (gate) {}
 
     void setGainDb (float db) noexcept            { gainDb.store (juce::jlimit (-24.0f, 24.0f, db)); }
     float getGainDb() const noexcept               { return gainDb.load(); }
@@ -52,8 +57,13 @@ public:
         MIDI state and must survive a standby cycle untouched. */
     void setStandby (bool shouldStandby) noexcept   { standby.store (shouldStandby); }
 
+    /** Message thread: what the first module received while the guitar was
+        played in the current level capture. */
+    LevelCapture::Stats readCapture() const noexcept { return capture.read(); }
+
     void prepareToPlay (double rate, int) override
     {
+        sampleRate = rate;
         tunerDetector.prepare (rate);
         noiseGate.prepare (rate);
     }
@@ -83,8 +93,18 @@ public:
         peak.update (magnitude);
         standbyPeak.update (magnitude);
 
+        // Auto level's "is the guitar being played" decision for this block,
+        // on the same post-gain level the IN meter shows. Made here, first in
+        // the render order, so every node after us in this block reads it.
+        if (captureGate != nullptr)
+            captureGate->markBlock (magnitude > LevelCaptureGate::playingThreshold, numSamples, sampleRate);
+
         // After the meters, before the first module — see the class comment.
         noiseGate.process (buffer);
+
+        // What the chain is fed, gate and all: the reference a level-matched
+        // first module is matched against.
+        capture.process (buffer, numSamples);
     }
 
 private:
@@ -94,6 +114,9 @@ private:
     std::atomic<bool> standby { false };
     TunerDetector tunerDetector;
     NoiseGate noiseGate;
+    std::shared_ptr<LevelCaptureGate> captureGate;
+    LevelCapture capture;
+    double sampleRate = 44100.0; // audio-thread copy, set on prepare
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InputRouterProcessor)
 };
@@ -120,7 +143,8 @@ private:
 class OutputLevelProcessor final : public PassthroughProcessor
 {
 public:
-    OutputLevelProcessor() : PassthroughProcessor ("Master Output") {}
+    explicit OutputLevelProcessor (std::shared_ptr<LevelCaptureGate> gate = nullptr)
+        : PassthroughProcessor ("Master Output"), capture (std::move (gate)) {}
 
     void setGainDb (float db) noexcept { gainDb.store (juce::jlimit (-24.0f, 24.0f, db)); }
     float getGainDb() const noexcept { return gainDb.load(); }
@@ -138,6 +162,21 @@ public:
                || feedbackTripped.load() || userMute.load();
     }
     float consumePeak() noexcept { return peak.consume(); }
+
+    /** Message thread: what the whole chain put out, before master gain, while
+        the guitar was played in the current level capture. */
+    LevelCapture::Stats readCapture() const noexcept { return capture.read(); }
+
+    /** The output limiter (see OutputLimiter). Set once, from the host's
+        capabilities, before the graph is prepared: the standalone owns the
+        interface and owes it a ceiling, while in a DAW the track's own
+        processing comes after us and a limiter hidden in a plugin is not ours
+        to add. The non-finite guard runs either way. */
+    void setLimiterAvailable (bool isAvailable) noexcept { limiterAvailable.store (isAvailable); }
+    bool isLimiterAvailable() const noexcept { return limiterAvailable.load(); }
+    /** Message thread: the deepest reduction the limiter applied since the last
+        call, in dB (0 = it did nothing). */
+    float consumeLimiterReductionDb() noexcept { return limiter.consumeReductionDb(); }
 
     /** The live background's level and spectrum, taken from what leaves here. */
     SpectrumTap& getSpectrumTap() noexcept { return spectrum; }
@@ -174,6 +213,7 @@ public:
         feedbackSteadySamples = 0;
         snap = true;
         spectrum.prepare (rate);
+        limiter.prepare (rate);
     }
 
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
@@ -182,6 +222,7 @@ public:
         const float gain = juce::Decibels::decibelsToGain (gainDb.load());
 
         detectFeedback (buffer, numSamples);
+        capture.process (buffer, numSamples);
 
         const float target = isMuted() ? 0.0f : 1.0f;
         if (snap) { current = target; snap = false; }
@@ -192,6 +233,9 @@ public:
         for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             buffer.applyGainRamp (ch, 0, numSamples, gain * current, gain * next);
         current = next;
+
+        // After the fader, so the ceiling holds wherever the user has it.
+        limiter.process (buffer, numSamples, limiterAvailable.load());
 
         // Meter what actually leaves: zero while muted, and no stale reading
         // left behind when the mute lifts.
@@ -319,8 +363,11 @@ private:
     std::atomic<bool> feedbackGuardAvailable { true };
     std::atomic<bool> feedbackTripped { false };
     std::atomic<bool> userMute { false };
+    std::atomic<bool> limiterAvailable { true };
     PeakMeter peak;
     SpectrumTap spectrum;
+    LevelCapture capture;
+    OutputLimiter limiter;
     // Audio-thread-only ramp state; snapped to the target on prepare.
     float rampStep = 1.0f;
     float current = 1.0f;

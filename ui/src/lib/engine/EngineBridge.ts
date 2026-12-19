@@ -8,6 +8,7 @@ import type {
   LooperSession,
   MidiEvent,
   MidiTrigger,
+  ModuleLevels,
   Patch,
   LaneMix,
   PluginInfo,
@@ -26,6 +27,7 @@ import type { InstallFinished, InstallProgress, CatalogueState } from './catalog
 import type { Tone3000InstallEvent, Tone3000State } from './tone3000';
 import type { LookChange } from './moduleAppearance';
 import type { BackgroundImagesEvent, CustomBackground, SpectrumFrame } from './rackBackground';
+import type { LevelCaptureResult } from './autoLevel';
 
 /** A partial update to a module card's look. Per field, `undefined` leaves the
     current value alone and `null` clears it back to the default — so one call
@@ -161,6 +163,20 @@ export interface EngineBridge {
       the rest of the rig keeps playing. A no-op on a module whose plugin
       takes no MIDI, beyond remembering the choice. */
   setReceiveMidi(id: string, receive: boolean): void;
+  /** Set modules' output trims in dB (see `RackModule.trimDb`), all in one
+      engine edit — auto level sets every module at once. Gapless. */
+  setModuleTrims(trims: readonly { id: string; trimDb: number }[]): void;
+  /** Every module's live output level and clip flag (see `ModuleLevel`), at
+      the status rate. */
+  subscribeModuleLevels(listener: (levels: ModuleLevels) => void): () => void;
+  /** Auto level's measurement (see autoLevel.ts). `startLevelCapture` begins
+      a fresh one — from then on the engine records each module's level while
+      the guitar is played, and `StatusState.levelCaptureSeconds` counts the
+      playing time; `readLevelCapture` reads what it has; `stopLevelCapture`
+      ends it. Null when the engine could not be asked. */
+  startLevelCapture(): void;
+  stopLevelCapture(): void;
+  readLevelCapture(): Promise<LevelCaptureResult | null>;
 
   /** Set a normalised (0..1) value on the plugin parameter behind a knob. */
   setParam(moduleId: string, paramIndex: number, value: number): void;

@@ -46,6 +46,11 @@ struct HostCapabilities
     bool metronome     = true;  ///< the practice click
     bool feedbackGuard = true;  ///< the acoustic-feedback detector and its latch
 
+    // The brickwall at -1 dBFS on the way to the interface (OutputLimiter).
+    // Declined by the plugin: in a DAW the track's own processing follows us,
+    // and a limiter hidden inside a plugin is not ours to add there.
+    bool outputLimiter = true;  ///< the output limiter and its LIMIT pill
+
     // Installing a newer Plectrify from inside the app: download the
     // installer, verify it, run it silently, quit, come back as the new
     // version (Source/update/UpdateInstaller.h). The Windows and macOS

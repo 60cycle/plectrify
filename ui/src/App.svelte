@@ -45,6 +45,8 @@
   import PersistenceNotice from './features/status/PersistenceNotice.svelte';
   import StandbyOverlay from './features/status/StandbyOverlay.svelte';
   import StatusBar from './features/status/StatusBar.svelte';
+  import AutoLevelToast from './features/levels/AutoLevelToast.svelte';
+  import { AutoLevelController } from './features/levels/autoLevelController.svelte';
   import EditorResizeHandles from './features/window/EditorResizeHandles.svelte';
   import WindowResizeHandles from './features/window/WindowResizeHandles.svelte';
   import TooltipLayer from './lib/components/TooltipLayer.svelte';
@@ -115,6 +117,15 @@
   // The rule is the same at both granularities — what the engine does not
   // mention, the standalone answers for.
   const caps = $derived({ ...STANDALONE_CAPABILITIES, ...appInfo.capabilities });
+  // Auto level and the module levels (features/levels). Fed from the engine
+  // callbacks below, so it reacts to pushes without an effect of its own.
+  const autoLevel = new AutoLevelController(engine, () => ({
+    rack,
+    routing,
+    status,
+    settings: appSettings,
+    busy,
+  }));
   let pluginScan = $state<PluginScanState>({ status: 'idle', pluginCount: 0 });
   let blacklistedPlugins = $state<BlacklistedPlugin[]>([]);
   let pluginFolders = $state<string[]>([]);
@@ -266,16 +277,29 @@
   // every unsubscribe is returned as a single function.
   onMount(() => {
     const unsubscribes = [
-      engine.subscribeRack((r) => (rack = r)),
+      engine.subscribeRack((r) => {
+        rack = r;
+        autoLevel.chainChanged();
+      }),
       engine.subscribeScenes((s) => (sceneState = s)),
       engine.subscribePatches((a) => (patches = a)),
       engine.subscribeTone3000((t) => (tone3000 = t)),
       engine.subscribeRigs((r) => (rigs = r)),
       engine.subscribePlugins((p) => (plugins = p)),
-      engine.subscribeRouting((r) => (routing = r)),
-      engine.subscribeBusy((state) => (busy = state)),
+      engine.subscribeRouting((r) => {
+        routing = r;
+        autoLevel.chainChanged();
+      }),
+      engine.subscribeBusy((state) => {
+        busy = state;
+        autoLevel.busyChanged();
+      }),
       engine.subscribeToneDirty((d) => (toneDirty = d)),
-      engine.subscribeStatus((state) => (status = state)),
+      engine.subscribeStatus((state) => {
+        status = state;
+        autoLevel.statusTick();
+      }),
+      autoLevel.connect(),
       engine.subscribeAppSettings((settings) => (appSettings = settings)),
       engine.subscribeBlacklistedPlugins((entries) => (blacklistedPlugins = entries)),
       engine.subscribePluginFolders((folders) => (pluginFolders = folders)),
@@ -478,6 +502,7 @@
       {busy}
       {status}
       {appSettings}
+      {autoLevel}
       {sceneState}
       onExportView={import.meta.env.DEV ? exportCurrentView : undefined}
       {toneDirty}
@@ -531,6 +556,7 @@
     {appSettings}
     onSetAppSettings={(settings) => engine.setAppSettings(settings)}
     capabilities={caps}
+    {autoLevel}
     otherLearnActive={rackMidiLearning ||
       looperMidiLearning ||
       metronomeMidiLearning ||
@@ -560,6 +586,16 @@
 <!-- App level: every writer goes through the same engine, so one notice covers
      rigs, patches, settings and the session autosave alike. -->
 <PersistenceNotice {status} onReport={openInfoPanel} />
+
+<!-- App level: auto level acts on the whole chain at once, and says so once. -->
+{#if autoLevel.result}
+  <AutoLevelToast
+    result={autoLevel.result}
+    {rack}
+    onUndo={() => autoLevel.undo()}
+    onDismiss={() => autoLevel.dismiss()}
+  />
+{/if}
 
 <!-- App level rather than inside the rack: checking for a newer Plectrify is a
      start-up concern of the whole app, and it belongs beside the other things

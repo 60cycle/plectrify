@@ -7,6 +7,7 @@ import type {
 } from './moduleAppearance';
 import type { PluginFormat } from './legacyPlugins';
 import type { BackgroundFilter } from './rackBackground';
+import type { AutoLevelLoudness, AutoLevelModules } from './autoLevel';
 
 /** One parameter the hosted plugin exposes — the raw material the user maps
     knobs onto. Mirrors AudioProcessorParameter (index + name). */
@@ -123,6 +124,12 @@ export interface RackModule {
       would otherwise act twice. Engine-owned like `bypassed`, and saved with
       the rig. */
   receiveMidi?: boolean;
+  /** The module's output trim in dB, applied by the level stage behind its
+      plugin (-24 to +12; absent means 0). Set from the card's level bar and by
+      auto level (see autoLevel.ts). Engine-owned like `bypassed`, saved with
+      the rig, and applied only while the module is on: a bypassed module
+      passes its input at unity. */
+  trimDb?: number;
   /** True when the hosted plugin could not be loaded (uninstalled or failing
       to instantiate). The module stays in the chain as a placeholder that
       passes audio straight through — audibly like a bypassed module — and its
@@ -142,6 +149,17 @@ export interface RackModule {
       Travels with rigs. */
   midi?: MidiTrigger;
 }
+
+/** One module's live output level, as the engine reports it at the status
+    rate: the post-trim peak (linear, 1 = full scale) and whether any sample
+    went over full scale, both since the previous report. */
+export interface ModuleLevel {
+  peak: number;
+  clipped: boolean;
+}
+
+/** Every module's live level, keyed by module id. */
+export type ModuleLevels = Readonly<Record<string, ModuleLevel>>;
 
 /** Mix settings for one parallel lane at the merge point. `gain` is linear
     (1 = unity); `pan` is -1 (hard left) … 0 (centre) … +1 (hard right). */
@@ -692,6 +710,18 @@ export interface AppSettings {
   /** Simple keeps the noise gate's slideout to on/off and the threshold;
       Expert reveals shape, attack, hold, release and range. */
   noiseGateViewMode: ToolViewMode;
+  /** Auto level (see autoLevel.ts): after any change to the chain it listens
+      while the guitar is played and then sets every module's trim and the
+      output level at once. On by default. */
+  autoLevel: boolean;
+  /** How auto level treats the modules: `hot` turns down only one that goes
+      over full scale, `match` sets each to put out what it is fed. */
+  autoLevelModules: AutoLevelModules;
+  /** The output level auto level aims the whole chain at. */
+  autoLevelLoudness: AutoLevelLoudness;
+  /** Whether every module card shows its level bar. Off by default: a card
+      then shows only a CLIP badge when it clips, and the bar on hover. */
+  moduleLevelBars: boolean;
   /** Whether the song tool exposes its editing controls. The same Perform/Edit
       split the rack has, kept separate from it: a player editing the rack is
       not necessarily editing the book, and mid-set the song panel must show
@@ -794,6 +824,13 @@ export interface StatusState {
   outputGainDb: number;
   inputPeak: number;
   outputPeak: number;
+  /** Live: the deepest gain reduction the output limiter applied since the
+      last push, in dB (0 = it did nothing). Always 0 where the host has no
+      limiter (`HostCapabilities.outputLimiter`). */
+  limiterReductionDb: number;
+  /** Seconds of playing auto level's current capture has heard, or -1 when
+      none is armed. See autoLevel.ts. */
+  levelCaptureSeconds: number;
   /** The built-in noise gate on the input, after the IN meter and before the
       first module. Persisted preferences; the engine's NoiseGate owns the DSP
       and `noiseGate.ts` mirrors its ranges. */
@@ -945,6 +982,8 @@ export const DEFAULT_STATUS_STATE: StatusState = {
   outputGainDb: 0,
   inputPeak: 0,
   outputPeak: 0,
+  limiterReductionDb: 0,
+  levelCaptureSeconds: -1,
   noiseGateEnabled: false,
   noiseGateThresholdDb: -50,
   noiseGateHoldMs: 50,
@@ -1184,6 +1223,10 @@ export interface HostCapabilities {
       pill itself is never gated: a hand mute is a panic control every host
       owes the player. */
   feedbackGuard: boolean;
+  /** The brickwall at -1 dBFS on the way to the interface, and its LIMIT
+      pill. Declined by the plugin: in a DAW the track's own processing comes
+      after it. */
+  outputLimiter: boolean;
   /** Backing the data root up to a file and restoring it. Declined by the
       plugin: a DAW session's rack rides its project document, so an archive of
       the *global* rigs and settings is not what that session owns, and a
@@ -1216,6 +1259,7 @@ export const STANDALONE_CAPABILITIES: HostCapabilities = {
   looper: true,
   metronome: true,
   feedbackGuard: true,
+  outputLimiter: true,
   backup: true,
   selfUpdate: false,
   // False like selfUpdate: an engine older than the field has no handler.

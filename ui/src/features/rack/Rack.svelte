@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { AutoLevelController } from '../levels/autoLevelController.svelte';
   import RackBackground from './background/RackBackground.svelte';
   import { resolveRackBackground, type CustomBackground } from '../../lib/engine/rackBackground';
   import {
@@ -120,6 +121,8 @@
     busy: EngineBusyState;
     status: StatusState;
     appSettings: AppSettings;
+    /** Module levels, clip badges and trims (features/levels). */
+    autoLevel: AutoLevelController;
     sceneState: SceneState;
     /** Plugin-internal drift (engine-owned, see subscribeToneDirty): a plugin
         changed its own state in a way the rack signature can't see, so it
@@ -199,6 +202,7 @@
     busy,
     status,
     appSettings,
+    autoLevel,
     sceneState,
     toneDirty,
     pluginScan,
@@ -1850,6 +1854,12 @@
                   toggleContentLearn({ kind: 'module', moduleId: m.id })}
                 onModuleMidiClear={() => engine.setModuleMidi(m.id, null)}
                 onToggleReceiveMidi={() => engine.setReceiveMidi(m.id, m.receiveMidi === false)}
+                levelPeak={autoLevel.levels[m.id]?.peak ?? 0}
+                clipped={autoLevel.clipped.has(m.id)}
+                trimAuto={autoLevel.autoTrimmed.has(m.id)}
+                levelBarAlways={appSettings.moduleLevelBars}
+                onSetTrim={(db) => autoLevel.setTrim(m.id, db)}
+                onClearClip={() => autoLevel.clearClip(m.id)}
                 patchSections={patchSectionsByPlugin.get(pluginIdentityKey(m.name, m.format)) ?? []}
                 onSavePatch={async (name) => {
                   // Show the freshly saved patch where it landed: the drawer

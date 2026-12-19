@@ -90,3 +90,49 @@ against real rigs: a guard that mutes a rig it should not is worse than one
 the player turned on deliberately. Both defaults — the atomic's initialiser
 and `audio_settings.xml`'s fallback — must agree, plus the page's
 `defaultStatus`.
+
+## Module levels, auto level and the output limiter
+
+Every slot carries a **level stage** (`ModuleLevelProcessor`,
+`Source/audio/ModuleLevel.h`) wired directly behind its plugin in every chain
+`rebuildConnections` builds — serial, before a split, inside a lane. It
+applies the module's **trim** (`Slot::trimDb`, −24 to +12 dB, ramped, saved
+with the rig as `trimDb` and absent at 0) and meters what the module puts out
+after it: a post-trim peak and an over-full-scale flag, reported on the status
+tick as one string (`moduleLevels`, `"peak,clip;…"` in slot order, plus the
+rack revision the order belongs to — the payload stays scalar-only). The stage
+is a node of its own rather than gain inside the plugin's node so a missing or
+bypassed module still has one: a bypassed or missing module's stage passes at
+unity (`syncLevelNode`), so switching a module off never leaves its trim
+behind on the signal. Setting a trim is an atomic and needs no suspension.
+
+**Auto level** measures and the page decides. `startLevelCapture` arms a
+shared `LevelCaptureGate`; from then on the input router marks each block as
+played or not (its input peak over −40 dBFS) and every capture point — the
+router after the noise gate, each level stage *before* its trim, the output
+before the master gain — accumulates peak and RMS only over played blocks, so
+the capture waits for the guitar however long that takes and silence never
+drags an average down. A new generation resets every point lock-free.
+`levelCaptureSeconds` on the status tick counts the playing; the page reads
+the figures with `readLevelCapture` → `levelCaptureRead`. The rules that turn
+them into trims and an output level are pure TypeScript
+(`ui/src/lib/engine/autoLevel.ts`, pinned by its tests): walk the chain in
+signal order, carry each change forward, and in the default mode **only turn
+down a module that goes over full scale** (`hot`, "Only when too hot") — a
+boost keeps driving the amp the way it was set; `match` sets each module to
+put out what it is fed. The output gain then aims at the chosen loudness
+without pushing the loudest peak more than 2 dB into the limiter. The page's
+controller (`ui/src/features/levels/`) arms a capture after any change to the
+chain's modules or routing, never after a knob, a bypass or a rig load (a
+saved rig carries its own trims), applies everything in one
+`setModuleTrims` and offers one Undo.
+
+The **output limiter** (`OutputLimiter`, in `OutputLevelProcessor` after the
+gain and mute ramp, before the meter) is a linked-stereo brickwall at −1 dBFS
+with instant attack and a 150 ms release, no lookahead and so no latency. It
+first turns non-finite samples into silence, so a plugin that emits NaN cannot
+take the interface with it. Standalone only (`HostCapabilities.outputLimiter`):
+in a DAW the track's own processing comes after Plectrify. Its gain reduction
+rides the status tick as `limiterReductionDb` for the bar's LIMIT pill. Tests
+that drive the output to full scale on purpose turn it off
+(`setLimiterAvailable(false)`).

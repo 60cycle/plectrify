@@ -1,0 +1,137 @@
+<script lang="ts">
+  import { cn } from '../../lib/components/classNames';
+  import { formatTrimDb, MAX_TRIM_DB, MIN_TRIM_DB } from '../../lib/engine/autoLevel';
+
+  /**
+   * One module's level: what it puts out (a peak meter, after its trim) and its
+   * trim, a marker on the same track that drags. The status bar's IN/OUT meters
+   * at card size — same track, same marker, same double-click to reset — with
+   * the range of a trim rather than a master fader (−24 to +12 dB, 0 at two
+   * thirds) and a chip saying who set it.
+   *
+   * Shown on hover by default and always when Settings → Levels asks for it;
+   * the card decides which (it is the card that knows it is hovered).
+   */
+  interface Props {
+    /** Linear post-trim peak from the engine. */
+    peak: number;
+    trimDb: number;
+    /** The trim was set by auto level, not by hand. */
+    auto: boolean;
+    /** The module is off: its trim waits, and the meter shows what passes. */
+    bypassed: boolean;
+    onSetTrim: (db: number) => void;
+  }
+
+  let { peak, trimDb, auto, bypassed, onSetTrim }: Props = $props();
+
+  const STEP_DB = 0.5;
+  const span = MAX_TRIM_DB - MIN_TRIM_DB;
+  const db = (value: number) => (value > 0.00001 ? Math.max(-60, 20 * Math.log10(value)) : -60);
+  const peakDb = $derived(db(peak));
+  const level = $derived(Math.max(0, Math.min(1, (peakDb + 60) / 60)));
+  const hot = $derived(peakDb >= -3);
+  const clipping = $derived(peakDb >= -0.1);
+  const markerAt = $derived(`${((trimDb - MIN_TRIM_DB) / span) * 100}%`);
+  const trimText = $derived(`${formatTrimDb(trimDb)} dB`);
+
+  let dragging = false;
+  let moved = false;
+  let startX = 0;
+
+  const clampTrim = (value: number) =>
+    Math.max(MIN_TRIM_DB, Math.min(MAX_TRIM_DB, Math.round(value / STEP_DB) * STEP_DB));
+
+  function trimAt(event: PointerEvent) {
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (bounds.width <= 0) return trimDb;
+    const t = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+    return clampTrim(MIN_TRIM_DB + t * span);
+  }
+
+  function onpointerdown(event: PointerEvent) {
+    event.preventDefault();
+    const input = event.currentTarget as HTMLInputElement;
+    input.focus();
+    input.setPointerCapture(event.pointerId);
+    dragging = true;
+    moved = false;
+    startX = event.clientX;
+  }
+
+  function onpointermove(event: PointerEvent) {
+    if (!dragging) return;
+    if (Math.abs(event.clientX - startX) >= 3) moved = true;
+    if (moved) {
+      const next = trimAt(event);
+      if (next !== trimDb) onSetTrim(next);
+    }
+  }
+
+  function onpointerup(event: PointerEvent) {
+    const input = event.currentTarget as HTMLInputElement;
+    if (input.hasPointerCapture(event.pointerId)) input.releasePointerCapture(event.pointerId);
+    dragging = false;
+  }
+
+  // Non-passive so the wheel nudges the trim instead of scrolling the rack.
+  function wheelAdjust(node: HTMLInputElement) {
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      const next = clampTrim(trimDb + (event.deltaY < 0 ? STEP_DB : -STEP_DB));
+      if (next !== trimDb) onSetTrim(next);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  }
+</script>
+
+<div class="flex items-center gap-2" style:--level={level} style:--trim={markerAt}>
+  <span class="font-mono text-[.62rem] font-bold tracking-[.08em] text-ink/55">OUT</span>
+  <div class="relative h-[.35rem] min-w-0 flex-1 rounded-full bg-ink/10">
+    <span class="absolute inset-0 overflow-hidden rounded-[inherit]">
+      <span
+        class={cn(
+          'absolute inset-0 origin-left [transform:scaleX(var(--level))] rounded-[inherit] bg-ink/58 [transition:transform_70ms_linear]',
+          hot && 'bg-hot',
+          clipping && 'bg-danger',
+        )}
+      ></span>
+    </span>
+    <span
+      class={cn(
+        'pointer-events-none absolute top-1/2 left-(--trim) z-[1] h-[.75rem] w-[.14rem] -translate-1/2 rounded-full bg-ink',
+        bypassed && 'opacity-40',
+      )}
+      aria-hidden="true"
+    ></span>
+    <input
+      class="absolute inset-x-0 inset-y-[-0.5rem] z-2 m-0 w-full cursor-ew-resize opacity-0"
+      type="range"
+      aria-label="Module output trim"
+      aria-valuetext={trimText}
+      title="{trimText}{auto ? ' · set by auto level' : ''} — drag to trim, double-click for 0 dB"
+      min={MIN_TRIM_DB}
+      max={MAX_TRIM_DB}
+      step={STEP_DB}
+      value={trimDb}
+      {@attach wheelAdjust}
+      {onpointerdown}
+      {onpointermove}
+      {onpointerup}
+      onpointercancel={() => (dragging = false)}
+      ondblclick={(e) => {
+        e.preventDefault();
+        onSetTrim(0);
+      }}
+      oninput={(e) => onSetTrim(Number(e.currentTarget.value))}
+    />
+  </div>
+  <span
+    class={cn(
+      'rounded-[.25rem] px-[.3rem] font-mono text-[.62rem] font-bold whitespace-nowrap tabular-nums',
+      auto ? 'border border-accent/40 text-accent' : 'text-ink/70',
+    )}>{auto ? `AUTO ${formatTrimDb(trimDb)}` : formatTrimDb(trimDb)}</span
+  >
+</div>

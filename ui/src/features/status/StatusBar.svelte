@@ -12,6 +12,9 @@
   import MuteButton from './MuteButton.svelte';
   import TunerPanel from './TunerPanel.svelte';
   import TunerReadout from './TunerReadout.svelte';
+  import AutoLevelPill from '../levels/AutoLevelPill.svelte';
+  import LimitPill from '../levels/LimitPill.svelte';
+  import type { AutoLevelController } from '../levels/autoLevelController.svelte';
 
   interface Props {
     engine: EngineBridge;
@@ -23,6 +26,8 @@
         never gated — a hand mute is a panic control every host owes the
         player. */
     capabilities: HostCapabilities;
+    /** Auto level's state for its pill, and the limiter's for LIMIT. */
+    autoLevel: AutoLevelController;
     /** True while the tuner's MIDI learn is armed. Bindable so App can hand it
         to the rack, whose live MIDI dispatch pauses during a learn — the press
         being captured must not also fire whatever it was bound to before. */
@@ -44,6 +49,7 @@
     appSettings,
     onSetAppSettings,
     capabilities,
+    autoLevel,
     tunerMidiLearning = $bindable(false),
     muteMidiLearning = $bindable(false),
     gateMidiLearning = $bindable(false),
@@ -342,6 +348,12 @@
        the way the tuner's settings do, while what a player reaches for in a
        hurry stays on the bar. -->
   <div class="flex h-full min-w-0 items-center justify-end gap-2 justify-self-end">
+    <AutoLevelPill
+      listening={autoLevel.phase === 'listening'}
+      progress={autoLevel.progress}
+      onLevelNow={() => autoLevel.levelNow()}
+      onCancel={() => autoLevel.cancel()}
+    />
     <section
       class="relative flex h-full items-center"
       aria-label="Output mute and feedback protection"
@@ -378,6 +390,9 @@
         />
       {/if}
     </section>
+    {#if capabilities.outputLimiter && autoLevel.limitingDb < 0}
+      <LimitPill reductionDb={autoLevel.limitingDb} />
+    {/if}
     <GainMeter
       side="output"
       label="OUT"

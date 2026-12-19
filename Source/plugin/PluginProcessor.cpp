@@ -216,6 +216,7 @@ plectrify::HostCapabilities PlectrifyAudioProcessor::capabilities() const
     // render, and with the editor closed the pill that clears it is out of
     // reach. The host's own monitoring path is its business, as suspension is.
     caps.feedbackGuard = false;
+    caps.outputLimiter = false;
 
     // Backup and restore: the archive is the *global* data root, and a DAW
     // session's rack is not in it — the project document carries that

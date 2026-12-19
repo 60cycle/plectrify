@@ -39,6 +39,14 @@ namespace
         return value.isVoid() || (bool) value;
     }
 
+    // A stored module's output trim. Absent — everything written before the
+    // trim existed — means 0 dB, which is what every module had then.
+    float entryTrimDb (const juce::var& entry)
+    {
+        const auto value = entry["trimDb"];
+        return value.isDouble() || value.isInt() || value.isInt64() ? (float) (double) value : 0.0f;
+    }
+
     // Every parameter the plugin exposes — the palette the user maps knobs from.
     // isBoolean is a property of the parameter (not the knob), so it lives here.
     juce::var availableParamsToVar (juce::AudioPluginInstance& inst)
@@ -120,7 +128,7 @@ PlectrifyEngine::PlectrifyEngine (plectrify::HostServices& hostServices)
     // Before anything can prepare the graph: the looper's buffers are allocated
     // in prepareToPlay, so a host that does not offer it has to say so first.
     const auto caps = host.capabilities();
-    rack.setToolAvailability ({ caps.looper, caps.metronome, caps.feedbackGuard });
+    rack.setToolAvailability ({ caps.looper, caps.metronome, caps.feedbackGuard, caps.outputLimiter });
 
     // Before the first scan (the bundled one below): the standalone loads the
     // plugins a scan finds in a worker process, a DAW-hosted instance in its
@@ -331,6 +339,12 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         .withEventListener ("swapModules",      onRackEdit (&PlectrifyEngine::handleSwapModules))
         .withEventListener ("setBypass",        onRackEdit (&PlectrifyEngine::handleSetBypass))
         .withEventListener ("setReceiveMidi",   onRackEdit (&PlectrifyEngine::handleSetReceiveMidi))
+        .withEventListener ("setModuleTrims",   onRackEdit (&PlectrifyEngine::handleSetModuleTrims))
+        // Auto level's measurement. Not activity (the page drives it on its own
+        // after a chain change) and touching no plugin, so safe while parked.
+        .withEventListener ("startLevelCapture", [this] (juce::var)   { rack.startLevelCapture(); })
+        .withEventListener ("stopLevelCapture",  [this] (juce::var)   { rack.stopLevelCapture(); })
+        .withEventListener ("readLevelCapture",  [this] (juce::var v) { handleReadLevelCapture (v); })
         .withEventListener ("setParam",         onRackEdit (&PlectrifyEngine::handleSetParam))
         // Batched variants used by scene switches (one bridge hop per switch).
         .withEventListener ("setParams",        onRackEdit (&PlectrifyEngine::handleSetParams))
@@ -481,6 +495,7 @@ juce::var PlectrifyEngine::buildRackState() const
         if (rack.acceptsMidi (slot.nodeID))
             mod->setProperty ("acceptsMidi", true);
         mod->setProperty ("receiveMidi", slot.receiveMidi);
+        mod->setProperty ("trimDb", slot.trimDb);
 
         if (auto* inst = rack.getPluginInstance (slot.nodeID))
         {
@@ -574,6 +589,26 @@ juce::var PlectrifyEngine::buildStatusState()
     status->setProperty ("noiseGateOpen", rack.isNoiseGateOpen());
     status->setProperty ("inputPeak", rack.consumeInputPeak());
     status->setProperty ("outputPeak", rack.consumeOutputPeak());
+    // The output limiter's deepest reduction since the last tick (0 = idle):
+    // the LIMIT pill beside the OUT meter.
+    status->setProperty ("limiterReductionDb", rack.consumeLimiterReductionDb());
+    // Each module's post-trim peak and clip flag, in slot order, as one string
+    // ("peak,clip;peak,clip") — this payload stays scalar-only, see the
+    // metronome pattern below. The revision says which rack the order is of:
+    // a reading of a rack the page has not seen yet is dropped, not misfiled.
+    {
+        juce::String levels;
+        for (const auto& reading : rack.consumeModuleLevels())
+        {
+            if (levels.isNotEmpty())
+                levels << ';';
+            levels << juce::String (reading.peak, 4) << ',' << (reading.clipped ? '1' : '0');
+        }
+        status->setProperty ("moduleLevels", levels);
+        status->setProperty ("moduleLevelsRevision", juce::String (rack.getRevision()));
+    }
+    // Seconds of playing auto level's current capture has heard; -1 when none.
+    status->setProperty ("levelCaptureSeconds", rack.getLevelCapturePlayedSeconds());
     status->setProperty ("tunerEnabled", rack.isTunerEnabled());
     status->setProperty ("midiTunerActive", rack.isMidiTunerActive());
     // Level-triggered like standby: the latch is re-stated every tick, so a
@@ -737,6 +772,7 @@ juce::var PlectrifyEngine::buildCapabilitiesState() const
     capabilities->setProperty ("looper", caps.looper);
     capabilities->setProperty ("metronome", caps.metronome);
     capabilities->setProperty ("feedbackGuard", caps.feedbackGuard);
+    capabilities->setProperty ("outputLimiter", caps.outputLimiter);
     capabilities->setProperty ("backup", caps.backup);
     capabilities->setProperty ("selfUpdate", caps.selfUpdate);
     capabilities->setProperty ("thumbnailBatch", caps.thumbnailBatch);
@@ -1634,6 +1670,47 @@ void PlectrifyEngine::handleSetReceiveMidi (const juce::var& payload)
         emitRackChanged();
 }
 
+void PlectrifyEngine::handleSetModuleTrims (const juce::var& payload)
+{
+    // A batch, because auto level sets every module at once and the page
+    // should see one rackChanged for it, not one per module.
+    bool changed = false;
+    if (auto* trims = payload["trims"].getArray())
+        for (const auto& trim : *trims)
+            changed = rack.setTrimDb (trim["id"].toString(), (float) (double) trim["trimDb"]) || changed;
+    if (changed)
+        emitRackChanged();
+}
+
+void PlectrifyEngine::handleReadLevelCapture (const juce::var& payload)
+{
+    const auto toVar = [] (const LevelCapture::Stats& stats)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("peakDb", stats.peakDb);
+        o->setProperty ("rmsDb", stats.rmsDb);
+        o->setProperty ("seconds", stats.seconds);
+        return juce::var (o);
+    };
+
+    const auto result = rack.readLevelCapture();
+    juce::Array<juce::var> modules;
+    for (const auto& [clientId, stats] : result.modules)
+    {
+        auto module = toVar (stats);
+        module.getDynamicObject()->setProperty ("id", clientId);
+        modules.add (module);
+    }
+
+    auto* reply = new juce::DynamicObject();
+    reply->setProperty ("requestId", payload["requestId"]);
+    reply->setProperty ("playedSeconds", juce::jmax (0.0, rack.getLevelCapturePlayedSeconds()));
+    reply->setProperty ("input", toVar (result.input));
+    reply->setProperty ("output", toVar (result.output));
+    reply->setProperty ("modules", modules);
+    emit ("levelCaptureRead", juce::var (reply));
+}
+
 void PlectrifyEngine::handleSetParam (const juce::var& payload)
 {
     auto node = findNode (payload["moduleId"].toString());
@@ -2105,6 +2182,7 @@ juce::Array<juce::var> PlectrifyEngine::captureRackEntries() const
 
         e->setProperty ("bypassed", slot.bypassed);
         e->setProperty ("receiveMidi", slot.receiveMidi);
+        e->setProperty ("trimDb", slot.trimDb);
 
         entries.add (juce::var (e));
     }
@@ -2738,6 +2816,7 @@ void PlectrifyEngine::applyRigEntries (std::shared_ptr<juce::Array<juce::var>> e
                                                    (int) rack.getSlots().size());
         rack.setBypassed (nodeID, (bool) entry["bypassed"]);
         rack.setReceiveMidi (entry["clientId"].toString(), entryReceivesMidi (entry));
+        rack.setTrimDb (entry["clientId"].toString(), entryTrimDb (entry));
         juce::WeakReference<PlectrifyEngine> safe (this);
         juce::Timer::callAfterDelay (25, [safe, entries, routing, index, requestId, failures, loadGeneration, onFinished]
         {
@@ -2787,6 +2866,7 @@ void PlectrifyEngine::applyRigEntries (std::shared_ptr<juce::Array<juce::var>> e
                                                                  (int) safe->rack.getSlots().size());
                 safe->rack.setBypassed (nodeID, (bool) entry["bypassed"]);
                 safe->rack.setReceiveMidi (entry["clientId"].toString(), entryReceivesMidi (entry));
+                safe->rack.setTrimDb (entry["clientId"].toString(), entryTrimDb (entry));
             }
             else
             {
@@ -2805,6 +2885,7 @@ void PlectrifyEngine::applyRigEntries (std::shared_ptr<juce::Array<juce::var>> e
                     added->addListener (safe.get());
                 safe->rack.setBypassed (nodeID, (bool) entry["bypassed"]);
                 safe->rack.setReceiveMidi (entry["clientId"].toString(), entryReceivesMidi (entry));
+                safe->rack.setTrimDb (entry["clientId"].toString(), entryTrimDb (entry));
             }
 
             // Continue in order regardless of this slot's success. Yield a

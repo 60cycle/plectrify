@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <optional>
 
 /*
@@ -240,12 +241,32 @@ namespace
         return instance != nullptr && instance->isSuspended();
     }
 
+    /** The level stage wired behind a slot's plugin, or an invalid id when
+        `node` is not a slot's plugin. */
+    juce::AudioProcessorGraph::NodeID levelStageOf (RackProcessor& rack, juce::AudioProcessorGraph::NodeID node)
+    {
+        for (const auto& slot : rack.getSlots())
+            if (slot.nodeID == node)
+                return slot.levelNodeID;
+        return {};
+    }
+
     /** True when one specific channel of `from` feeds one specific channel of
-        `to` — the resolution the non-stereo routing tests need. */
+        `to` — the resolution the non-stereo routing tests need.
+
+        Every slot's plugin is followed by its own level stage (trim, meter),
+        which passes its two channels straight through. The topology these
+        tests describe is between modules, so a slot's plugin "feeds" `to`
+        through its stage: the plugin's channel reaches the stage's channel,
+        and the stage hands that same channel on. */
     bool connectedOn (RackProcessor& rack, juce::AudioProcessorGraph::NodeID from, int fromChannel,
                       juce::AudioProcessorGraph::NodeID to, int toChannel)
     {
-        return rack.getGraph().isConnected ({ { from, fromChannel }, { to, toChannel } });
+        auto& graph = rack.getGraph();
+        if (const auto stage = levelStageOf (rack, from); stage != juce::AudioProcessorGraph::NodeID())
+            return graph.isConnected ({ { from, fromChannel }, { stage, toChannel } })
+                && graph.isConnected ({ { stage, toChannel }, { to, toChannel } });
+        return graph.isConnected ({ { from, fromChannel }, { to, toChannel } });
     }
 
     /** True when `from` feeds `to` on both stereo channels. */
@@ -1040,6 +1061,9 @@ static void testStandbyMuteFades()
     // The standby mute must share the ramp, not hard-clear: entering standby
     // while the amp is still ringing would otherwise click.
     OutputLevelProcessor output;
+    // These measure the mute ramp against a full-scale signal; the limiter
+    // would hold that at -1 dBFS and is pinned on its own below.
+    output.setLimiterAvailable (false);
     output.prepareToPlay (48000.0, 64);
 
     juce::AudioBuffer<float> buffer (2, 64);
@@ -1422,6 +1446,9 @@ static void testMidiTunerStateAndMuteReasons()
 static void testOutputMuteFadesInsteadOfClicking()
 {
     OutputLevelProcessor output;
+    // These measure the mute ramp against a full-scale signal; the limiter
+    // would hold that at -1 dBFS and is pinned on its own below.
+    output.setLimiterAvailable (false);
     output.prepareToPlay (48000.0, 64);
 
     juce::AudioBuffer<float> buffer (2, 64);
@@ -1946,6 +1973,221 @@ static void testLooperCommandsThroughGraph()
     graph.releaseResources();
 }
 
+// --- Module level stages, auto level's capture, the output limiter ---------
+namespace
+{
+    /** Renders `blocks` blocks of a constant `level` through the whole graph and
+        returns the last block's first sample. */
+    float renderLevel (RackProcessor& rack, float level, int blocks = 4, int blockSize = 512)
+    {
+        juce::AudioBuffer<float> buffer (2, blockSize);
+        juce::MidiBuffer midi;
+        float last = 0.0f;
+        for (int block = 0; block < blocks; ++block)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), level, blockSize);
+            rack.getGraph().processBlock (buffer, midi);
+            last = buffer.getSample (0, blockSize - 1);
+        }
+        return last;
+    }
+
+    void prepare (RackProcessor& rack, double rate = 48000.0, int blockSize = 512)
+    {
+        rack.getGraph().setPlayConfigDetails (2, 2, rate, blockSize);
+        rack.getGraph().prepareToPlay (rate, blockSize);
+    }
+
+    bool near (float a, float b, float tolerance = 1.0e-3f) { return std::abs (a - b) <= tolerance; }
+}
+
+static void testModuleTrimAppliesAndBypassPassesUnity()
+{
+    RackProcessor rack;
+    const auto a = addDummy (rack, "a");
+    // The noise gate would close over a steady test level's first block.
+    rack.setNoiseGateEnabled (false);
+    prepare (rack);
+
+    expect (near (renderLevel (rack, 0.25f), 0.25f), "a module at 0 dB trim is unity");
+
+    const auto revision = rack.getRevision();
+    expect (rack.setTrimDb ("a", -6.0f), "setTrimDb reports a change");
+    expect (rack.getRevision() > revision, "a trim bumps the revision");
+    expect (! rack.setTrimDb ("a", -6.0f), "the same trim again is a no-op");
+    expect (! rack.setTrimDb ("nobody", -6.0f), "an unknown id is a no-op");
+    expect (near (renderLevel (rack, 0.25f), 0.25f * juce::Decibels::decibelsToGain (-6.0f)),
+            "the trim scales the module's output");
+
+    rack.setBypassed (a, true);
+    expect (near (renderLevel (rack, 0.25f), 0.25f), "a bypassed module passes at unity, trim or not");
+    rack.setBypassed (a, false);
+    expect (near (renderLevel (rack, 0.25f), 0.25f * juce::Decibels::decibelsToGain (-6.0f)),
+            "un-bypassing brings the trim back");
+
+    rack.setTrimDb ("a", 40.0f);
+    expect (near (rack.getSlots()[0].trimDb, ModuleLevelProcessor::maxTrimDb, 1.0e-6f),
+            "a trim is clamped to the stage's range");
+    rack.setTrimDb ("a", std::nanf (""));
+    expect (rack.getSlots()[0].trimDb == 0.0f, "a non-number trim reads as 0 dB");
+    rack.getGraph().releaseResources();
+}
+
+static void testMissingModuleIgnoresItsTrim()
+{
+    RackProcessor rack;
+    rack.addMissingPlugin ("m", "Gone", {}, {}, 0);
+    rack.setNoiseGateEnabled (false);
+    rack.setTrimDb ("m", -12.0f);
+    prepare (rack);
+    expect (near (renderLevel (rack, 0.25f), 0.25f),
+            "a missing module passes audio at unity, like a bypassed one");
+    expect (rack.getSlots()[0].trimDb == -12.0f, "but keeps its trim for the day the plugin is back");
+    rack.getGraph().releaseResources();
+}
+
+static void testLevelStageFollowsItsModuleEverywhere()
+{
+    RackProcessor rack;
+    addDummy (rack, "pre");
+    addDummy (rack, "a");
+    addDummy (rack, "b");
+    rack.createSplit ("g", "a", 1, { "l1", "l2" });
+    rack.movePluginToLane ("b", "l2");
+
+    auto& graph = rack.getGraph();
+    for (const auto& slot : rack.getSlots())
+    {
+        expect (graph.getNodeForId (slot.levelNodeID) != nullptr, "every slot has a level stage");
+        expect (graph.isConnected ({ { slot.nodeID, 0 }, { slot.levelNodeID, 0 } })
+                    && graph.isConnected ({ { slot.nodeID, 1 }, { slot.levelNodeID, 1 } }),
+                "the stage is wired straight behind its plugin, serial or in a lane");
+    }
+
+    // The stage moves with its module and leaves with it.
+    juce::AudioProcessorGraph::NodeID bStage;
+    for (const auto& slot : rack.getSlots())
+        if (slot.clientId == "b")
+            bStage = slot.levelNodeID;
+    rack.swapSlots ("pre", "b");
+    bool carried = false;
+    for (const auto& slot : rack.getSlots())
+        carried = carried || (slot.clientId == "b" && slot.levelNodeID == bStage);
+    expect (carried, "a swap carries the stage with its module");
+    rack.removePlugin (slotId (rack, "b"));
+    expect (graph.getNodeForId (bStage) == nullptr, "removing a module removes its stage");
+    rack.removeLane ("l1");
+    int stages = 0;
+    for (auto* node : graph.getNodes())
+        if (node->getProcessor() != nullptr && node->getProcessor()->getName() == "Module Level")
+            ++stages;
+    expect (stages == (int) rack.getSlots().size(), "removing a lane removes its modules' stages");
+}
+
+static void testModuleLevelsReportPeakAndClip()
+{
+    RackProcessor rack;
+    addDummy (rack, "a");
+    addDummy (rack, "b");
+    rack.setNoiseGateEnabled (false);
+    rack.setTrimDb ("b", 12.0f);
+    prepare (rack);
+    renderLevel (rack, 0.5f);
+
+    auto levels = rack.consumeModuleLevels();
+    expect (levels.size() == 2, "one reading per slot, in slot order");
+    expect (near (levels[0].peak, 0.5f) && ! levels[0].clipped, "a module under full scale does not clip");
+    expect (levels[1].peak > 1.0f && levels[1].clipped, "a module pushed over full scale reports a clip");
+
+    levels = rack.consumeModuleLevels();
+    expect (levels[1].peak == 0.0f && ! levels[1].clipped, "readings are consumed");
+    rack.getGraph().releaseResources();
+}
+
+static void testLevelCaptureCountsOnlyWhilePlaying()
+{
+    RackProcessor rack;
+    addDummy (rack, "a");
+    rack.setNoiseGateEnabled (false);
+    rack.setTrimDb ("a", -6.0f);
+    prepare (rack, 48000.0, 480);
+
+    expect (rack.getLevelCapturePlayedSeconds() < 0.0, "no capture armed reads as -1");
+    rack.startLevelCapture();
+    renderLevel (rack, 0.001f, 10, 480);   // -60 dBFS: a pickup at rest
+    expect (rack.getLevelCapturePlayedSeconds() == 0.0, "silence is not playing");
+
+    renderLevel (rack, 0.25f, 100, 480);   // one second of -12 dBFS
+    expect (near ((float) rack.getLevelCapturePlayedSeconds(), 1.0f, 1.0e-6f), "playing time is counted");
+
+    const auto result = rack.readLevelCapture();
+    expect (result.modules.size() == 1 && result.modules[0].first == "a", "one capture per module, by id");
+    const auto& module = result.modules[0].second;
+    expect (near (module.peakDb, -12.04f, 0.05f) && near (module.rmsDb, -12.04f, 0.05f),
+            "a module is measured before its trim");
+    expect (near ((float) module.seconds, 1.0f, 1.0e-6f), "quiet blocks are left out of the average");
+    expect (near (result.input.rmsDb, -12.04f, 0.05f), "the input is what the first module was fed");
+    expect (near (result.output.rmsDb, -18.06f, 0.05f), "the output is the chain after every trim");
+
+    rack.stopLevelCapture();
+    expect (rack.getLevelCapturePlayedSeconds() < 0.0, "a stopped capture reads as -1");
+    renderLevel (rack, 0.25f, 10, 480);
+    expect (near ((float) rack.readLevelCapture().modules[0].second.seconds, 1.0f, 1.0e-6f),
+            "a stopped capture keeps its figures and stops counting");
+
+    rack.startLevelCapture();
+    expect (rack.readLevelCapture().modules[0].second.seconds == 0.0,
+            "a new capture starts from nothing");
+    rack.getGraph().releaseResources();
+}
+
+static void testOutputLimiterHoldsTheCeiling()
+{
+    OutputLevelProcessor output;
+    output.prepareToPlay (48000.0, 256);
+    juce::AudioBuffer<float> buffer (2, 256);
+    juce::MidiBuffer midi;
+
+    for (int block = 0; block < 8; ++block)
+    {
+        for (int ch = 0; ch < 2; ++ch)
+            juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), 2.0f, 256);
+        output.processBlock (buffer, midi);
+    }
+    expect (buffer.getMagnitude (0, 256) <= OutputLimiter::ceiling + 1.0e-5f,
+            "a signal far over full scale leaves at the ceiling");
+    expect (output.consumeLimiterReductionDb() < -6.0f, "the reduction is reported");
+    expect (output.consumeLimiterReductionDb() == 0.0f, "and consumed");
+
+    for (int ch = 0; ch < 2; ++ch)
+        juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), 0.5f, 256);
+    buffer.setSample (0, 10, std::numeric_limits<float>::quiet_NaN());
+    buffer.setSample (1, 20, std::numeric_limits<float>::infinity());
+    for (int block = 0; block < 200; ++block)   // long enough for the release to recover
+    {
+        output.processBlock (buffer, midi);
+        for (int ch = 0; ch < 2; ++ch)
+            juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), 0.5f, 256);
+    }
+    output.processBlock (buffer, midi);
+    expect (near (buffer.getSample (0, 100), 0.5f, 1.0e-3f), "under the ceiling the limiter does nothing");
+
+    buffer.setSample (0, 10, std::numeric_limits<float>::quiet_NaN());
+    buffer.setSample (1, 20, std::numeric_limits<float>::infinity());
+    output.processBlock (buffer, midi);
+    expect (buffer.getSample (0, 10) == 0.0f && buffer.getSample (1, 20) == 0.0f,
+            "a sample that is not a finite number leaves as silence");
+
+    output.setLimiterAvailable (false);
+    for (int ch = 0; ch < 2; ++ch)
+        juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), 2.0f, 256);
+    buffer.setSample (0, 10, std::numeric_limits<float>::quiet_NaN());
+    output.processBlock (buffer, midi);
+    expect (near (buffer.getSample (0, 100), 2.0f), "a host without the limiter passes the level untouched");
+    expect (buffer.getSample (0, 10) == 0.0f, "but still never passes a non-number");
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
@@ -2016,6 +2258,12 @@ int main()
     testApplyPluginStateOnMissingSlot();
     testMidiTunerStateAndMuteReasons();
     testOutputMuteFadesInsteadOfClicking();
+    testModuleTrimAppliesAndBypassPassesUnity();
+    testMissingModuleIgnoresItsTrim();
+    testLevelStageFollowsItsModuleEverywhere();
+    testModuleLevelsReportPeakAndClip();
+    testLevelCaptureCountsOnlyWhilePlaying();
+    testOutputLimiterHoldsTheCeiling();
 
     if (failures != 0)
         return 1;

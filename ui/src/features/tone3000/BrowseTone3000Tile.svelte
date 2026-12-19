@@ -20,7 +20,8 @@
    * **persistent** path to the full catalogue from anywhere their tones
    * appear, and on the Patches tab is where they appear. A card like the
    * patch tiles beside it (dashed, since it is a way to get one rather than
-   * one), or at the drawer's small size a strip as tall as a name.
+   * one), or at the drawer's small size one line filling its cell of the
+   * grid, like the tiles beside it.
    *
    * It carries the full logo: this is an entry point, and the compact T3K mark
    * is only used once the full one has been seen (see Tone3000Logo).
@@ -73,10 +74,10 @@
 <button
   type="button"
   class={[
-    't3k-tile group relative flex min-w-0 flex-none rounded-xl border border-dashed border-ink/25 bg-transparent text-left transition-colors hover:border-solid hover:border-accent/60 hover:bg-control-hover',
+    't3k-tile group relative flex min-w-0 flex-none border border-dashed border-ink/25 bg-transparent text-left transition-colors hover:border-solid hover:border-accent/60 hover:bg-control-hover',
     compact
-      ? 'items-center gap-2 py-1 pr-3 pl-1.5'
-      : 'flex-col items-center justify-center gap-2 px-3 py-4 text-center',
+      ? 'h-8 w-full items-center gap-2 rounded-lg pr-3 pl-1.5'
+      : 'flex-col items-center justify-center gap-2 rounded-xl px-3 py-4 text-center',
     draggable ? 'cursor-grab' : 'cursor-pointer',
     revealed && 'animate-reveal-pulse',
   ]}

@@ -37,12 +37,12 @@ patch menu on a module card uses the same `patchGroups`, so the two cannot disag
 
 **Hiding a plugin** takes it out of the drawer and nothing else
 (`AppSettings.hiddenPlugins`, `ui/src/lib/engine/hiddenPlugins.ts`). The gesture
-is dragging a drawer plugin chip onto the Hidden plugins card in Settings, so the
+is dragging a drawer plugin tile onto the Hidden plugins card in Settings, so the
 drawer carries no control for it and it is on offer only while Settings is open.
-The chip's drag has a type of its own, which is how the card mounts its
+The plugin tile's drag has a type of its own, which is how the card mounts its
 `DropOverlay` (the same one a rack card uses for replace and swap, so a drop looks
 the same everywhere) for a bare plugin and not for a patch tile, and the card commits on `dragend` rather than at
-the drop: hiding removes the chip, and a drag source removed mid-gesture may never
+the drop: hiding removes the tile, and a drag source removed mid-gesture may never
 report the end Rack is waiting for. It is a
 filter on the page rather than a scan exclusion, because the scan's result is
 what the engine resolves a rig's plugins against (`findKnownPlugin`): a plugin
@@ -53,8 +53,9 @@ plugin, so a hidden plugin's patches still drag onto the rack. Entries are the
 plugin's identity (name + format), not `PluginInfo.id`, which hashes the file's
 path and would bring a plugin back the day it moved.
 
-**Drawer thumbnails** (issue #26). A drawer plugin chip carries a small
-picture of the plugin's editor, and its tooltip a large one. The engine takes it
+**Drawer thumbnails** (issue #26). A drawer plugin tile carries a
+picture of the plugin's editor (at Small, chip-sized beside its name), and its
+tooltip a large one. The engine takes it
 itself the **first time the plugin's own editor is opened** (1.5 s after the
 window shows, `PlectrifyEngine::openEditorFor`), never during a scan: a scan has
 no crash guard around editors, a licence dialog per plugin, and nothing on
@@ -67,7 +68,7 @@ SDK headers, still in the OS, and needing no Screen Recording permission for
 the process's own window) with NSView caching as the fallback. Blank captures
 (`PluginThumbnailStore::looksBlank`) are discarded, and JUCE's generic
 parameter panel is never captured — it looks the same for every plugin. Each
-drawer plugin's picture menu (a button on a small chip, Picture… in a tile's ⋯
+drawer plugin's picture menu (Picture… in its tile's ⋯
 menu) captures the editor, lets the user choose an image file (the engine's dialog: the page names
 no path) or removes the picture (issue #84). Those name a _plugin_
 (`pluginId`), not a module, since the plugin need not be in the rack: a capture
@@ -124,5 +125,9 @@ scrim, one box per size (`patchCoverBox`), a ⋯ menu and the star in the corner
 overridden by Rack pictures — and with none the tile keeps a placeholder. There is no knob preview any more. Every picture in the
 drawer is one height per size (`DRAWER_PICTURE_HEIGHTS`, `drawerPicture.ts`),
 chosen by the S/M/L/XL switch in the drawer's view menu, beside the
-plugin-type switch; Small is names only on every patch tile. An override leaves those choices
+plugin-type switch. **Small is one line per item**: every patch,
+plugin and the TONE3000 card is the same one-line tile in an even grid
+(`tileList` in `ModuleDrawer`, cells at least 12rem), patches with no picture and
+plugins with a chip-sized one, and the ⋯ and star at the line's end in room the
+title row keeps for them (`--corner-room` in `TileCorner`) rather than over the name. An override leaves those choices
 untouched, so going back to Per module restores them.

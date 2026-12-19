@@ -35,6 +35,7 @@ import type {
 } from './types';
 import type { PluginFormat } from './legacyPlugins';
 import { normalizeLevelCapture, type LevelCaptureResult } from './autoLevel';
+import { notePendingTrim, reconcileTrimEcho, type PendingTrims } from './trimEcho';
 import {
   LOOPER_SESSION_DIR,
   LOOPER_SESSION_INDEX,
@@ -581,6 +582,7 @@ export class JuceEngine implements EngineBridge {
   private inputLevelListeners = new Set<(peaks: number[]) => void>();
   private moduleLevelListeners = new Set<(levels: ModuleLevels) => void>();
   private trimPending = new Map<string, number>();
+  private trimEcho: PendingTrims = new Map();
   private trimTimer: ReturnType<typeof setTimeout> | undefined;
   private spectrumListeners = new Set<(frame: SpectrumFrame) => void>();
   private customBackgrounds: CustomBackground[] = [];
@@ -715,7 +717,8 @@ export class JuceEngine implements EngineBridge {
         const revision = BigInt(snapshot?.revision ?? '0');
         if (revision < this.rackRevision) return;
         this.rackRevision = revision;
-        this.nodes = snapshot?.modules ?? [];
+        // A trim being dragged keeps the page's value until its echo lands.
+        this.nodes = reconcileTrimEcho(this.trimEcho, snapshot?.modules ?? [], performance.now());
         this.routing = this.withLaneMeta(normalizeRoutingState(snapshot?.routing));
         this.emitRouting();
       }
@@ -2798,7 +2801,11 @@ export class JuceEngine implements EngineBridge {
     this.nodes = this.nodes.map((n) => (byId.has(n.id) ? { ...n, trimDb: byId.get(n.id) } : n));
     this.rebuild();
     this.markSessionDirty(300);
-    for (const [id, trimDb] of byId) this.trimPending.set(id, trimDb);
+    const now = performance.now();
+    for (const [id, trimDb] of byId) {
+      this.trimPending.set(id, trimDb);
+      notePendingTrim(this.trimEcho, id, trimDb, now);
+    }
     if (this.trimTimer === undefined) this.flushTrims();
   }
 

@@ -21,9 +21,12 @@
     /** The module is off: its trim waits, and the meter shows what passes. */
     bypassed: boolean;
     onSetTrim: (db: number) => void;
+    /** A drag started or ended, so the card can hold the bar open for its
+        length even when the pointer strays off the card. */
+    onDraggingChange?: (dragging: boolean) => void;
   }
 
-  let { peak, trimDb, auto, bypassed, onSetTrim }: Props = $props();
+  let { peak, trimDb, auto, bypassed, onSetTrim, onDraggingChange }: Props = $props();
 
   const STEP_DB = 0.5;
   const span = MAX_TRIM_DB - MIN_TRIM_DB;
@@ -55,6 +58,7 @@
     input.focus();
     input.setPointerCapture(event.pointerId);
     dragging = true;
+    onDraggingChange?.(true);
     moved = false;
     startX = event.clientX;
   }
@@ -71,7 +75,13 @@
   function onpointerup(event: PointerEvent) {
     const input = event.currentTarget as HTMLInputElement;
     if (input.hasPointerCapture(event.pointerId)) input.releasePointerCapture(event.pointerId);
+    endDrag();
+  }
+
+  function endDrag() {
+    if (!dragging) return;
     dragging = false;
+    onDraggingChange?.(false);
   }
 
   // Non-passive so the wheel nudges the trim instead of scrolling the rack.
@@ -120,7 +130,7 @@
       {onpointerdown}
       {onpointermove}
       {onpointerup}
-      onpointercancel={() => (dragging = false)}
+      onpointercancel={endDrag}
       ondblclick={(e) => {
         e.preventDefault();
         onSetTrim(0);

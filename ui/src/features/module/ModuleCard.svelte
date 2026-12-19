@@ -250,6 +250,9 @@
   // A CLIP badge clicked holds the level bar open until the pointer leaves the
   // card: the badge says something is too loud, the bar is where to fix it.
   let levelPinned = $state(false);
+  // And a drag on it holds it open until the button comes up: the pointer
+  // leaving the card mid-drag must not take the bar away from under it.
+  let levelDragging = $state(false);
   const levelBarShown = $derived(!!onSetTrim && !module.missing);
 
   // True while the title is being edited inline (edit mode + name clicked).
@@ -1347,13 +1350,19 @@
     <!-- The module's level and trim, floating above the card like a dock: the
          same width over every card, wide or folded, so levels read alike along
          the chain. On hover, or always (Settings → Levels). -->
-    <div class={['module-level', (levelBarAlways || levelPinned) && 'module-level-shown']}>
+    <div
+      class={[
+        'module-level',
+        (levelBarAlways || levelPinned || levelDragging) && 'module-level-shown',
+      ]}
+    >
       <ModuleLevelBar
         peak={levelPeak}
         trimDb={module.trimDb ?? 0}
         auto={trimAuto}
         bypassed={module.bypassed}
         onSetTrim={(db) => onSetTrim?.(db)}
+        onDraggingChange={(dragging) => (levelDragging = dragging)}
       />
     </div>
   {/if}

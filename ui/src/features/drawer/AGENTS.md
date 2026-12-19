@@ -37,12 +37,12 @@ patch menu on a module card uses the same `patchGroups`, so the two cannot disag
 
 **Hiding a plugin** takes it out of the drawer and nothing else
 (`AppSettings.hiddenPlugins`, `ui/src/lib/engine/hiddenPlugins.ts`). The gesture
-is dragging a drawer plugin chip onto the Hidden plugins card in Settings, so the
+is dragging a drawer plugin tile onto the Hidden plugins card in Settings, so the
 drawer carries no control for it and it is on offer only while Settings is open.
-The chip's drag has a type of its own, which is how the card mounts its
+The plugin tile's drag has a type of its own, which is how the card mounts its
 `DropOverlay` (the same one a rack card uses for replace and swap, so a drop looks
 the same everywhere) for a bare plugin and not for a patch tile, and the card commits on `dragend` rather than at
-the drop: hiding removes the chip, and a drag source removed mid-gesture may never
+the drop: hiding removes the tile, and a drag source removed mid-gesture may never
 report the end Rack is waiting for. It is a
 filter on the page rather than a scan exclusion, because the scan's result is
 what the engine resolves a rig's plugins against (`findKnownPlugin`): a plugin

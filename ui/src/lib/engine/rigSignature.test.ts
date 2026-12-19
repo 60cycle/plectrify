@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canRevertViaScene, rigSignature } from './rigSignature';
+import { canRevertViaScene, rebaseSignatureOnScene, rigSignature } from './rigSignature';
 import type { MappedParam, RackModule, RoutingState, Scene } from './types';
 
 const knob = (over: Partial<MappedParam> & { paramIndex: number; value: number }): MappedParam => ({
@@ -369,5 +369,76 @@ describe('canRevertViaScene', () => {
     const current = rigSignature(rack(), routing(), [fullScene()]);
     expect(canRevertViaScene('', current, fullScene())).toBe(false);
     expect(canRevertViaScene('not json', current, fullScene())).toBe(false);
+  });
+});
+
+describe('rebaseSignatureOnScene', () => {
+  const verse = scene();
+  const chorus = scene({
+    id: 's2',
+    name: 'Chorus',
+    modules: [{ moduleId: 'm1', bypassed: true, params: [{ paramIndex: 0, value: 0.2 }] }],
+    lanes: [{ laneId: 'l1', gain: 0.25, pan: 0.5, muted: true, soloed: true }],
+    switches: [{ groupId: 'g1', activeLaneId: 'l2' }],
+  });
+  const scenes = [verse, chorus];
+
+  /** The rack as applying `chorus` leaves it, everything else unchanged. */
+  const afterChorus = () =>
+    rigSignature(
+      [module({ id: 'm1', bypassed: true, params: [knob({ paramIndex: 0, value: 0.2 })] })],
+      routing({
+        activeLaneId: 'l2',
+        lanes: [
+          { id: 'l1', name: 'A', gain: 0.25, pan: 0.5, muted: true, soloed: true },
+          { id: 'l2', name: 'B', gain: 0.5, pan: -1, muted: true, soloed: false },
+        ],
+      }),
+      scenes,
+    );
+
+  it('equals the signature of the rig with the scene applied', () => {
+    const saved = rigSignature(rack(), routing(), scenes);
+    expect(rebaseSignatureOnScene(saved, chorus)).toBe(afterChorus());
+  });
+
+  it('writes a switch the baseline had no selection for in signature order', () => {
+    const saved = rigSignature(rack(), routing({ activeLaneId: undefined }), scenes);
+    expect(rebaseSignatureOnScene(saved, chorus)).toBe(afterChorus());
+  });
+
+  it('keeps a structural change unsaved across the switch', () => {
+    // The rig was saved with m1, then m1 was removed: the switch must not make
+    // the empty rack the clean state.
+    const saved = rigSignature(rack(), routing(), scenes);
+    const emptied = rigSignature([], { groups: [] }, [
+      { ...verse, modules: [], lanes: [], switches: [] },
+      { ...chorus, modules: [], lanes: [], switches: [] },
+    ]);
+    expect(rebaseSignatureOnScene(saved, chorus)).not.toBe(emptied);
+  });
+
+  it('leaves what the scene does not store, and clamps what it does', () => {
+    const twoKnobs = [
+      knob({ paramIndex: 0, value: 0.7 }),
+      knob({ paramIndex: 1, value: 0.3 }),
+      knob({ paramIndex: 2, value: 0.9, isMeter: true }),
+    ];
+    const saved = rigSignature([module({ id: 'm1', params: twoKnobs })], { groups: [] }, []);
+    const loud = scene({
+      modules: [{ moduleId: 'm1', bypassed: false, params: [{ paramIndex: 0, value: 1.5 }] }],
+      lanes: [],
+      switches: [],
+    });
+    const expected = rigSignature(
+      [module({ id: 'm1', params: [{ ...twoKnobs[0], value: 1 }, twoKnobs[1], twoKnobs[2]] })],
+      { groups: [] },
+      [],
+    );
+    expect(rebaseSignatureOnScene(saved, loud)).toBe(expected);
+  });
+
+  it('returns an unparseable baseline unchanged', () => {
+    expect(rebaseSignatureOnScene('', chorus)).toBe('');
   });
 });

@@ -76,7 +76,11 @@
   import LiveTunerOverlay from '../status/LiveTunerOverlay.svelte';
   import { nextRigName } from '../../lib/engine/rigNames';
   import { sceneMatchesLive } from '../../lib/engine/scenes';
-  import { canRevertViaScene, rigSignature } from '../../lib/engine/rigSignature';
+  import {
+    canRevertViaScene,
+    rebaseSignatureOnScene,
+    rigSignature,
+  } from '../../lib/engine/rigSignature';
   import ModuleCard from '../module/ModuleCard.svelte';
   import ModuleDrawer from '../drawer/ModuleDrawer.svelte';
   import { revealPackageInPanel } from '../plugins/reveal';
@@ -1337,12 +1341,21 @@
     commitSceneSwitch(id);
   }
 
-  function commitSceneSwitch(id: string) {
+  /** `reverting`: the switch is discardAll's gapless revert, which restores
+      the baseline itself and so re-snapshots it like a clean switch. */
+  function commitSceneSwitch(id: string, reverting = false) {
     pendingApplyScene = null;
     pendingSceneId = id;
-    // Switching scenes is navigation within the rig, not an edit: once the
-    // switch settles, the resulting state becomes the new clean baseline.
-    pendingBaseline = true;
+    // Switching scenes is navigation within the rig, not an edit. A clean rig
+    // re-snapshots its baseline once the switch settles, which absorbs the
+    // engine's echoes. A rig with unsaved changes must not: the settled state
+    // would become the new clean one and the changes (a module removed, a
+    // scene edited) could be neither saved nor discarded. Its baseline is
+    // carried across instead, with the scene's values written over it, so
+    // exactly the drift the switch does not undo stays unsaved.
+    const target = sceneState.scenes.find((scene) => scene.id === id);
+    if (dirty && !reverting && target) baseline = rebaseSignatureOnScene(baseline, target);
+    else pendingBaseline = true;
     engine.applyScene(id);
     setTimeout(() => {
       if (pendingSceneId === id) pendingSceneId = null;
@@ -1441,12 +1454,12 @@
     confirmingDiscard = false;
     if (dirty && activeRig) {
       if (!toneDirty && activeScene && canRevertViaScene(baseline, sig, activeScene)) {
-        commitSceneSwitch(activeScene.id);
+        commitSceneSwitch(activeScene.id, true);
         return;
       }
       void commitLoadRig(activeRig.id);
     } else if (sceneDirty && activeScene) {
-      commitSceneSwitch(activeScene.id);
+      commitSceneSwitch(activeScene.id, true);
     }
   }
 

@@ -119,6 +119,60 @@ function sceneRestoresBaseline(scene: Scene, baseline: ParsedSignature): boolean
   return true;
 }
 
+/** The baseline a rig would have after `scene` is applied to it: `baseline`
+    with each value the scene stores written over it, exactly as an apply
+    writes them onto the live rack — mapped knob values (clamped, as the engine
+    clamps them), bypass, lane mix and switch selection, for the modules, lanes
+    and groups the baseline has; everything else untouched.
+
+    A scene switch on a rig with unsaved changes carries the baseline across
+    with this rather than re-snapshotting it, so the changes stay unsaved
+    instead of being adopted as the new clean state. A malformed baseline is
+    returned unchanged. */
+export function rebaseSignatureOnScene(baseline: string, scene: Scene): string {
+  let sig: ParsedSignature;
+  try {
+    sig = JSON.parse(baseline) as ParsedSignature;
+  } catch {
+    return baseline;
+  }
+
+  const entries = new Map(scene.modules.map((e) => [e.moduleId, e]));
+  for (const module of sig.rack) {
+    const entry = entries.get(module.id);
+    if (!entry) continue;
+    module.bypassed = entry.bypassed;
+    const stored = new Map(entry.params.map((p) => [p.paramIndex, p.value]));
+    for (const p of module.params) {
+      const value = stored.get(p.paramIndex);
+      // Absent on a meter, whose value is a live readout and never stored.
+      if (p.value === undefined || value === undefined) continue;
+      p.value = quant(Math.max(0, Math.min(1, value)));
+    }
+  }
+
+  const lanes = new Map(scene.lanes.map((l) => [l.laneId, l]));
+  const switches = new Map(scene.switches.map((s) => [s.groupId, s]));
+  sig.routing = sig.routing.map((group) => {
+    for (const lane of group.lanes) {
+      const s = lanes.get(lane.id);
+      if (!s) continue;
+      lane.gain = quant(s.gain);
+      lane.pan = quant(s.pan);
+      lane.muted = s.muted;
+      lane.soloed = s.soloed;
+    }
+    const s = switches.get(group.id);
+    if (!s) return group;
+    // Rebuilt rather than assigned: a key added to the parsed object would be
+    // serialised last, and rigSignature writes activeLaneId before lanes.
+    const { id, position, activeLaneId: _old, lanes: groupLanes, ...rest } = group;
+    return { id, position, activeLaneId: s.activeLaneId ?? undefined, lanes: groupLanes, ...rest };
+  });
+
+  return JSON.stringify(sig);
+}
+
 /** The rig's dirty-tracking signature: a stable serialisation of everything a
     rig save would persist, and nothing else. Engine-derived echo fields — knob
     `text` (the plugin's own value formatting, which diverges from the

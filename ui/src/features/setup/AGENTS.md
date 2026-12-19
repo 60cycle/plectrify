@@ -16,7 +16,7 @@ the wrong device beats no audio), takes the first block size lasting at least
 5 ms rather than the smallest on offer (too large feels slightly slow and still
 plays; too small crackles, and a rig that crackles reads as a broken app), and
 switches on every input channel the interface has. Both rules are pure functions
-in `Source/app/AudioSetupRules.h` with a CTest of their own, and the *same*
+in `Source/app/AudioSetupRules.h` with a CTest of their own, and the _same_
 recommendation is reported over the bridge so the wizard's "recommended" mark
 cannot drift from what the engine would have done. None of it ever runs against
 an existing setup: that one is the user's, however odd it looks from here.
@@ -34,15 +34,15 @@ stays for everything else (channel masks, exclusive modes, MIDI) under
 Settings → **Advanced audio…**, with **Audio setup…** above it as the way back
 into the wizard.
 
-The step that earns the whole thing is the second one. *Which jack is your
-guitar in?* is unanswerable by anyone — interfaces number their jacks from 1 and
+The step that earns the whole thing is the second one. _Which jack is your
+guitar in?_ is unanswerable by anyone — interfaces number their jacks from 1 and
 their drivers from 0 — and getting it wrong is silence with nothing on screen to
 explain it. So it is not asked: `InputProbe` meters every input channel, the
 player strums, and `detectInputChannel` says which jack it heard. That rule is
 pure and tested, and deliberately **not** "the loudest channel": something is
 always loudest, and a detector that always has an opinion is one that
 confidently selects the webcam microphone. A channel has to clear an absolute
-floor *and* stand ×4 above the runner-up, and until both hold the honest answer
+floor _and_ stand ×4 above the runner-up, and until both hold the honest answer
 is none. It reads a **running maximum** per channel, not a live level — a strum
 is one moment and the poll runs at 15 Hz — and the choice is committed the
 instant it is made rather than on Next, so the rig comes alive under the
@@ -52,7 +52,7 @@ Three things keep it from being an obstacle. It is **skippable at every step**,
 and skipping records the same `setupCompleted` that finishing does: a player who
 waved it away must not meet it again next launch. It waits for
 `engine.settingsReady()` before deciding it is owed at all — `subscribeAppSettings`
-replays the *defaults* to a subscriber before `settings.json` has come back, and
+replays the _defaults_ to a subscriber before `settings.json` has come back, and
 the default of `setupCompleted` claims this machine is new, so acting on it
 would greet every existing user with a welcome screen for half a second. (Same
 reading as `starterInstallAttempted`: a stored settings object with no such

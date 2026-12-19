@@ -23,7 +23,7 @@ pnpm --dir site run deploy # build, then publish to plectrify.com
 `www.plectrify.com` 301s to the apex via a proxied CNAME and one Cloudflare
 redirect rule, both in the dashboard and neither in this repo — a redirect is
 not a deploy, and the edge answers it before any Worker runs. DNS alone could
-not: a CNAME makes www *arrive*, and knows nothing of paths or status codes.
+not: a CNAME makes www _arrive_, and knows nothing of paths or status codes.
 `site/README.md` records the rule, since nothing in git will.
 
 `wrangler.jsonc` declares the Worker: `assets.directory` and a custom-domain
@@ -53,7 +53,7 @@ Two things about its content are load-bearing:
   also drives the sidebar and the prev/next links. Use fenced code blocks for
   the ASCII signal-flow diagrams; an indented block does not survive mdsvex.
 
-Design tokens are lifted from `ui/src/app.css` under the *same names*, and the
+Design tokens are lifted from `ui/src/app.css` under the _same names_, and the
 Inter and JetBrains Mono woff2 files in `site/src/lib/fonts/` are copies of the
 app's (in `src/lib`, not `static/`, so Vite fingerprints them and
 `hooks.server.ts` can preload them). The site is dark only; the app has both

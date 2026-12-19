@@ -69,7 +69,7 @@ the process's own window) with NSView caching as the fallback. Blank captures
 parameter panel is never captured — it looks the same for every plugin. Each
 drawer plugin's picture menu (a button on a small chip, Picture… in a tile's ⋯
 menu) captures the editor, lets the user choose an image file (the engine's dialog: the page names
-no path) or removes the picture (issue #84). Those name a *plugin*
+no path) or removes the picture (issue #84). Those name a _plugin_
 (`pluginId`), not a module, since the plugin need not be in the rack: a capture
 from there is a one-plugin run of the batch below (`ThumbnailBatch::requested`),
 so it is standalone only, ignores the crash list and takes the plugin off it on

@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 25,
+  "revision": 26,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -1354,6 +1354,49 @@
           "height": 331
         }
       ]
+    },
+    {
+      "id": "reverbatim",
+      "kind": "plugin",
+      "category": [
+        "Effects",
+        "Reverb"
+      ],
+      "tags": [
+        "Reverb"
+      ],
+      "name": "Reverbatim",
+      "purpose": "Turns any impulse response into an algorithmic reverb you can shape - five rooms built in",
+      "version": "0.1.0",
+      "licenseId": "AGPL-3.0-only",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/reverbatim/v0.1.0/LICENSE-AGPL-3.0",
+      "projectUrl": "https://github.com/60cycle/reverbatim",
+      "include": [
+        "**/*.vst3/**",
+        "*.vst3"
+      ],
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/60cycle/reverbatim/releases/download/v0.1.0/Reverbatim-0.1.0-Linux.zip",
+          "sha256": "f368fb29af6a5351e61dce0421a35d5238efce771fecb0ddd22be70804183797",
+          "downloadBytes": 5402742
+        },
+        "macos-arm64": {
+          "url": "https://github.com/60cycle/reverbatim/releases/download/v0.1.0/Reverbatim-0.1.0-macOS.zip",
+          "sha256": "52eb2f9ebce8c8685185fc7ffac2b130d05eb35700f31d2a5ec753471be99497",
+          "downloadBytes": 19008314
+        },
+        "windows-x64": {
+          "url": "https://github.com/60cycle/reverbatim/releases/download/v0.1.0/Reverbatim-0.1.0-Windows.zip",
+          "sha256": "e1e7b5616bfbf114e91de1970e745710ca844ed8220fbdd909c956bdb6c49745",
+          "downloadBytes": 5408737
+        }
+      },
+      "_placementNote": "Filed under Reverb and tagged Reverb alone, although it is fed impulse responses: what it gives back is an algorithmic reverb fitted to one, not a convolution of it and not a cab loader, so the 'Cabs & IRs' tag REEV-R carries would send someone looking for a cabinet to the wrong row. It comes with five rooms, so it sounds like itself the moment it is installed. Before Redbean, which stays last in this list (see its own note).",
+      "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, the zip's licenses/ folder, and the release notes say so in words). The panel prints what a user downloads, as with Box4 and CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
+      "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the AU (Reverbatim.component, mac only), README.md and the licenses/ folder beside it. Upstream ships desktop.ini and Plugin.ico INSIDE Reverbatim.vst3 on Windows, as Redbean and Fire do, so those install with it. The mac binary is universal (x86_64 + arm64) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64 and wants glibc 2.35 or later by upstream's account.",
+      "_networkNote": "THE PLUGIN ASKS GITHUB FOR ITS OWN LATEST RELEASE, at most once a day and only while its editor is open, and then shows an 'Update x.y.z' link to the project's release page in its own top bar. It downloads and installs nothing itself, so the catalogue stays the only thing that puts its code on disk - but a user can be told of a version here before this pin has moved. That is a reason to re-pin promptly (check-updates), not something to patch out.",
+      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1 or 4.0) inside a host that is one too, with a falling-back plainer window where the web view is missing."
     },
     {
       "id": "redbean",

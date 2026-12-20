@@ -12,7 +12,8 @@
    * pill itself stays the idle grey: auto level is on by default, and a pill
    * tinted all evening is one the eye learns to ignore; the tag is enough.
    * While a capture runs the whole pill turns accent, says KEEP PLAYING… and
-   * fills as the playing adds up; a click then cancels it. Chosen from five
+   * fills as the playing adds up; a click then cancels it. It never changes
+   * width doing so (see the markup). Chosen from five
    * variations (split pill, meter icon, two lines, separate lamp).
    */
   interface Props {
@@ -43,23 +44,33 @@
   aria-label={label}
   onclick={() => (listening ? onCancel() : onLevelNow())}
 >
+  <!-- Both faces share one grid cell and the hidden one keeps its room, so
+       the pill is as wide as the wider face either way: switching to KEEP
+       PLAYING… (or the tag between AUTO and OFF) must not shift MUTE and the
+       OUT meter along the bar. -->
+  <span class="grid">
+    <span class={cn('text-center [grid-area:1/1]', !listening && 'invisible')}>KEEP PLAYING…</span>
+    <span class={cn('flex items-center gap-[.4rem] [grid-area:1/1]', listening && 'invisible')}>
+      <span>LEVEL RIG</span>
+      <span
+        class={cn(
+          'grid rounded-[.15rem] px-[.25rem] py-[.05rem] text-[.85em] leading-none',
+          enabled
+            ? 'bg-[color:color-mix(in_srgb,var(--color-accent)_20%,transparent)] text-accent'
+            : 'bg-[color-mix(in_srgb,var(--color-ink)_calc(10%*var(--ink-k)),transparent)] text-[color-mix(in_srgb,var(--color-ink)_50%,transparent)]',
+        )}
+        aria-hidden="true"
+      >
+        <span class={cn('text-center [grid-area:1/1]', !enabled && 'invisible')}>AUTO</span>
+        <span class={cn('text-center [grid-area:1/1]', enabled && 'invisible')}>OFF</span>
+      </span>
+    </span>
+  </span>
   {#if listening}
-    <span>KEEP PLAYING…</span>
     <span
       class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-accent [transition:transform_120ms_linear]"
       style:transform="scaleX({progress})"
       aria-hidden="true"
     ></span>
-  {:else}
-    <span>LEVEL RIG</span>
-    <span
-      class={cn(
-        'rounded-[.15rem] px-[.25rem] py-[.05rem] text-[.85em] leading-none',
-        enabled
-          ? 'bg-[color:color-mix(in_srgb,var(--color-accent)_20%,transparent)] text-accent'
-          : 'bg-[color-mix(in_srgb,var(--color-ink)_calc(10%*var(--ink-k)),transparent)] text-[color-mix(in_srgb,var(--color-ink)_50%,transparent)]',
-      )}
-      aria-hidden="true">{enabled ? 'AUTO' : 'OFF'}</span
-    >
   {/if}
 </button>

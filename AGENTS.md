@@ -901,6 +901,9 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   - `Plectrify.RackProcessor` — headless graph topology: slot order,
     connection rebuilding, split-position arithmetic, using dummy in-memory
     plugins.
+  - `Plectrify.CrashLastWords` — the crash handler off Windows: a child that
+    really dies inside `malloc` still logs and ends (`CrashLastWords.h`; the
+    handler may not allocate, see [`Source/app/AGENTS.md`](Source/app/AGENTS.md)).
   - `Plectrify.PluginBinary` — the PE/ELF/Mach-O header sniffing behind the
     "Skipped plugins" reasons, on synthetic headers.
   - `Plectrify.PluginScanWorker` — the scan worker's command-line marker and

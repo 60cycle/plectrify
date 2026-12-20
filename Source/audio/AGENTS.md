@@ -119,15 +119,15 @@ drags an average down. A new generation resets every point lock-free.
 the figures with `readLevelCapture` → `levelCaptureRead`. The rules that turn
 them into trims and an output level are pure TypeScript
 (`ui/src/lib/engine/autoLevel.ts`, pinned by its tests): walk the chain in
-signal order and carry each change forward. **There is nothing to
-configure** — no on/off, no modes, no loudness choice, no settings section;
-each of the two passes has one fixed rule (`levelModeFor`):
+signal order and carry each change forward. Each of the two passes has one
+fixed rule (`levelModeFor`) — no modes, no loudness choice:
 
 - The **automatic pass**, armed by the page's controller
   (`ui/src/features/levels/`) after any change to the chain's modules or
   routing — never after a knob, a bypass or a rig load (a saved rig carries
   its own trims) — **only turns down a module that goes over full scale**
-  (`hot`). Adding a pedal must not move a sound the player already set.
+  (`hot`). Adding a pedal must not move a sound the player already set. It
+  can be switched off (`AppSettings.autoLevel`, on by default).
 - The status bar's **LEVEL** button **gain-stages** the whole rig (`stage`):
   every module is set afresh from its plugin's own output, one that comes out
   quieter than it goes in is raised to unity, and one that adds level keeps
@@ -140,7 +140,13 @@ each of the two passes has one fixed rule (`levelModeFor`):
 Both then aim the output gain at one fixed playing level (−23 dBFS RMS)
 without pushing the loudest peak more than 2 dB into the limiter, apply
 everything in one `setModuleTrims` and offer one Undo. A module's level bar
-shows on hover, and is held open by its CLIP badge or a drag.
+shows on hover, held open by its CLIP badge or a drag, or on every card at
+once (`AppSettings.moduleLevelBars`, off by default).
+
+Those two switches are auto level's only preferences, and they live in the
+LEVEL pill's hover slideout (`LevelPanel`, built like the mute's), not in
+Settings: the slideout also explains what a click on LEVEL does, which the
+word alone does not, and keeps the switches beside the thing they govern.
 
 The **output limiter** (`OutputLimiter`, in `OutputLevelProcessor` after the
 gain and mute ramp, before the meter) is a linked-stereo brickwall at −1 dBFS

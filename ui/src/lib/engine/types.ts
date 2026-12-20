@@ -709,6 +709,13 @@ export interface AppSettings {
   /** Simple keeps the noise gate's slideout to on/off and the threshold;
       Expert reveals shape, attack, hold, release and range. */
   noiseGateViewMode: ToolViewMode;
+  /** Auto level's automatic pass (see autoLevel.ts): after any change to the
+      chain it listens while the guitar is played and turns down any module
+      that clips. On by default. The LEVEL button works either way. */
+  autoLevel: boolean;
+  /** Whether every module card shows its level bar. Off by default: a card
+      then shows its bar on hover, and a CLIP badge when it clips. */
+  moduleLevelBars: boolean;
   /** Whether the song tool exposes its editing controls. The same Perform/Edit
       split the rack has, kept separate from it: a player editing the rack is
       not necessarily editing the book, and mid-set the song panel must show

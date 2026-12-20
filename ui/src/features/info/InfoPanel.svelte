@@ -7,6 +7,7 @@
     DISCORD_URL,
     LATEST_RELEASE_URL,
     NOTICES_URL,
+    ORG_URL,
     REPO_URL,
     SITE_URL,
   } from '../../lib/links';
@@ -14,6 +15,7 @@
   import Button from '../../lib/components/Button.svelte';
   import Card from '../../lib/components/Card.svelte';
   import EngineStats from '../status/EngineStats.svelte';
+  import SixtyCycleLogo from './SixtyCycleLogo.svelte';
   import { collectBrowserFacts, type BrowserFacts } from './browserFacts';
   import { abridgedDiagnostics, formatDiagnostics, type DiagReport } from './diagnostics';
   import { buildBugReportUrl, buildIdeaUrl } from './issueReport';
@@ -102,6 +104,7 @@
   const links = [
     { label: 'Website & docs', url: SITE_URL },
     { label: 'Project on GitHub', url: REPO_URL },
+    { label: 'More from 60 Cycle', url: ORG_URL },
     { label: "What's new", url: CHANGELOG_URL },
     { label: 'Licence & third-party notices', url: NOTICES_URL },
   ];
@@ -191,7 +194,7 @@
         <h2 class="text-sm font-semibold text-ink">Plectrify</h2>
         <p class="font-mono text-[11px] text-accent">{versionLine}</p>
       </div>
-      <p class="text-xs leading-5 text-muted">A minimal standalone guitar-rig plugin host.</p>
+      <p class="text-xs leading-5 text-muted">A free guitar rig for Windows, macOS and Linux.</p>
     </div>
     <div class="flex items-center justify-between gap-3 px-[.6rem] pb-2">
       <p class="text-xs leading-5 text-muted" role="status" aria-live="polite">
@@ -306,7 +309,10 @@
     {/each}
   </Card>
 
-  <p class="px-[.6rem] pt-[.15rem] text-[11px] text-muted/80">
-    © 2026 Plectrify contributors · AGPLv3 · No warranty · Built with JUCE
-  </p>
+  <div class="flex flex-col gap-[.4rem] px-[.6rem] pt-[.35rem]">
+    <SixtyCycleLogo height={12} class="text-muted" />
+    <p class="text-[11px] text-muted/80">
+      © 2026 60 Cycle · AGPLv3 · No warranty · Built with JUCE
+    </p>
+  </div>
 </div>

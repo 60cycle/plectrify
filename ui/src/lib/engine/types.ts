@@ -695,7 +695,7 @@ export interface AppSettings {
   noiseGateViewMode: ToolViewMode;
   /** Auto level's automatic pass (see autoLevel.ts): after any change to the
       chain it listens while the guitar is played and turns down any module
-      that clips. On by default. The LEVEL button works either way. */
+      that clips. Off by default. The LEVEL button works either way. */
   autoLevel: boolean;
   /** Whether every module card shows its level bar. Off by default: a card
       then shows its bar on hover, and a CLIP badge when it clips. */

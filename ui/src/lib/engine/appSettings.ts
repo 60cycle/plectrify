@@ -128,7 +128,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   looperViewMode: 'simple',
   metronomeViewMode: 'simple',
   noiseGateViewMode: 'simple',
-  autoLevel: true,
+  autoLevel: false,
   moduleLevelBars: false,
   songEditMode: false,
   looperSessionAutoCleanup: true,

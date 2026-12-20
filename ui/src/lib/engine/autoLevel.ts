@@ -41,24 +41,32 @@ export interface LevelCaptureResult {
  * - `hot`: only a module that goes over full scale is turned down, to just
  *   under it. Everything else keeps its trim, so a boost still drives the amp
  *   the way it was set. The default.
- * - `match`: every module is set to put out what it is fed, so switching any
- *   module on or off leaves the loudness alone.
+ * - `stage`: gain staging. Every module is set afresh from its plugin's own
+ *   output (trim 0): one that comes out quieter than it goes in is brought back
+ *   up to unity, so switching it on never drops the level; one that adds level
+ *   keeps that push — a boost or a drive is *for* driving what follows — until
+ *   its peaks pass `STAGE_PEAK_DB`, where it is brought down to that headroom
+ *   mark but never below unity.
+ *
+ * There is deliberately no "every module at unity" rule. It was the first
+ * version of the LEVEL button, and it took the push out of every boost in
+ * front of an amp: levelled, the rig sounded different, not just even.
  */
-export type AutoLevelModules = 'hot' | 'match';
-export const AUTO_LEVEL_MODULES: readonly AutoLevelModules[] = ['hot', 'match'];
+export type AutoLevelModules = 'hot' | 'stage';
+export const AUTO_LEVEL_MODULES: readonly AutoLevelModules[] = ['hot', 'stage'];
 
 /**
  * Which rule a levelling pass uses. The automatic pass after a chain change
  * follows the setting (`hot` by default: it only fixes what clips, so a change
  * never moves a sound the player already set). The global LEVEL button is the
- * player asking for the whole rig to be set, so it always matches every
+ * player asking for the whole rig to be set, so it always gain-stages every
  * module.
  */
 export function levelModeFor(
   trigger: 'auto' | 'manual',
   setting: AutoLevelModules,
 ): AutoLevelModules {
-  return trigger === 'manual' ? 'match' : setting;
+  return trigger === 'manual' ? 'stage' : setting;
 }
 
 /** The output level auto level aims the whole chain at. */
@@ -81,6 +89,9 @@ export const MAX_OUTPUT_GAIN_DB = 24;
 export const HOT_PEAK_DB = -0.1;
 /** Where a too-hot module is brought down to: a little headroom under full scale. */
 export const HOT_TARGET_PEAK_DB = -3;
+/** Gain staging's headroom mark: a module that adds level may push its peaks up
+    to here and no further (unless unity already lies above it). */
+export const STAGE_PEAK_DB = -6;
 
 /** The chain's output RMS each loudness aims at. A guitar's peaks sit some
     15–20 dB over its RMS, so "loud" still leaves its peaks near full scale
@@ -165,8 +176,8 @@ export interface AutoLevelPlan {
 
 /** What a point in the walk knows about the signal arriving there: how much
     the new trims upstream have moved it (dB), and how loud it was measured
-    (RMS, dB, before any of the new trims) — the reference `match` sets a
-    module against. */
+    (RMS, dB, before any of the new trims) — the reference gain staging
+    measures a module's own gain against. */
 interface Arriving {
   deltaDb: number;
   rmsDb: number | null;
@@ -192,10 +203,19 @@ export function planAutoLevel(input: AutoLevelInput): AutoLevelPlan {
     const peak = capturePoint.peakDb + arriving.deltaDb;
 
     let next = current;
-    if (mode === 'match' && arriving.rmsDb !== null) {
-      // Out as loud as in. The upstream change moves the input and the
-      // output alike, so it cancels: the trim is the measured difference.
-      next = arriving.rmsDb - capturePoint.rmsDb;
+    if (mode === 'stage') {
+      // Set afresh from the plugin's own level, so a trim from an earlier pass
+      // or a hand drag is not carried into this one.
+      next = 0;
+      // The trim that would put out what the module is fed. The upstream change
+      // moves its input and output alike, so it cancels: it is the measured
+      // difference.
+      const unity = arriving.rmsDb !== null ? arriving.rmsDb - capturePoint.rmsDb : null;
+      // A module that loses level comes back up to unity…
+      if (unity !== null && next < unity) next = unity;
+      // …and one that adds it keeps its push up to the headroom mark, but is
+      // never taken below unity to get there.
+      if (peak + next > STAGE_PEAK_DB) next = Math.max(STAGE_PEAK_DB - peak, unity ?? -Infinity);
     }
     // Either mode: never leave a module over full scale.
     if (peak + next > HOT_PEAK_DB) next = Math.min(next, HOT_TARGET_PEAK_DB - peak);

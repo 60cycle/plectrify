@@ -247,7 +247,7 @@
   const levelBarsHintId = `${uid}-level-bars-hint`;
   const autoLevelModuleOptions = [
     { value: 'hot', label: 'Only when too hot' },
-    { value: 'match', label: 'Match every module' },
+    { value: 'stage', label: 'Gain-stage every module' },
   ];
   const autoLevelLoudnessOptions = [
     { value: 'quiet', label: 'Quiet' },
@@ -653,7 +653,7 @@
             class="h-[1.65rem] min-w-[9.5rem]"
             aria-label="How auto level sets the modules after a change to the chain"
             onSelect={(value) =>
-              onSetAppSettings({ autoLevelModules: value === 'match' ? 'match' : 'hot' })}
+              onSetAppSettings({ autoLevelModules: value === 'stage' ? 'stage' : 'hot' })}
           />
         </CardRow>
         <CardRow label="Loudness" class="font-sans text-[.8rem] font-medium">
@@ -691,7 +691,10 @@
           </span>
           <span class={menu.switch} aria-hidden="true"></span>
         </button>
-        <p class={hintClass}>LEVEL on the status bar sets every module of the rig at once.</p>
+        <p class={hintClass}>
+          LEVEL on the status bar gain-stages every module of the rig at once: quiet ones up to
+          unity, boosts kept until their peaks reach −6 dBFS.
+        </p>
         {#if capabilities.outputLimiter}
           <p class={hintClass}>The output limiter holds every peak under −1 dBFS. Always on.</p>
         {/if}

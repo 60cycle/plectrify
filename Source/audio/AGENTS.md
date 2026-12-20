@@ -99,8 +99,10 @@ Every slot carries a **level stage** (`ModuleLevelProcessor`,
 applies the module's **trim** (`Slot::trimDb`, −24 to +12 dB, ramped, saved
 with the rig as `trimDb` and absent at 0) and meters what the module puts out
 after it: a post-trim peak and an over-full-scale flag, reported on the status
-tick as one string (`moduleLevels`, `"peak,clip;…"` in slot order, plus the
-rack revision the order belongs to — the payload stays scalar-only). The stage
+tick as one string (`moduleLevels`, `"id,peak,clip;…"` — the payload stays
+scalar-only). Each reading names its module: keyed by slot order it was only
+good for one rack revision, and a dragged trim bumps the revision faster than
+the page sees it, so the page dropped most readings and the meter stuttered. The stage
 is a node of its own rather than gain inside the plugin's node so a missing or
 bypassed module still has one: a bypassed or missing module's stage passes at
 unity (`syncLevelNode`), so switching a module off never leaves its trim
@@ -119,11 +121,17 @@ them into trims and an output level are pure TypeScript
 (`ui/src/lib/engine/autoLevel.ts`, pinned by its tests): walk the chain in
 signal order, carry each change forward, and in the default mode **only turn
 down a module that goes over full scale** (`hot`, "Only when too hot") — a
-boost keeps driving the amp the way it was set; `match` sets each module to
-put out what it is fed. The status bar's **LEVEL** button is the global
-level: it always uses `match`, setting every module of the current rig at
-once whatever the setting says (`levelModeFor`) — the setting governs only the
-automatic pass, which must not move a sound the player already set. The output gain then aims at the chosen loudness
+boost keeps driving the amp the way it was set. `stage` is **gain staging**:
+every module is set afresh from its plugin's own output, one that comes out
+quieter than it goes in is raised to unity, and one that adds level keeps its
+push until its peaks pass −6 dBFS, where it is brought down to that mark but
+never below unity. The status bar's **LEVEL** button is the global level: it
+always gain-stages every module of the current rig whatever the setting says
+(`levelModeFor`) — the setting governs only the automatic pass, which must not
+move a sound the player already set. There is deliberately no "every module
+at unity" rule: it was LEVEL's first version, and it took the push out of every
+boost in front of an amp, so a levelled rig sounded different rather than
+just even. The output gain then aims at the chosen loudness
 without pushing the loudest peak more than 2 dB into the limiter. The page's
 controller (`ui/src/features/levels/`) arms a capture after any change to the
 chain's modules or routing, never after a knob, a bypass or a rig load (a

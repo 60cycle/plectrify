@@ -28,7 +28,7 @@
   )}
   aria-label={listening
     ? 'Auto level is listening — keep playing. Click to cancel'
-    : 'Set the level of every module in this rig — play for a few seconds'}
+    : 'Gain-stage every module in this rig — play for a few seconds'}
   onclick={() => (listening ? onCancel() : onLevelNow())}
 >
   <span

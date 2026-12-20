@@ -4,6 +4,7 @@ import {
   formatTrimDb,
   HOT_TARGET_PEAK_DB,
   levelModeFor,
+  STAGE_PEAK_DB,
   LOUDNESS_TARGET_RMS_DB,
   planAutoLevel,
   type AutoLevelInput,
@@ -103,26 +104,52 @@ describe('planAutoLevel — only when too hot', () => {
   });
 });
 
-describe('planAutoLevel — match every module', () => {
-  it('sets each module to put out what it is fed', () => {
-    const plan = planAutoLevel(
-      input(
-        [
-          { id: 'boost', peak: -2, rms: -16 }, // fed -26 RMS: 10 dB louder
-          { id: 'amp', peak: -6, rms: -20 }, // fed -16: 4 dB quieter
-        ],
-        { modules: 'match' },
-      ),
-    );
-    expect(plan.trims).toEqual([
-      { id: 'boost', fromDb: 0, toDb: -10 },
-      { id: 'amp', fromDb: 0, toDb: 4 },
-    ]);
+describe('planAutoLevel — gain staging', () => {
+  // The input is measured at -26 dB RMS (see `input`).
+  const stage = { modules: 'stage' as const };
+
+  it('brings a module that loses level back up to unity', () => {
+    // An EQ that comes out 8 dB quieter than it goes in.
+    const plan = planAutoLevel(input([{ id: 'eq', peak: -20, rms: -34 }], stage));
+    expect(plan.trims).toEqual([{ id: 'eq', fromDb: 0, toDb: 8 }]);
   });
 
-  it('still keeps a matched module under full scale', () => {
-    // Matching would add 10 dB to a module already peaking at -4.
-    const plan = planAutoLevel(input([{ id: 'comp', peak: -4, rms: -36 }], { modules: 'match' }));
+  it('lets a boost keep its push while it stays under the headroom mark', () => {
+    // +6 dB of boost, peaks at -8: what it is for, so it is left alone.
+    const plan = planAutoLevel(input([{ id: 'boost', peak: -8, rms: -20 }], stage));
+    expect(plan.trims).toEqual([]);
+  });
+
+  it('brings a hot boost down to the headroom mark, keeping the rest of its push', () => {
+    // +12 dB, peaks at -1: down to -6, which still leaves it 7 dB of push.
+    const plan = planAutoLevel(input([{ id: 'boost', peak: -1, rms: -14 }], stage));
+    expect(plan.trims).toEqual([{ id: 'boost', fromDb: 0, toDb: STAGE_PEAK_DB + 1 }]);
+  });
+
+  it('never takes a module below unity to reach the headroom mark', () => {
+    // Fed hot already: 2 dB of gain, peaks at -4. Unity (-2) is above -6.
+    const plan = planAutoLevel(
+      input([{ id: 'drive', peak: -4, rms: -24 }], {
+        ...stage,
+        capture: {
+          playedSeconds: 4,
+          input: at(-6, -26),
+          output: at(-4, -24),
+          modules: [{ id: 'drive', ...at(-4, -24) }],
+        },
+      }),
+    );
+    expect(plan.trims).toEqual([{ id: 'drive', fromDb: 0, toDb: -2 }]);
+  });
+
+  it('starts from the plugin’s own level, undoing a boost an earlier pass flattened', () => {
+    const plan = planAutoLevel(input([{ id: 'boost', peak: -8, rms: -20, trimDb: -6 }], stage));
+    expect(plan.trims).toEqual([{ id: 'boost', fromDb: -6, toDb: 0 }]);
+  });
+
+  it('still keeps a module under full scale', () => {
+    // Unity would need 22 dB on a module already peaking at -4.
+    const plan = planAutoLevel(input([{ id: 'comp', peak: -4, rms: -48 }], stage));
     expect(plan.trims).toEqual([{ id: 'comp', fromDb: 0, toDb: HOT_TARGET_PEAK_DB + 4 }]);
   });
 });
@@ -201,12 +228,12 @@ describe('planAutoLevel — output', () => {
 describe('levelModeFor', () => {
   it('follows the setting after a chain change', () => {
     expect(levelModeFor('auto', 'hot')).toBe('hot');
-    expect(levelModeFor('auto', 'match')).toBe('match');
+    expect(levelModeFor('auto', 'stage')).toBe('stage');
   });
 
-  it('sets every module when the player presses LEVEL', () => {
-    expect(levelModeFor('manual', 'hot')).toBe('match');
-    expect(levelModeFor('manual', 'match')).toBe('match');
+  it('gain-stages every module when the player presses LEVEL', () => {
+    expect(levelModeFor('manual', 'hot')).toBe('stage');
+    expect(levelModeFor('manual', 'stage')).toBe('stage');
   });
 });
 

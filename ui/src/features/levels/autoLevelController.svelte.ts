@@ -26,8 +26,8 @@ export interface AutoLevelContext {
 }
 
 /** Why a capture is running: the chain changed with auto level on, or the
-    user pressed LEVEL, which works with it off too and sets every module of
-    the rig (see `levelModeFor`). */
+    user pressed LEVEL, which works with it off too and gain-stages every
+    module of the rig (see `levelModeFor`). */
 type Reason = 'auto' | 'manual';
 
 /** The last levelling, for the toast and its Undo. */

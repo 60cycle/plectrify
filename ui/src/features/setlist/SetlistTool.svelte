@@ -330,7 +330,7 @@
               aria-hidden="true"
             >
               <div
-                class="h-full rounded-full bg-accent shadow-(--shadow-glow-accent-bar) transition-[width] duration-300"
+                class="h-full rounded-full bg-accent transition-[width] duration-300"
                 style:width="{setProgress * 100}%"
               ></div>
             </div>

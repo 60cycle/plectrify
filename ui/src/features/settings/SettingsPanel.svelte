@@ -35,7 +35,7 @@
   } from 'phosphor-svelte';
   import { onDestroy, onMount, tick } from 'svelte';
   import BackgroundCard from './BackgroundCard.svelte';
-  import SettingsSection from './SettingsSection.svelte';
+  import SettingsSection from '../../lib/components/AccordionSection.svelte';
   import menu from '../../lib/components/optionsMenu.module.css';
   import { slide } from 'svelte/transition';
   import type { EngineBridge } from '../../lib/engine/EngineBridge';
@@ -48,7 +48,6 @@
   } from '../../lib/engine/types';
   import { TONE3000_ARCHITECTURES } from '../../lib/engine/types';
   import { ARCHITECTURE_LABELS } from '../../lib/engine/tone3000';
-  import { THEME_CHOICES } from '../../lib/theme';
   import {
     HIDE_PLUGIN_DRAG_TYPE,
     hidePlugin,
@@ -195,11 +194,7 @@
       : `${midiBindingCount} ${midiBindingCount === 1 ? 'binding' : 'bindings'}`,
   );
 
-  const themeLabel = $derived(
-    THEME_CHOICES.find(
-      (choice) => choice.theme === appSettings.theme && choice.style === appSettings.themeStyle,
-    )?.label ?? '',
-  );
+  const themeLabel = $derived(appSettings.theme === 'light' ? 'Light' : 'Dark');
 
   /** Clamp and round to the 0.05 grid the engine normalizes to — otherwise
       repeated ± clicks accumulate float error until the echo corrects them. */
@@ -462,10 +457,6 @@
     if (backup.action === 'restore' && backup.phase === 'done') location.reload();
   });
 
-  const setTheme = (value: string) => {
-    const choice = THEME_CHOICES.find((option) => option.value === value);
-    if (choice) onSetAppSettings({ theme: choice.theme, themeStyle: choice.style });
-  };
   const setBindings = (settings: { midiBindings: Record<string, MidiTrigger> }) =>
     onSetAppSettings(settings);
 </script>
@@ -875,19 +866,15 @@
         open={openSection === 'appearance'}
         onToggle={() => toggleSection('appearance')}
       >
-        <!-- One choice of four rather than two controls: the themes are named
-             as a whole (Classic dark, Modern light), and a dropdown keeps the
-             names readable in the panel's width, where four segments would not. -->
         <CardRow label="Theme" class="font-sans text-[.8rem] font-medium">
-          <Select
-            options={[...THEME_CHOICES]}
-            value={`${appSettings.themeStyle}-${appSettings.theme}`}
-            filterable={false}
-            size="sm"
-            variant="plain"
-            class="h-[1.65rem] min-w-[7.5rem]"
-            aria-label="Theme"
-            onSelect={setTheme}
+          <SegmentedControl
+            label="Theme"
+            value={appSettings.theme}
+            options={[
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+            ]}
+            onSelect={(theme) => onSetAppSettings({ theme })}
           />
         </CardRow>
         {@render scaleRow(

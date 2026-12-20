@@ -347,7 +347,7 @@
 <section id="download" class="scroll-mt-24 px-5 py-20 sm:px-8 sm:py-24">
   <div class="mx-auto max-w-6xl">
     <div class="surface relative overflow-hidden">
-      <!-- The title band, as the app's modern dialogs carry it: the panel's
+      <!-- The title band, as the app's dialogs carry it: the panel's
            heading on a solid strip of the logo's mint, dark, with the pick
            before it. -->
       <h2

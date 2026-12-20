@@ -20,37 +20,26 @@ namespace
     }
 
     /** One theme's worth of chrome colours. The values mirror the CSS tokens in
-        ui/src/app.css (--color-space/-panel or -chrome/-accent/-danger/-muted/
-        -ink) so the title bar reads as the same surface as the page beneath it. */
+        ui/src/app.css (--color-space/-chrome-solid/-danger/-muted/-ink) so the
+        title bar reads as the same surface as the page beneath it. */
     struct Palette
     {
         juce::uint32 space;
-        juce::uint32 surface; // classic: --color-panel, the gradient's top; modern: --color-chrome-solid
-        juce::uint32 accent;
+        juce::uint32 surface; // --color-chrome-solid
         juce::uint32 danger;
         juce::uint32 muted;
         juce::uint32 ink;
         float inkK;           // --ink-k: light veils need more ink to read
-        bool modern;
     };
 
-    constexpr Palette classicDark  { 0xff020305, 0xff0f1219, 0xff00ffcc, 0xffff2a55, 0xff9ba6b5, 0xffffffff, 1.0f, false };
-    // Light is not an inversion: the neon accent drops in lightness (#00ffcc is
-    // 1.1:1 on white). The bar sits a step *below* the page's #eceff4 rather
-    // than above it — white-on-white left the chrome with no edge, so here the
-    // title bar is the darker surface the page floats on.
-    constexpr Palette classicLight { 0xffd3dae4, 0xfff0f3f7, 0xff00705f, 0xffc31435, 0xff4a5566, 0xff0d1626, 1.5f, false };
-
-    // Modern is flat: the bar is the toolbar's own opaque chrome colour, so the
-    // two read as one frame, with no gradient, no mint seam and no mint border.
-    constexpr Palette modernDark   { 0xff090a0d, 0xff111418, 0xff00ffcc, 0xffff3b5c, 0xffa5abb5, 0xffffffff, 1.0f, true };
-    constexpr Palette modernLight  { 0xffeef0f3, 0xfff8f9fa, 0xff007a66, 0xffc31435, 0xff59606b, 0xff0b0d10, 1.5f, true };
+    // Flat: the bar is the toolbar's own opaque chrome colour, so the two read
+    // as one frame, with no gradient and no coloured seam or border.
+    constexpr Palette darkPalette  { 0xff090a0d, 0xff111418, 0xffff3b5c, 0xffa5abb5, 0xffffffff, 1.0f };
+    constexpr Palette lightPalette { 0xffeef0f3, 0xfff8f9fa, 0xffc31435, 0xff59606b, 0xff0b0d10, 1.5f };
 
     constexpr const Palette& paletteFor (WindowLookAndFeel::Theme theme)
     {
-        if (theme.modern)
-            return theme.light ? modernLight : modernDark;
-        return theme.light ? classicLight : classicDark;
+        return theme.light ? lightPalette : darkPalette;
     }
 
     /** `color-mix(in srgb, ink N%, base)`: the page's veil idiom, flattened. */
@@ -79,33 +68,20 @@ namespace
             auto glyphColour = isEnabled() ? juce::Colour (palette.ink).withAlpha (0.82f)
                                            : juce::Colour (palette.muted).withAlpha (0.42f);
 
-            if (palette.modern)
+            // Flat, as Windows itself draws them: a neutral veil behind
+            // minimise and maximise, and close filled solid red with a white
+            // cross. No coloured wash and no coloured glyph.
+            if (isActive && isClose)
             {
-                // Flat, as Windows itself draws them: a neutral veil behind
-                // minimise and maximise, and close filled solid red with a
-                // white cross. No mint wash and no coloured glyph.
-                if (isActive && isClose)
-                {
-                    const auto fill = juce::Colour (palette.danger);
-                    graphics.fillAll (shouldDrawButtonAsDown ? fill.darker (0.18f) : fill);
-                    glyphColour = juce::Colours::white;
-                }
-                else if (isActive)
-                {
-                    graphics.setColour (juce::Colour (palette.ink).withAlpha ((shouldDrawButtonAsDown ? 0.14f : 0.08f) * palette.inkK));
-                    graphics.fillAll();
-                    glyphColour = juce::Colour (palette.ink);
-                }
+                const auto fill = juce::Colour (palette.danger);
+                graphics.fillAll (shouldDrawButtonAsDown ? fill.darker (0.18f) : fill);
+                glyphColour = juce::Colours::white;
             }
-            else
+            else if (isActive)
             {
-                const auto actionColour = juce::Colour (isClose ? palette.danger : palette.accent);
-
-                if (isActive)
-                    graphics.fillAll (actionColour.withAlpha (shouldDrawButtonAsDown ? 0.28f : 0.16f));
-
-                if (shouldDrawButtonAsHighlighted)
-                    glyphColour = actionColour;
+                graphics.setColour (juce::Colour (palette.ink).withAlpha ((shouldDrawButtonAsDown ? 0.14f : 0.08f) * palette.inkK));
+                graphics.fillAll();
+                glyphColour = juce::Colour (palette.ink);
             }
 
             graphics.setColour (glyphColour);
@@ -173,27 +149,11 @@ void WindowLookAndFeel::drawDocumentWindowTitleBar (juce::DocumentWindow& window
 
     const auto& palette = paletteFor (theme);
 
-    if (palette.modern)
-    {
-        // The toolbar beneath is this same colour, so the seam between them is
-        // the toolbar's own neutral divider (--toolbar-divider: ink 8% × ink-k).
-        graphics.fillAll (juce::Colour (palette.surface));
-        graphics.setColour (inkOver (palette, palette.surface, 0.08f));
-        graphics.fillRect (0, height - 1, width, 1);
-    }
-    else
-    {
-        juce::ColourGradient background (juce::Colour (palette.surface).brighter (0.035f),
-                                         0.0f, 0.0f,
-                                         juce::Colour (palette.space),
-                                         0.0f, (float) height,
-                                         false);
-        graphics.setGradientFill (background);
-        graphics.fillAll();
-
-        graphics.setColour (juce::Colour (palette.accent).withAlpha (0.34f));
-        graphics.fillRect (0, height - 1, width, 1);
-    }
+    // The toolbar beneath is this same colour, so the seam between them is the
+    // toolbar's own neutral divider (--toolbar-divider: ink 8% × ink-k).
+    graphics.fillAll (juce::Colour (palette.surface));
+    graphics.setColour (inkOver (palette, palette.surface, 0.08f));
+    graphics.fillRect (0, height - 1, width, 1);
 
     const auto titleFont = titleBarFont();
     const auto title = window.getName();
@@ -235,13 +195,12 @@ WindowLookAndFeel::Theme WindowLookAndFeel::Theme::fromPayload (const juce::var&
 {
     Theme result;
     result.light = payload["theme"].toString() == "light";
-    result.modern = payload["style"].toString() == "modern";
     return result;
 }
 
 WindowLookAndFeel::Theme WindowLookAndFeel::Theme::fromSettingsFile (const juce::File& settingsFile)
 {
-    Theme result; // dark modern: what a fresh installation paints
+    Theme result; // dark: what a fresh installation paints
 
     if (! settingsFile.existsAsFile())
         return result;
@@ -251,8 +210,6 @@ WindowLookAndFeel::Theme WindowLookAndFeel::Theme::fromSettingsFile (const juce:
         return result; // unreadable: normalizeAppSettings takes the defaults too
 
     result.light = settings["theme"].toString() == "light";
-    const auto style = settings["themeStyle"].toString();
-    result.modern = style == "modern";
     return result;
 }
 
@@ -303,10 +260,7 @@ void WindowLookAndFeel::drawResizableWindowBorder (juce::Graphics& graphics,
 {
     const auto& palette = paletteFor (theme);
 
-    // Modern keeps colour for fills and the one mint control; the window's
-    // outline is a neutral edge a step lighter (dark) or darker (light) than
-    // the page.
-    graphics.setColour (palette.modern ? inkOver (palette, palette.space, 0.16f)
-                                       : juce::Colour (palette.accent).withAlpha (0.58f));
+    // A neutral edge a step lighter (dark) or darker (light) than the page.
+    graphics.setColour (inkOver (palette, palette.space, 0.16f));
     graphics.drawRect (0, 0, width, height, 1);
 }

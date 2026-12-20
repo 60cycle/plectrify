@@ -414,15 +414,6 @@ export interface EngineBusyState {
     not by whatever Windows happens to be doing. */
 export type ThemeName = 'dark' | 'light';
 
-/** Which design the theme paints with, independent of dark or light. Classic
-    is the original look — coloured glows, ambient washes, lit and dished
-    controls. Modern follows the flat pick logo: solid colour, no gradients, no
-    glows, depth from surface steps alone. Kept apart from `ThemeName` rather
-    than folded into it so a settings file written before styles existed reads
-    unchanged, and so the native window chrome keeps receiving plain dark or
-    light. */
-export type ThemeStyle = 'classic' | 'modern';
-
 /** Which tuner readout the status bar draws. The needle shows how far off you
     are as a position; the strobe shows it as motion, drifting at the pitch
     error and freezing dead when in tune — the two share one monophonic reading
@@ -666,9 +657,6 @@ export interface AppSettings {
       index.html's boot script can paint it before the first frame — the engine's
       own copy only lands after an async file read. */
   theme: ThemeName;
-  /** Classic or modern design for that theme. Mirrored into localStorage beside
-      `theme`, for the same pre-paint reason. */
-  themeStyle: ThemeStyle;
   /** Which tuner readout the status bar draws. Defaults to the needle: the
       strobe is opt-in because it trades coarse range for fine resolution, and
       because it is pure motion (see the reduced-motion fallback). */
@@ -702,10 +690,6 @@ export interface AppSettings {
   /** Simple keeps the metronome focused on tempo and transport; Expert reveals
       meter, subdivision, volume, accent-pattern, and MIDI mapping controls. */
   metronomeViewMode: ToolViewMode;
-  /** Simple keeps the Packages panel to the bundle and the install list;
-      Expert reveals the filter box, views and tag chips, the outbound link
-      cards, and the licence disclosure. */
-  packagesViewMode: ToolViewMode;
   /** Simple keeps the noise gate's slideout to on/off and the threshold;
       Expert reveals shape, attack, hold, release and range. */
   noiseGateViewMode: ToolViewMode;

@@ -121,9 +121,12 @@ A category is either one heading (`"Effects"`) or a **path** of them
 (`["Effects", "Reverb"]`), outermost first, which renders the last segment as a
 subsection of the ones before it. Both forms are accepted everywhere, so a
 section only grows a path once it needs dividing — Effects has, Amps has not.
-An entry that spans every subsection stays on the parent (the multi-effect racks
-sit under a bare `"Effects"`); the panel draws a parent's own rows above its
-subsections. Nesting is display and nothing else: the same cosmetic field,
+An entry that spans every subsection stays on the parent
+(the multi-effect racks sit under a bare `"Effects"`). The panel is an
+accordion, one heading per *second-level* section ("Delay", "Reverb"), with a
+top-level section's own rows as a heading of their own after its subsections,
+and anything deeper folded into its second-level heading (`packageSections.ts`).
+Nesting is display and nothing else: the same cosmetic field,
 refused the same names at every depth, and no more able to move a payload than
 before. It is also why this did **not** bump `schemaVersion` — a build too old
 to read a path files those rows under "More downloads" and installs them
@@ -134,26 +137,18 @@ one `groupByCategory` in `catalogue.ts` — which builds the tree, creating a
 parent node for a heading no entry sits directly under. So adding a section, at
 any depth, is a category in the JSON and a publish — never a UI change.
 
-**`tags` is the panel's filter chips**, and the second cosmetic field. It
-answers a different question from `category` — what the thing *is*, not where it
-is filed — and a package has one answer to the first and several to the second:
-a multi-effect rack is a distortion and a delay and a reverb, and it still sits
-in one section. Always an array (no bare-string shorthand: nothing predates the
-field), refused the same `Plugins`/`Content` names at the same depth of
-cosmetic-ness, and just as unable to move a payload. The chips were built from
-the top-level heading until that showed its limit — with everything on offer
-filed under "Effects" the row read "Effects 22" and narrowed nothing — so it did
-not bump `schemaVersion` either: a build too old to read `tags` shows the panel
-it always showed. Keep the vocabulary small and reuse it; a tag used once is a
-chip that filters twenty-two rows down to one. Omitting it is legitimate and
-means the entry answers to no chip (HISE, a build tool, is the one that does).
+**`tags`** is the second cosmetic field: what the thing *is*, not where it is
+filed — a multi-effect rack is a distortion and a delay and a reverb, and it
+still sits in one section. The panel drew tags as filter chips until it became
+the accordion above; nothing on screen reads them now. They stay in the format,
+on packages and links alike, because a build that uses them again then needs no
+schema change. Always an array, refused the same `Plugins`/`Content` names, and
+just as unable to move a payload.
 
-Links carry it too, and that is the point of putting it on them: a chip asks
-what someone is after, and the honest answer to "amps" or "captures" is mostly
-things Plectrify does not host — so a chosen chip narrows the link cards rather
-than hiding them, and its count includes them. The narrowing *views*
-(Available/Installed/Updates) still drop the links whole, because those ask
-about the user's own disk, which no link is part of.
+A patch pack — `kind: "content"` with a `dependsOn` naming a package in the
+catalogue — is folded into that package's row in the panel ("+ patches"): the
+row installs and removes both. Its own `category` is therefore never shown;
+give it the plugin's anyway, for older builds.
 
 **Per-platform assets.** Every payload lives in `assets`, keyed by platform
 slug, and **no platform is the default**:

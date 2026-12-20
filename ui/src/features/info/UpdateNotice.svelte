@@ -135,12 +135,10 @@
              the installer). -->
         <div class="mt-[.5rem] h-1 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
           {#if percent === undefined}
-            <div
-              class="update-progress h-full w-1/3 rounded-full bg-accent shadow-(--shadow-glow-accent-bar)"
-            ></div>
+            <div class="update-progress h-full w-1/3 rounded-full bg-accent"></div>
           {:else}
             <div
-              class="h-full rounded-full bg-accent shadow-(--shadow-glow-accent-bar) transition-[width] duration-300"
+              class="h-full rounded-full bg-accent transition-[width] duration-300"
               style:width={`${percent}%`}
             ></div>
           {/if}

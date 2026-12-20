@@ -180,20 +180,17 @@
     border-radius: 50%;
     background: var(--color-knob);
     border: 1px solid color-mix(in srgb, var(--color-ink) 20%, transparent);
-    box-shadow:
-      inset 0 4px 10px color-mix(in srgb, var(--color-void) 80%, transparent),
-      0 5px 15px color-mix(in srgb, var(--color-void) 70%, transparent);
+    /* A flat face: no inward shading, just a small shadow under the knob that
+       lifts it off the card, the same hovered as at rest, so the accent edge
+       alone answers the pointer. Short and light — a long, heavy shadow reads
+       as a dark halo around each knob. */
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--color-void) 38%, transparent);
     position: relative;
-    transition:
-      border-color 0.3s ease,
-      box-shadow 0.3s ease;
+    transition: border-color 0.3s ease;
   }
   .knob-container:hover .knob,
   .knob-container:focus-visible .knob {
     border-color: color-mix(in srgb, var(--color-accent) 60%, transparent);
-    box-shadow:
-      inset 0 4px 10px color-mix(in srgb, var(--color-void) 80%, transparent),
-      0 5px 20px color-mix(in srgb, var(--color-accent) 25%, transparent);
   }
 
   .knob-indicator {
@@ -215,7 +212,6 @@
     height: 9px;
     background-color: var(--color-accent);
     border-radius: 2px;
-    box-shadow: var(--shadow-glow-accent);
     transition:
       width 150ms ease,
       height 150ms ease,
@@ -258,7 +254,6 @@
   }
   .detent.active::after {
     background: var(--color-accent);
-    box-shadow: var(--shadow-glow-accent);
     transform: translateX(-50%) scale(1.6);
   }
   .knob-container:hover .detent::after,
@@ -299,7 +294,6 @@
     pointer-events: none;
     opacity: 0;
     z-index: 10;
-    box-shadow: var(--shadow-glow-accent);
     transition:
       opacity 0.2s ease,
       transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -331,37 +325,7 @@
     background: var(--color-menu);
   }
 
-  /* The dark knob is lit from above as a *dished* face — a heavy top inset over
-     near-black. On a light page that same geometry reads as a hole punched in
-     the card. Light inverts it into a raised cap: a lit top edge, shading
-     gathered underneath, and a short contact shadow beneath the knob. */
   :global(:root[data-theme='light']) .knob {
-    box-shadow:
-      inset 0 1px 0 var(--color-lit),
-      inset 0 -3px 7px color-mix(in srgb, var(--color-void) 30%, transparent),
-      0 2px 4px color-mix(in srgb, var(--color-void) 28%, transparent);
-  }
-  :global(:root[data-theme='light']) .knob-container:hover .knob,
-  :global(:root[data-theme='light']) .knob-container:focus-visible .knob {
-    box-shadow:
-      inset 0 1px 0 var(--color-lit),
-      inset 0 -3px 7px color-mix(in srgb, var(--color-void) 30%, transparent),
-      0 2px 9px color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-
-  /* Modern: a flat face. The inward shading (dark's dish, light's lit cap)
-     goes; a small shadow under the knob stays, and is the same hovered as at
-     rest, so the accent edge alone answers the pointer. */
-  :global(:root[data-style='modern'][data-theme='dark']) .knob,
-  :global(:root[data-style='modern'][data-theme='dark']) .knob-container:hover .knob,
-  :global(:root[data-style='modern'][data-theme='dark']) .knob-container:focus-visible .knob {
-    /* Short and light: a flat face only needs lifting off the card, and the
-       classic dish's long 70% shadow read as a dark halo around each knob. */
-    box-shadow: 0 2px 6px color-mix(in srgb, var(--color-void) 38%, transparent);
-  }
-  :global(:root[data-style='modern'][data-theme='light']) .knob,
-  :global(:root[data-style='modern'][data-theme='light']) .knob-container:hover .knob,
-  :global(:root[data-style='modern'][data-theme='light']) .knob-container:focus-visible .knob {
     box-shadow: 0 2px 4px color-mix(in srgb, var(--color-void) 28%, transparent);
   }
 </style>

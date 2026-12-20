@@ -155,12 +155,6 @@
         value: appSettings.metronomeViewMode,
         select: (mode: 'simple' | 'expert') => onSetAppSettings({ metronomeViewMode: mode }),
       };
-    if (shownTool === 'plugins')
-      return {
-        label: 'Packages view',
-        value: appSettings.packagesViewMode,
-        select: (mode: 'simple' | 'expert') => onSetAppSettings({ packagesViewMode: mode }),
-      };
     return null;
   });
 
@@ -572,7 +566,7 @@
               bind:midiLearning={settingsMidiLearning}
             />
           {:else if shownTool === 'plugins'}
-            <PluginsPanel {engine} expert={appSettings.packagesViewMode === 'expert'} />
+            <PluginsPanel {engine} />
           {:else if shownTool === 'info'}
             <InfoPanel
               info={appInfo}
@@ -611,7 +605,7 @@
         {#if dot}
           <span
             class={[
-              'absolute top-[.18rem] right-[.18rem] size-[.42rem] rounded-full bg-(--rail-dot-color) shadow-[0_0_5px_color-mix(in_srgb,var(--rail-dot-color)_calc(60%*var(--glow-k)),transparent)]',
+              'absolute top-[.18rem] right-[.18rem] size-[.42rem] rounded-full bg-(--rail-dot-color)',
               dot.pulse === 'fast' && 'animate-[rail-rec-pulse_1s_ease-in-out_infinite]',
               dot.pulse === 'slow' && 'animate-[rail-rec-pulse_1.8s_ease-in-out_infinite]',
             ]}

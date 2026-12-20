@@ -205,7 +205,7 @@
   >
   <div
     class="relative h-[.4rem] rounded-full bg-ink/10"
-    style={`--fill:${meterFill(peak)}; --level:${meterLevel(peak)}; --gain:${gainPosition(gainDb)}`}
+    style={`--fill:${meterFill(peak)}; --gain:${gainPosition(gainDb)}`}
   >
     <!-- The fill is a full-length bar slid in from the left, inside a clip the
          shape of the track, rather than a bar whose width changes: a transform
@@ -221,21 +221,9 @@
         )}
       ></span>
     </span>
-    <!-- The hot glow would be cut by that clip, so it is a layer of its own:
-         a shadow with nothing inside it, scaled to the level. Only while hot,
-         when the level is close enough to full that the scaling is invisible. -->
-    {#if hot}
-      <span
-        class={cn(
-          'pointer-events-none absolute inset-0 origin-left [transform:scaleX(var(--level))] rounded-[inherit] shadow-[0_0_5px_color-mix(in_srgb,var(--color-hot)_calc(35%*var(--glow-k)),transparent)] [transition:transform_70ms_linear]',
-          clipping &&
-            'shadow-[0_0_6px_color-mix(in_srgb,var(--color-danger)_calc(55%*var(--glow-k)),transparent)]',
-        )}
-        aria-hidden="true"
-      ></span>
-    {/if}<span
+    <span
       class={cn(
-        'pointer-events-none absolute top-1/2 left-(--gain) z-[1] h-[.85rem] w-[.14rem] -translate-1/2 rounded-full bg-ink shadow-[0_0_5px_color-mix(in_srgb,var(--color-ink)_calc(45%*var(--glow-k)),transparent)]',
+        'pointer-events-none absolute top-1/2 left-(--gain) z-[1] h-[.85rem] w-[.14rem] -translate-1/2 rounded-full bg-ink',
         clipping && 'bg-[#fff0f2]',
       )}
       aria-hidden="true"
@@ -275,7 +263,7 @@
     />
   </div>
   {#if badge}{@render badge()}{:else if clip}<button
-      class="w-10 cursor-pointer rounded-[.2rem] border-0 bg-danger py-[.2rem] font-mono text-[length:var(--footer-font-size)] font-bold tracking-[.03em] text-lit shadow-[0_0_7px_color-mix(in_srgb,var(--color-danger)_calc(45%*var(--glow-k)),transparent)] hover:bg-[color:color-mix(in_srgb,var(--color-danger)_80%,var(--color-ink))]"
+      class="w-10 cursor-pointer rounded-[.2rem] border-0 bg-danger py-[.2rem] font-mono text-[length:var(--footer-font-size)] font-bold tracking-[.03em] text-lit hover:bg-[color:color-mix(in_srgb,var(--color-danger)_80%,var(--color-ink))]"
       onclick={clearClip}
       aria-label="Clear {sideName.toLowerCase()} clip indicator">CLIP</button
     >{:else}<output

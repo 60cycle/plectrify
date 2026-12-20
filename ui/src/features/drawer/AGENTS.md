@@ -10,16 +10,19 @@ rules that hold everywhere; the reasoning lives here.
 `ui/src/lib/engine/drawerTags.ts`, `features/drawer/drawerTree.ts`). Tabs in the
 lid (`AppSettings.drawerOpenBar` keeps the open one): Favourites, starred
 patches and plugins mixed, there only while anything is starred (A–Z, recently
-starred via `favoriteOrder`, or dragged into `favoriteCustomOrder`); Patches;
+starred via `favoriteOrder`, or dragged into `favoriteCustomOrder`); TONE3000,
+the patches downloaded from it (issue #139), always shown; Patches, every other
+patch;
 Plugins, which carries rescan and skipped. Beside them the search and a view
 menu (`DrawerViewMenu`: size, that order, plugin type, tag chips, Edit tags). The row under the lid
 holds the chips, off by default (`drawerTagRow`), and while filtered how many
 items show, with Clear filters. A search reads one tab at a time, so the others
 carry a count of their matches. The
-TONE3000 card is the first card on the Patches tab in every state, search
-included, because TONE3000 ask for a path to their catalogue wherever their
-tones appear. Patches
-sit under My patches, TONE3000 · gear and Pack · package name; plugins under
+TONE3000 card is the first card on the TONE3000 tab in every state, search
+included and with no tone downloaded yet, because TONE3000 ask for a path to
+their catalogue wherever their tones appear. TONE3000 patches sit under their
+gear (the tab already names TONE3000), the others under My patches and
+Pack · package name; plugins under
 their maker. Nobody files anything, and there is no hand order. What the user adds is
 tags, any number per patch or plugin, ticked in a menu on the card
 (`DrawerTagMenu`), plus Favourites (issue #89), all kept in

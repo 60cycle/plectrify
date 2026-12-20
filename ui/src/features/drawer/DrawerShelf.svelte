@@ -14,7 +14,7 @@
    *
    * One row, the controls worth reaching with the drawer shut: on the left
    * the tabs, which say what the list below is — Favourites first while
-   * anything is starred, then Patches and Plugins; on the
+   * anything is starred, then TONE3000, Patches and Plugins; on the
    * right the search and the view menu, behind which sits everything set once and left alone —
    * size, plugin type, rescan, skipped plugins, tag editing. The tag chips
    * are the list's, not the lid's: they sit on the row under it.
@@ -102,6 +102,7 @@
 
   const TABS = [
     ['favorites', 'Favourites'],
+    ['tone3000', 'TONE3000'],
     ['patches', 'Patches'],
     ['plugins', 'Plugins'],
   ] as const satisfies readonly (readonly [DrawerTabKey, string])[];
@@ -235,7 +236,7 @@
           size="sm"
           clearable
           class="w-full"
-          placeholder={`Search ${TABS.find(([key]) => key === tabs.open)![1].toLowerCase()}`}
+          placeholder={`Search ${tabs.open === 'tone3000' ? 'TONE3000' : TABS.find(([key]) => key === tabs.open)![1].toLowerCase()}`}
           aria-label="Search patches and plugins"
           onfocus={onFilterFocus}
         />

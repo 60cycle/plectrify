@@ -63,8 +63,13 @@ const build = (input: {
   packages?: CataloguePackage[];
   tags?: Partial<DrawerTagState>;
   favoritesSort?: FavoritesSort;
-  /** `tags` are the Patches tab's chosen tags, `pluginTags` the Plugins tab's. */
-  filter?: Partial<Omit<DrawerFilter, 'tags'>> & { tags?: string[]; pluginTags?: string[] };
+  /** `tags` are the Patches tab's chosen tags, `toneTags` the TONE3000 tab's,
+      `pluginTags` the Plugins tab's. */
+  filter?: Partial<Omit<DrawerFilter, 'tags'>> & {
+    tags?: string[];
+    toneTags?: string[];
+    pluginTags?: string[];
+  };
 }): DrawerTree =>
   buildDrawerTree({
     patches: input.patches ?? [],
@@ -74,7 +79,11 @@ const build = (input: {
     filter: {
       ...NO_FILTER,
       ...input.filter,
-      tags: { patches: input.filter?.tags ?? [], plugins: input.filter?.pluginTags ?? [] },
+      tags: {
+        tone3000: input.filter?.toneTags ?? [],
+        patches: input.filter?.tags ?? [],
+        plugins: input.filter?.pluginTags ?? [],
+      },
     },
     legacyExtension: '.so',
     favoritesSort: input.favoritesSort,
@@ -85,7 +94,7 @@ const ids = (bar: DrawerBar<{ id: string }>) =>
   bar.headings.flatMap((h) => h.items.map((i) => i.id));
 
 describe('buildDrawerTree — automatic headings', () => {
-  it('reads My patches, then TONE3000 by gear, then the packs', () => {
+  it('puts TONE3000 downloads on their own bar by gear, and the rest on Patches', () => {
     const tree = build({
       patches: [
         patch({ id: 'pack1', readOnly: true }),
@@ -95,13 +104,21 @@ describe('buildDrawerTree — automatic headings', () => {
       ],
       packages: [pkg({ id: 'pack1', name: 'JTM45' })],
     });
-    expect(labels(tree.patches)).toEqual([
-      'My patches',
-      'TONE3000 · Amp',
-      'TONE3000 · Pedal',
-      'Pack · JTM45',
-    ]);
-    expect(tree.patches.headings[1].detail).toBe('Amp');
+    expect(labels(tree.patches)).toEqual(['My patches', 'Pack · JTM45']);
+    // The tab names TONE3000, so a heading is the gear alone.
+    expect(labels(tree.tone3000)).toEqual(['Amp', 'Pedal']);
+    expect(ids(tree.tone3000)).toEqual(['t2', 't1']);
+    expect(tree.tone3000.total).toBe(2);
+    expect(tree.patches.total).toBe(2);
+  });
+
+  it('chips on each patch bar only the tags its own patches carry', () => {
+    const tree = build({
+      patches: [patch({ id: 'mine' }), patch({ id: 't', tone3000: tone('amp') })],
+      tags: { patchTags: { mine: ['Clean'], t: ['Heavy'] } },
+    });
+    expect(tree.patches.chips.map((c) => c.tag)).toEqual(['Clean']);
+    expect(tree.tone3000.chips.map((c) => c.tag)).toEqual(['Heavy']);
   });
 
   it('ignores a category for the heading — it is a tag now', () => {
@@ -400,8 +417,10 @@ describe('buildDrawerTree — plugin format', () => {
 });
 
 describe('the open bar', () => {
-  it('opens Patches until the user chooses, or Plugins when there are none', () => {
+  it('opens Patches until the user chooses, then TONE3000, or Plugins when there are none', () => {
     expect(resolveOpenBar(null, build({ patches: [patch({ id: 'a' })] }))).toBe('patches');
+    const tones = build({ patches: [patch({ id: 't', tone3000: tone('amp') })] });
+    expect(resolveOpenBar(null, tones)).toBe('tone3000');
     expect(resolveOpenBar(null, build({ plugins: [{ id: 'p', name: 'P' }] }))).toBe('plugins');
   });
 
@@ -422,6 +441,8 @@ describe('the open bar', () => {
     expect(barWith(tree, new Set(['p']))).toBe('plugins');
     expect(barWith(tree, new Set(['a', 'p']))).toBe('patches');
     expect(barWith(tree, new Set(['zzz']))).toBe(undefined);
+    const tones = build({ patches: [patch({ id: 'a' }), patch({ id: 't', tone3000: tone('x') })] });
+    expect(barWith(tones, new Set(['t']))).toBe('tone3000');
   });
 });
 

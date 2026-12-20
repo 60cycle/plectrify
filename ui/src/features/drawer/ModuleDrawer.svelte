@@ -79,18 +79,18 @@
   import PluginTile from './PluginTile.svelte';
   import PatchTile from './PatchTile.svelte';
   import PluginPictureMenu from './PluginPictureMenu.svelte';
-  import Tone3000Logo from '../tone3000/Tone3000Logo.svelte';
   import BrowseTone3000Tile from '../tone3000/BrowseTone3000Tile.svelte';
 
   /**
    * The edit-mode module drawer: everything a module can be made from, laid
-   * out to be dragged onto the rack's insert points. Two tabs in the lid —
-   * Patches (a patch is a ready-made module: knobs, look and tone) and
-   * Plugins — under one search. Under the lid, one row says how the open tab
+   * out to be dragged onto the rack's insert points. Tabs in the lid —
+   * Favourites while anything is starred, TONE3000 (the tones downloaded from
+   * it, behind the card that browses for more), Patches (a patch is a
+   * ready-made module: knobs, look and tone) and Plugins — under one search. Under the lid, one row says how the open tab
    * is narrowed: Favourites and the tags as chips, and on the right how many
    * of its items are showing, with the way back to all of them. Headings in
-   * the list are automatic: the user's own patches, TONE3000 downloads by
-   * gear, each pack by name, and plugins by maker (drawerGroups.ts). What the
+   * the list are automatic: TONE3000 downloads by gear, the user's own
+   * patches, each pack by name, and plugins by maker (drawerGroups.ts). What the
    * user adds is tags and favourites (drawerTags.ts); a search or a chip
    * flattens the list into one A–Z grid (drawerTree.ts).
    *
@@ -268,10 +268,14 @@
   const searching = $derived(query.trim() !== '');
 
   /** The chips chosen: any number of tags per tab, of which one must hold —
-      patches and plugins keep separate tags. Local, like the search: a filter
+      each bar has its own. Local, like the search: a filter
       is a question asked now, and a drawer that reopened already narrowed
       would look half-empty. */
-  let chosenTags = $state<Record<DrawerBarKey, string[]>>({ patches: [], plugins: [] });
+  let chosenTags = $state<Record<DrawerBarKey, string[]>>({
+    tone3000: [],
+    patches: [],
+    plugins: [],
+  });
   /** The open bar's chip row is in its rename/delete mode. */
   let editingTags = $state(false);
 
@@ -351,10 +355,17 @@
   const filterKey = $derived(JSON.stringify([query.trim(), format, chosenTags]));
   let drawnLimit = $derived.by((): Record<DrawerBarKey, number> => {
     void filterKey;
-    return { patches: FIRST_DRAWN_ITEMS, plugins: FIRST_DRAWN_ITEMS };
+    return { tone3000: FIRST_DRAWN_ITEMS, patches: FIRST_DRAWN_ITEMS, plugins: FIRST_DRAWN_ITEMS };
   });
+  const drawnTone3000 = $derived(drawnHeadings(tree.tone3000.headings, drawnLimit.tone3000));
   const drawnPatches = $derived(drawnHeadings(tree.patches.headings, drawnLimit.patches));
   const drawnPlugins = $derived(drawnHeadings(tree.plugins.headings, drawnLimit.plugins));
+  /** Each bar as drawn so far. */
+  const drawn = $derived({
+    tone3000: drawnTone3000,
+    patches: drawnPatches,
+    plugins: drawnPlugins,
+  });
 
   // Effect: the rest of a long tab arrives a slice at a time once its first
   // rows are up, which is timer work. Not as the list is scrolled: each slice
@@ -363,7 +374,7 @@
   // within a second of being opened and keeps it.
   $effect(() => {
     const key = storedOpen;
-    if (key === 'favorites' || !(key === 'patches' ? drawnPatches : drawnPlugins).more) return;
+    if (key === 'favorites' || !drawn[key].more) return;
     const timer = setTimeout(() => {
       drawnLimit = { ...drawnLimit, [key]: drawnLimit[key] + LATER_DRAWN_ITEMS };
     }, 40);
@@ -386,9 +397,10 @@
   const openBarKey = $derived<DrawerBarKey | undefined>(
     storedOpen === 'favorites' ? undefined : storedOpen,
   );
-  /** The open tab's tags, for Edit tags. */
+  /** The open tab's tags, for Edit tags. TONE3000 and Patches are both
+      patches, so they share one vocabulary. */
   const openTagNames = $derived(
-    openBarKey === 'patches' ? patchTagNames : openBarKey === 'plugins' ? pluginTagNames : [],
+    openBarKey === undefined ? [] : openBarKey === 'plugins' ? pluginTagNames : patchTagNames,
   );
   const openKind = $derived<TagKind>(openBarKey === 'plugins' ? 'plugin' : 'patch');
 
@@ -396,6 +408,7 @@
       reads, so their tabs can say how many it found there. */
   const tabTrees = $derived({
     favorites: tree.favorites,
+    tone3000: tree.tone3000,
     patches: tree.patches,
     plugins: tree.plugins,
   });
@@ -403,13 +416,14 @@
   /** The other tabs with something to show: Favourites only while anything
       is starred, since it has no tab otherwise. */
   const otherTrees = $derived(
-    (['favorites', 'patches', 'plugins'] as const)
+    (['favorites', 'tone3000', 'patches', 'plugins'] as const)
       .filter((key) => key !== storedOpen && (key !== 'favorites' || tree.favorites.total > 0))
       .map((key) => tabTrees[key]),
   );
 
   const TAB_LABELS: Record<DrawerTabKey, string> = {
     favorites: 'Favourites',
+    tone3000: 'TONE3000',
     patches: 'Patches',
     plugins: 'Plugins',
   };
@@ -444,7 +458,7 @@
       would otherwise go on narrowing the list with nothing on screen to say
       so or to undo it. */
   function setTagRow(shown: boolean) {
-    if (!shown) chosenTags = { patches: [], plugins: [] };
+    if (!shown) chosenTags = { tone3000: [], patches: [], plugins: [] };
     onSetTagRow(shown);
   }
 
@@ -487,7 +501,7 @@
   const narrowed = $derived(
     searching ||
       (openBarKey !== undefined && chosenTags[openBarKey].length > 0) ||
-      (storedOpen !== 'patches' && format !== 'all'),
+      ((storedOpen === 'plugins' || storedOpen === 'favorites') && format !== 'all'),
   );
 
   /** The chips show: asked for in the view menu, and on a tab with tags. */
@@ -495,6 +509,7 @@
 
   const NOUNS: Record<DrawerTabKey, [string, string]> = {
     favorites: ['favourite', 'favourites'],
+    tone3000: ['TONE3000 patch', 'TONE3000 patches'],
     patches: ['patch', 'patches'],
     plugins: ['plugin', 'plugins'],
   };
@@ -508,7 +523,7 @@
   }
 
   function showEverything() {
-    chosenTags = { patches: [], plugins: [] };
+    chosenTags = { tone3000: [], patches: [], plugins: [] };
     formatChoice = 'all';
   }
 
@@ -546,7 +561,7 @@
   let revealedIds = $state<ReadonlySet<string>>(new Set());
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
   /** The same, for the TONE3000 card, which has no id to be in that set: it
-      is one card in a fixed place — first on the Patches tab — rather than
+      is one card in a fixed place — first on the TONE3000 tab — rather than
       one of a list. */
   let browseRevealed = $state(false);
   let browseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -609,10 +624,20 @@
       Plugins comes back to the same place. The list is remounted per tab,
       so the offset has to live out here; it is plain data, not state —
       nothing draws from it, the list only reads it once as it mounts. */
-  const barScroll: Record<DrawerTabKey, number> = { favorites: 0, patches: 0, plugins: 0 };
+  const barScroll: Record<DrawerTabKey, number> = {
+    favorites: 0,
+    tone3000: 0,
+    patches: 0,
+    plugins: 0,
+  };
   /** How far down each tab's drawn list the view reaches, as a share of the
       list's height: what `selectBar` keeps of a tab it leaves. */
-  const barReach: Record<DrawerTabKey, number> = { favorites: 0, patches: 0, plugins: 0 };
+  const barReach: Record<DrawerTabKey, number> = {
+    favorites: 0,
+    tone3000: 0,
+    patches: 0,
+    plugins: 0,
+  };
 
   /** Restores a bar body's scroll offset as it mounts and records it as it
       changes. */
@@ -735,13 +760,13 @@
 
   onMount(() => {
     const stop = onRevealRequest(async (request) => {
-      // The TONE3000 card is first on the Patches tab, whatever the filter:
+      // The TONE3000 card is first on the TONE3000 tab, whatever the filter:
       // nothing to resolve — raising the drawer onto that tab and its top is
       // the whole of it.
       if (request.kind === 'browse') {
         if (collapsed) onSetCollapsed(false);
-        if (storedOpen !== 'patches') onSetOpenBar('patches');
-        barScroll.patches = 0;
+        if (storedOpen !== 'tone3000') onSetOpenBar('tone3000');
+        barScroll.tone3000 = 0;
         await tick();
         listEl?.querySelector('[role="tabpanel"]')?.scrollTo({ top: 0 });
         browseRevealed = true;
@@ -770,9 +795,9 @@
       // The tile may sit past what its tab has drawn so far.
       if (bar) {
         const through =
-          bar === 'patches'
-            ? drawnThrough(tree.patches.headings, wanted)
-            : drawnThrough(tree.plugins.headings, wanted);
+          bar === 'plugins'
+            ? drawnThrough(tree.plugins.headings, wanted)
+            : drawnThrough(tree[bar].headings, wanted);
         drawnLimit = {
           ...drawnLimit,
           [bar]: Math.max(drawnLimit[bar], through + FIRST_DRAWN_ITEMS),
@@ -920,6 +945,7 @@
       open: storedOpen,
       counts: {
         favorites: tree.favorites.total,
+        tone3000: tree.tone3000.total,
         patches: tree.patches.total,
         plugins: tree.plugins.total,
       },
@@ -1000,19 +1026,12 @@
 
     <!-- A heading inside a bar: automatic, so nothing to open or close. A
          flattened bar has one heading with no label, and draws none. -->
-    {#snippet heading(label: string, count: number, detail?: string, tone3000?: boolean)}
+    {#snippet heading(label: string, count: number)}
       {#if label}
         <h5
           class="flex items-center gap-1.5 pt-2 pb-1.5 text-[length:var(--drawer-font-label)] font-semibold tracking-[.06em] text-muted/80 uppercase"
         >
-          {#if tone3000}
-            <!-- The wordmark is the word: TONE3000's own name for itself
-                 everywhere else they appear. Its alt text names it. -->
-            <Tone3000Logo height={11} class="shrink-0" />
-            <span class="truncate">· {detail}</span>
-          {:else}
-            <span class="truncate">{label}</span>
-          {/if}
+          <span class="truncate">{label}</span>
           <span class="ml-auto pl-2 font-medium tracking-normal tabular-nums opacity-75"
             >{count}</span
           >
@@ -1150,7 +1169,7 @@
       )}
     {/snippet}
 
-    <!-- The way to more patches, first on the Patches tab: before every
+    <!-- The way to more tones, first on the TONE3000 tab: before every
          heading and kept through a search, since TONE3000 ask for a path to
          their catalogue from anywhere their tones are shown. -->
     {#snippet tone3000Card()}
@@ -1227,8 +1246,36 @@
             {:else}
               <p class="pt-1 pb-3 text-xs text-muted">Nothing here matches.</p>
             {/if}
+          {:else if storedOpen === 'tone3000'}
+            {#each drawnTone3000.headings as { heading: group, items }, i (group.key)}
+              <section
+                class="drawer-section"
+                style:contain-intrinsic-height={sectionSize('tone3000', group.key, items.length)}
+                style:min-height={sectionFloor(
+                  'tone3000',
+                  group.key,
+                  items.length,
+                  group.items.length,
+                )}
+              >
+                {@render heading(group.label, group.items.length)}
+                <div
+                  class={[tileList, !group.label && 'pt-1']}
+                  role="list"
+                  {@attach measureSection('tone3000', group.key, items.length, group.items.length)}
+                >
+                  {#if i === 0}{@render tone3000Card()}{/if}
+                  {@render patchEntries(items)}
+                </div>
+              </section>
+            {:else}
+              <div class={['pt-1 pb-2', tileList]}>{@render tone3000Card()}</div>
+              {#if tree.tone3000.total > 0}
+                {@render emptyBar(tree.tone3000, '')}
+              {/if}
+            {/each}
           {:else if storedOpen === 'patches'}
-            {#each drawnPatches.headings as { heading: group, items }, i (group.key)}
+            {#each drawnPatches.headings as { heading: group, items } (group.key)}
               <section
                 class="drawer-section"
                 style:contain-intrinsic-height={sectionSize('patches', group.key, items.length)}
@@ -1239,26 +1286,19 @@
                   group.items.length,
                 )}
               >
-                {@render heading(
-                  group.label,
-                  group.items.length,
-                  group.detail,
-                  group.kind === 'tone3000',
-                )}
+                {@render heading(group.label, group.items.length)}
                 <div
                   class={[tileList, !group.label && 'pt-1']}
                   role="list"
                   {@attach measureSection('patches', group.key, items.length, group.items.length)}
                 >
-                  {#if i === 0}{@render tone3000Card()}{/if}
                   {@render patchEntries(items)}
                 </div>
               </section>
             {:else}
-              <div class={['pt-1 pb-2', tileList]}>{@render tone3000Card()}</div>
               {@render emptyBar(
                 tree.patches,
-                'No patches yet. Save one from a module’s patch menu, get a tone from TONE3000, or install a pack from the Packages panel.',
+                'No patches yet. Save one from a module’s patch menu, or install a pack from the Packages panel.',
               )}
             {/each}
           {:else}
@@ -1309,14 +1349,16 @@
               {/if}
             {/each}
           {/if}
-          {#if openBarKey && (openBarKey === 'patches' ? drawnPatches : drawnPlugins).more}
+          {#if openBarKey && drawn[openBarKey].more}
             <!-- Stands in for the sections still to be drawn, so the list is its
                  full length, and the scrollbar the right size, from the start. -->
             <div
               aria-hidden="true"
-              style:height="{storedOpen === 'patches'
-                ? undrawnHeight('patches', tree.patches.headings, drawnPatches.headings.length)
-                : undrawnHeight('plugins', tree.plugins.headings, drawnPlugins.headings.length)}px"
+              style:height="{undrawnHeight(
+                openBarKey,
+                tree[openBarKey].headings,
+                drawn[openBarKey].headings.length,
+              )}px"
             ></div>
           {/if}
           {#if searching}

@@ -9,7 +9,7 @@
    *
    * The label is the verb — LEVEL RIG says what the click does — and a small
    * tag after it is auto level's state, AUTO in the accent or a muted OFF. The
-   * pill itself stays the idle grey: auto level is on by default, and a pill
+   * pill itself stays the idle grey: auto level may be on all evening, and a pill
    * tinted all evening is one the eye learns to ignore; the tag is enough.
    * While a capture runs the whole pill turns accent, says KEEP PLAYING… and
    * fills as the playing adds up; a click then cancels it. It never changes

@@ -89,7 +89,7 @@ fixed rule (`levelModeFor`) — no modes, no loudness choice:
   routing — never after a knob, a bypass or a rig load (a saved rig carries
   its own trims) — **only turns down a module that goes over full scale**
   (`hot`). Adding a pedal must not move a sound the player already set. It
-  can be switched off (`AppSettings.autoLevel`, on by default).
+  can be switched off (`AppSettings.autoLevel`, off by default).
 - A click on the status bar's **LEVEL RIG** pill **gain-stages** the whole rig
   (`stage`):
   every module is set afresh from its plugin's own output, one that comes out

@@ -4,8 +4,6 @@ import {
   UNCATEGORISED,
   describeInstallError,
   dependencyName,
-  filterLinks,
-  filterPackages,
   groupByCategory,
   isUpdatable,
   normalizeCatalogueState,
@@ -18,7 +16,6 @@ import {
   resolveInstallIds,
   settleInstallRun,
   stageForItem,
-  tagCounts,
   type CataloguePackage,
   type CatalogueLink,
   type CatalogueBundle,
@@ -622,163 +619,5 @@ describe('bundlePendingBytes over the unified list', () => {
     };
 
     expect(bundlePendingBytes(bundle, s, {})).toBe(350);
-  });
-});
-
-describe('filterPackages', () => {
-  const items = [
-    item({ id: 'reev-r', name: 'REEV-R', purpose: 'Convolution reverb', installed: true }),
-    item({ id: 'fire', name: 'Fire', purpose: 'Multiband distortion', category: ['Drive'] }),
-    item({
-      id: 'qdelay',
-      name: 'QDelay',
-      purpose: 'Dual delay',
-      installed: true,
-      updateAvailable: true,
-    }),
-    item({ id: 'mac-only', name: 'MacOnly', purpose: 'Tape', available: false }),
-  ];
-
-  it('shows every package under the all view', () => {
-    expect(filterPackages(items, 'all', '').map((i) => i.id)).toEqual([
-      'reev-r',
-      'fire',
-      'qdelay',
-      'mac-only',
-    ]);
-  });
-
-  it('keeps only what this platform could actually add', () => {
-    // MacOnly is missing too, but its row can never offer a button — a view
-    // answering "what can I add" that lists it is answering something else.
-    expect(filterPackages(items, 'installable', '').map((i) => i.id)).toEqual(['fire']);
-  });
-
-  it('keeps only the packages with a newer version published', () => {
-    expect(filterPackages(items, 'updatable', '').map((i) => i.id)).toEqual(['qdelay']);
-  });
-
-  it('matches the query against name, purpose and heading alike', () => {
-    expect(filterPackages(items, 'all', 'reev').map((i) => i.id)).toEqual(['reev-r']);
-    expect(filterPackages(items, 'all', 'DELAY').map((i) => i.id)).toEqual(['qdelay']);
-    expect(filterPackages(items, 'all', 'drive').map((i) => i.id)).toEqual(['fire']);
-  });
-
-  it('ignores surrounding whitespace and treats an empty query as no filter', () => {
-    expect(filterPackages(items, 'all', '   ')).toHaveLength(items.length);
-    expect(filterPackages(items, 'all', '  fire  ').map((i) => i.id)).toEqual(['fire']);
-  });
-
-  it('applies the view and the query together', () => {
-    expect(filterPackages(items, 'installable', 'reev')).toEqual([]);
-  });
-});
-
-describe('filterLinks', () => {
-  const links = [
-    { ...link(['Pro freeware'], 'Valhalla Supermassive'), note: 'Vast reverbs and delays' },
-    { ...link(['More plugins'], 'BYOD'), note: 'Build-your-own distortion' },
-  ];
-
-  it('matches a link on its label, its note and its heading', () => {
-    expect(filterLinks(links, 'valhalla').map((l) => l.label)).toEqual(['Valhalla Supermassive']);
-    expect(filterLinks(links, 'distortion').map((l) => l.label)).toEqual(['BYOD']);
-    expect(filterLinks(links, 'freeware').map((l) => l.label)).toEqual(['Valhalla Supermassive']);
-  });
-
-  it('returns every link for an empty query', () => {
-    expect(filterLinks(links, '')).toHaveLength(2);
-  });
-});
-
-describe('tagCounts', () => {
-  it('counts by tag, in first-appearance order, an entry under each of its own', () => {
-    const counts = tagCounts([
-      item({ id: 'a', tags: ['Delay', 'Modulation'] }),
-      item({ id: 'b', tags: ['Reverb'] }),
-      item({ id: 'c', tags: ['Delay'] }),
-    ]);
-    expect(counts).toEqual([
-      { tag: 'Delay', count: 2 },
-      { tag: 'Modulation', count: 1 },
-      { tag: 'Reverb', count: 1 },
-    ]);
-  });
-
-  it('counts packages and links as one list, so a chip speaks for both cards', () => {
-    const counts = tagCounts([
-      item({ id: 'a', tags: ['Reverb'] }),
-      link(['Pro freeware'], 'Valhalla Supermassive', ['Reverb', 'Delay']),
-    ]);
-    expect(counts).toEqual([
-      { tag: 'Reverb', count: 2 },
-      { tag: 'Delay', count: 1 },
-    ]);
-  });
-
-  it('offers no chip for an untagged entry rather than a fallback one', () => {
-    expect(tagCounts([item({ id: 'a' }), item({ id: 'b', tags: ['Amps'] })])).toEqual([
-      { tag: 'Amps', count: 1 },
-    ]);
-  });
-
-  it('counts an entry once under a tag it somehow repeats', () => {
-    expect(tagCounts([item({ id: 'a', tags: ['Delay', 'Delay'] })])).toEqual([
-      { tag: 'Delay', count: 1 },
-    ]);
-  });
-});
-
-describe('filterPackages by tag', () => {
-  const items = [
-    item({ id: 'a', name: 'Fire', tags: ['Distortion'] }),
-    item({ id: 'b', name: 'Verb', tags: ['Reverb', 'Distortion'] }),
-    item({ id: 'c', name: 'Amp', tags: ['Amps'], installed: true }),
-    item({ id: 'd', name: 'Tool' }),
-  ];
-
-  it('keeps every entry carrying the tag, wherever it is filed', () => {
-    expect(filterPackages(items, 'all', '', 'Distortion').map((i) => i.id)).toEqual(['a', 'b']);
-  });
-
-  it('narrows alongside the view and the query rather than replacing them', () => {
-    expect(filterPackages(items, 'installed', '', 'Distortion')).toEqual([]);
-    expect(filterPackages(items, 'all', 'verb', 'Distortion').map((i) => i.id)).toEqual(['b']);
-  });
-
-  it('drops an untagged entry from every chip, and treats no tag as everything', () => {
-    expect(filterPackages(items, 'all', '', 'Amps').map((i) => i.id)).toEqual(['c']);
-    expect(filterPackages(items, 'all', '', '')).toHaveLength(4);
-  });
-
-  it('matches a tag typed into the filter box, since it is on a chip on screen', () => {
-    expect(filterPackages(items, 'all', 'reverb').map((i) => i.id)).toEqual(['b']);
-  });
-});
-
-describe('filterLinks by tag', () => {
-  const links = [
-    link(['Pro freeware'], 'Valhalla', ['Reverb', 'Delay']),
-    link(['Open source'], 'BYOD', ['Distortion']),
-    link(['Open source'], 'HISE'),
-  ];
-
-  it('narrows the links a chip rather than hiding them, which is why they carry tags', () => {
-    expect(filterLinks(links, '', 'Reverb').map((l) => l.label)).toEqual(['Valhalla']);
-  });
-
-  it('applies the chip and the query together, and no chip means every link', () => {
-    expect(filterLinks(links, 'byod', 'Reverb')).toEqual([]);
-    expect(filterLinks(links, '', '')).toHaveLength(3);
-  });
-});
-
-describe('filterPackages installed view', () => {
-  it('keeps what is on disk even once its payload stops being offered', () => {
-    const items = [
-      item({ id: 'a', installed: true, available: false, unlisted: true }),
-      item({ id: 'b' }),
-    ];
-    expect(filterPackages(items, 'installed', '').map((i) => i.id)).toEqual(['a']);
   });
 });

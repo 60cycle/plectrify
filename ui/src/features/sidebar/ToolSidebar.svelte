@@ -155,12 +155,6 @@
         value: appSettings.metronomeViewMode,
         select: (mode: 'simple' | 'expert') => onSetAppSettings({ metronomeViewMode: mode }),
       };
-    if (shownTool === 'plugins')
-      return {
-        label: 'Packages view',
-        value: appSettings.packagesViewMode,
-        select: (mode: 'simple' | 'expert') => onSetAppSettings({ packagesViewMode: mode }),
-      };
     return null;
   });
 
@@ -572,7 +566,7 @@
               bind:midiLearning={settingsMidiLearning}
             />
           {:else if shownTool === 'plugins'}
-            <PluginsPanel {engine} expert={appSettings.packagesViewMode === 'expert'} />
+            <PluginsPanel {engine} />
           {:else if shownTool === 'info'}
             <InfoPanel
               info={appInfo}

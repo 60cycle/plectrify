@@ -5,7 +5,7 @@
   import menu from '../../lib/components/optionsMenu.module.css';
   import SegmentedControl from '../../lib/components/SegmentedControl.svelte';
   import Select from '../../lib/components/Select.svelte';
-  import SettingsSection from './SettingsSection.svelte';
+  import SettingsSection from '../../lib/components/AccordionSection.svelte';
   import type { EngineBridge } from '../../lib/engine/EngineBridge';
   import type { AppSettings, Rig } from '../../lib/engine/types';
   import {

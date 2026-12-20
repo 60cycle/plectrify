@@ -35,7 +35,7 @@
   } from 'phosphor-svelte';
   import { onDestroy, onMount, tick } from 'svelte';
   import BackgroundCard from './BackgroundCard.svelte';
-  import SettingsSection from './SettingsSection.svelte';
+  import SettingsSection from '../../lib/components/AccordionSection.svelte';
   import menu from '../../lib/components/optionsMenu.module.css';
   import { slide } from 'svelte/transition';
   import type { EngineBridge } from '../../lib/engine/EngineBridge';

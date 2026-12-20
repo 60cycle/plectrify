@@ -164,7 +164,6 @@ MainComponent::MainComponent()
         rack.setNoiseGateShape (savedState->getIntAttribute (
             "noiseGateShape", (int) NoiseGate::defaultShape));
         rack.setTunerEnabled (savedState->getBoolAttribute ("tunerEnabled", true));
-        rack.setFeedbackGuardEnabled (savedState->getBoolAttribute ("feedbackGuardEnabled", false));
         rack.setLooperPostChain (savedState->getBoolAttribute ("looperPostChain", true));
         rack.setLooperArmEnabled (savedState->getBoolAttribute ("looperArmEnabled", true));
         rack.setLooperArmThresholdDb ((float) savedState->getDoubleAttribute (
@@ -1066,9 +1065,6 @@ void MainComponent::saveAudioDeviceState()
         xml->setAttribute ("noiseGateRangeDb", rack.getNoiseGateRangeDb());
         xml->setAttribute ("noiseGateShape", rack.getNoiseGateShape());
         xml->setAttribute ("tunerEnabled", rack.isTunerEnabled());
-        // The guard's arming is a preference; its latch is not. Restoring a mute
-        // from a session that ended hours ago would only look like a dead rig.
-        xml->setAttribute ("feedbackGuardEnabled", rack.isFeedbackGuardEnabled());
         xml->setAttribute ("looperPostChain", rack.isLooperPostChain());
         xml->setAttribute ("looperArmEnabled", rack.isLooperArmEnabled());
         xml->setAttribute ("looperArmThresholdDb", rack.getLooperArmThresholdDb());

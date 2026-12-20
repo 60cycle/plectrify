@@ -34,6 +34,8 @@ import type {
 } from './types';
 import { looperSessionName, normalizeLooperSessions, pruneLooperSessions } from './looperSessions';
 import { DEFAULT_STATUS_STATE } from './types';
+import type { ModuleLevels } from './types';
+import type { LevelCaptureResult, LevelStats } from './autoLevel';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from './appSettings';
 import { knobMeterPatch } from './contentMidi';
 import { noiseGateShapeFromEngine, noiseGateSteadyReductionDb } from './noiseGate';
@@ -826,7 +828,7 @@ const MOCK_APP_INFO: AppInfo = {
           autoStandby: false,
           looper: false,
           metronome: false,
-          feedbackGuard: false,
+          outputLimiter: false,
           backup: false,
           selfUpdate: false,
           thumbnailBatch: false,
@@ -838,7 +840,7 @@ const MOCK_APP_INFO: AppInfo = {
           autoStandby: true,
           looper: true,
           metronome: true,
-          feedbackGuard: true,
+          outputLimiter: true,
           backup: true,
           // Offered whatever the browser's OS, so the notice's install path is
           // drivable in `pnpm dev` on a Mac too.
@@ -936,6 +938,15 @@ function withMissingState(module: RackModule): RackModule {
  * In-memory stand-in for the audio engine. Fully interactive so the UI can be
  * built and demoed in the browser with no JUCE/VSTs present.
  */
+/** A mock module's own gain, -6 to +9 dB, fixed by its id: some modules come
+    out quieter than they go in, some hotter, and the odd one clips — enough to
+    exercise auto level and the CLIP badge in a browser. */
+function mockModuleGainDb(id: string): number {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return -6 + (Math.abs(hash) % 16);
+}
+
 export class MockEngine implements EngineBridge {
   private rack: RackModule[] = [];
   private listeners = new Set<(rack: RackModule[]) => void>();
@@ -1046,6 +1057,17 @@ export class MockEngine implements EngineBridge {
   };
   private startedAtMs = performance.now();
   private statusListeners = new Set<(status: StatusState) => void>();
+  private moduleLevelListeners = new Set<(levels: ModuleLevels) => void>();
+  /** The simulated auto-level capture: armed, playing time heard, and the
+      loudest pre-trim peak seen at each point (RMS is taken as 14 dB under,
+      a guitar's typical crest). Null while none is armed. */
+  private levelCapture: {
+    seconds: number;
+    inputPeak: number;
+    outputPeak: number;
+    modules: Map<string, number>;
+  } | null = null;
+  private lastLevelCapture: LevelCaptureResult | null = null;
   private appSettings = loadAppSettings();
   private appSettingsListeners = new Set<(settings: AppSettings) => void>();
   // Auto Standby, simulated so the UI can be built and demoed standalone. The
@@ -1076,14 +1098,6 @@ export class MockEngine implements EngineBridge {
     (window as { plectrifyInjectMidi?: (event: MidiEvent) => void }).plectrifyInjectMidi = (
       event,
     ) => this.injectMidi([event]);
-
-    // Same reasoning for the feedback guard: nothing here analyses audio, so
-    // `plectrifyTripFeedback()` is the only way to see the tripped pill in the
-    // browser. Clearing it is the ordinary path â€” a click on the pill.
-    (window as { plectrifyTripFeedback?: () => void }).plectrifyTripFeedback = () => {
-      this.status = { ...this.status, feedbackMuted: true };
-      this.emitStatus();
-    };
 
     const current = loadWorkingSnapshot();
     if (current) {
@@ -1132,6 +1146,7 @@ export class MockEngine implements EngineBridge {
             this.status.noiseGateRangeDb,
           )
         : 0;
+      const chain = this.tickModuleLevels(asleep ? 0 : inputPeak);
       this.status = {
         ...this.status,
         ...standby,
@@ -1142,8 +1157,9 @@ export class MockEngine implements EngineBridge {
         inputPeak,
         noiseGateReductionDb,
         noiseGateOpen: noiseGateReductionDb === 0,
-        outputPeak:
-          asleep || this.status.midiTunerActive ? 0 : 0.05 + Math.abs(Math.sin(t * 1.7)) * 0.72,
+        outputPeak: asleep || this.status.midiTunerActive ? 0 : chain.outputPeak,
+        limiterReductionDb: chain.limiterReductionDb,
+        levelCaptureSeconds: this.levelCapture ? this.levelCapture.seconds : -1,
         tunerReading: detected
           ? // Built the way TunerDetector publishes it: the reference for the
             // stable note, scaled by the smoothed cents.
@@ -1166,6 +1182,86 @@ export class MockEngine implements EngineBridge {
       };
       this.emitStatus();
     }, 66);
+  }
+
+  /** One tick of the simulated chain: each module scales what it is fed by a
+      fixed amount of its own (from its id, so a rig keeps its character),
+      then its trim; the output adds the master gain and holds the ceiling.
+      Lanes are walked in rack order — near enough for a stand-in. Feeds the
+      module levels, the auto-level capture and the OUT meter. */
+  private tickModuleLevels(inputPeak: number): { outputPeak: number; limiterReductionDb: number } {
+    const dbToGain = (db: number) => Math.pow(10, db / 20);
+    const levels: Record<string, { peak: number; clipped: boolean }> = {};
+    let signal = inputPeak;
+    const capture = this.levelCapture;
+    const playing = inputPeak > 0.01;
+    if (capture && playing) {
+      capture.seconds += 0.066;
+      capture.inputPeak = Math.max(capture.inputPeak, inputPeak);
+    }
+    for (const m of this.rack) {
+      if (m.bypassed || m.missing) {
+        levels[m.id] = { peak: signal, clipped: signal > 1 };
+        continue;
+      }
+      const pre = signal * dbToGain(mockModuleGainDb(m.id));
+      if (capture && playing)
+        capture.modules.set(m.id, Math.max(capture.modules.get(m.id) ?? 0, pre));
+      signal = pre * dbToGain(m.trimDb ?? 0);
+      levels[m.id] = { peak: signal, clipped: signal > 1 };
+    }
+    if (capture && playing) capture.outputPeak = Math.max(capture.outputPeak, signal);
+    for (const listener of this.moduleLevelListeners) listener(levels);
+
+    const out = signal * dbToGain(this.status.outputGainDb);
+    const ceiling = dbToGain(-1);
+    return {
+      outputPeak: Math.min(out, ceiling),
+      limiterReductionDb: out > ceiling ? 20 * Math.log10(ceiling / out) : 0,
+    };
+  }
+
+  setModuleTrims(trims: readonly { id: string; trimDb: number }[]): void {
+    const byId = new Map(trims.map((t) => [t.id, t.trimDb]));
+    this.rack = this.rack.map((m) => {
+      const next = byId.get(m.id);
+      if (next === undefined || !Number.isFinite(next)) return m;
+      const trimDb = Math.min(12, Math.max(-24, next));
+      return { ...m, trimDb: Math.abs(trimDb) < 0.05 ? undefined : trimDb };
+    });
+    this.emit();
+    this.persistWorking();
+  }
+
+  subscribeModuleLevels(listener: (levels: ModuleLevels) => void): () => void {
+    this.moduleLevelListeners.add(listener);
+    return () => this.moduleLevelListeners.delete(listener);
+  }
+
+  startLevelCapture(): void {
+    this.levelCapture = { seconds: 0, inputPeak: 0, outputPeak: 0, modules: new Map() };
+  }
+
+  stopLevelCapture(): void {
+    if (this.levelCapture) this.lastLevelCapture = this.readCaptureNow(this.levelCapture);
+    this.levelCapture = null;
+  }
+
+  async readLevelCapture(): Promise<LevelCaptureResult | null> {
+    return this.levelCapture ? this.readCaptureNow(this.levelCapture) : this.lastLevelCapture;
+  }
+
+  private readCaptureNow(capture: NonNullable<MockEngine['levelCapture']>): LevelCaptureResult {
+    const stats = (peak: number): LevelStats => {
+      const peakDb = peak > 0 ? 20 * Math.log10(peak) : -100;
+      return { peakDb, rmsDb: peakDb - 14, seconds: peak > 0 ? capture.seconds : 0 };
+    };
+    return {
+      playedSeconds: capture.seconds,
+      input: stats(capture.inputPeak),
+      output: stats(capture.outputPeak),
+      modules: [...capture.modules].map(([id, peak]) => ({ id, ...stats(peak) })),
+    };
   }
 
   /** Advance the simulated standby clock and return the status fields for it. */

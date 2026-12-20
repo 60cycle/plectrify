@@ -131,6 +131,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   metronomeViewMode: 'simple',
   packagesViewMode: 'simple',
   noiseGateViewMode: 'simple',
+  autoLevel: true,
+  moduleLevelBars: false,
   songEditMode: false,
   looperSessionAutoCleanup: true,
   looperSessionAutoCleanupLimit: 20,
@@ -489,6 +491,8 @@ export function normalizeAppSettings(value: unknown): AppSettings {
       candidate?.noiseGateViewMode,
       DEFAULT_APP_SETTINGS.noiseGateViewMode,
     ),
+    autoLevel: bool(candidate?.autoLevel, DEFAULT_APP_SETTINGS.autoLevel),
+    moduleLevelBars: bool(candidate?.moduleLevelBars, DEFAULT_APP_SETTINGS.moduleLevelBars),
     songEditMode: bool(candidate?.songEditMode, DEFAULT_APP_SETTINGS.songEditMode),
     looperSessionAutoCleanup: bool(
       candidate?.looperSessionAutoCleanup,

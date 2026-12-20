@@ -37,14 +37,18 @@ struct HostCapabilities
     // and to replace — or erase — them under every other instance at once.
     bool backup = true;         ///< the Settings panel's backup/restore/reset rows
 
-    // The three practice tools. Each is a fixed graph node plus a panel, and
+    // The two practice tools. Each is a fixed graph node plus a panel, and
     // each is declined by the plugin for a reason of its own — see
     // PlectrifyAudioProcessor::capabilities(). Declining one drops the node from
     // the chain as well as the surface: a looper that is merely hidden still
     // costs its 46 MB of loop buffer per instance.
     bool looper        = true;  ///< the loop recorder and its session archive
     bool metronome     = true;  ///< the practice click
-    bool feedbackGuard = true;  ///< the acoustic-feedback detector and its latch
+
+    // The brickwall at -1 dBFS on the way to the interface (OutputLimiter).
+    // Declined by the plugin: in a DAW the track's own processing follows us,
+    // and a limiter hidden inside a plugin is not ours to add there.
+    bool outputLimiter = true;  ///< the output limiter and its LIMIT pill
 
     // Installing a newer Plectrify from inside the app: download the
     // installer, verify it, run it silently, quit, come back as the new

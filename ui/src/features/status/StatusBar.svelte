@@ -5,13 +5,17 @@
   import type { EngineBridge, SettableStatus } from '../../lib/engine/EngineBridge';
   import type { AppSettings, HostCapabilities, StatusState } from '../../lib/engine/types';
   import { assignBinding, clearBinding, isPress, triggerOf } from '../../lib/engine/midi';
-  import FeedbackPanel from './FeedbackPanel.svelte';
   import GainMeter from './GainMeter.svelte';
   import GateButton from './GateButton.svelte';
   import GatePanel from './GatePanel.svelte';
   import MuteButton from './MuteButton.svelte';
+  import MutePanel from './MutePanel.svelte';
   import TunerPanel from './TunerPanel.svelte';
   import TunerReadout from './TunerReadout.svelte';
+  import AutoLevelPill from '../levels/AutoLevelPill.svelte';
+  import LevelPanel from '../levels/LevelPanel.svelte';
+  import LimitPill from '../levels/LimitPill.svelte';
+  import type { AutoLevelController } from '../levels/autoLevelController.svelte';
 
   interface Props {
     engine: EngineBridge;
@@ -19,10 +23,12 @@
     onSetStatus: (status: Partial<SettableStatus>) => void;
     appSettings: AppSettings;
     onSetAppSettings: (settings: Partial<AppSettings>) => void;
-    /** Gates the feedback-guard slideout alone. The MUTE pill it sits above is
+    /** Gates the host-specific surfaces (the LIMIT pill). The MUTE pill is
         never gated — a hand mute is a panic control every host owes the
         player. */
     capabilities: HostCapabilities;
+    /** Auto level's state for its pill, and the limiter's for LIMIT. */
+    autoLevel: AutoLevelController;
     /** True while the tuner's MIDI learn is armed. Bindable so App can hand it
         to the rack, whose live MIDI dispatch pauses during a learn — the press
         being captured must not also fire whatever it was bound to before. */
@@ -44,6 +50,7 @@
     appSettings,
     onSetAppSettings,
     capabilities,
+    autoLevel,
     tunerMidiLearning = $bindable(false),
     muteMidiLearning = $bindable(false),
     gateMidiLearning = $bindable(false),
@@ -65,7 +72,7 @@
   // the moment the pointer slipped off a 40px pill was one that had to be
   // re-aimed at every time. Panels are children of the bar's zones, so being on
   // one counts as being on the bar; StatusSlideout bridges the gap between them.
-  type Slideout = 'tuner' | 'mute' | 'gate';
+  type Slideout = 'tuner' | 'mute' | 'gate' | 'level';
   let barHovered = $state(false);
   let hoveredSlideout = $state<Slideout | null>(null);
   const enterZone = (zone: Slideout) => () => (hoveredSlideout = zone);
@@ -79,7 +86,7 @@
   const tunerPanelOpen = $derived(hoverOpens('tuner') || tunerFocused || tunerMidiLearning);
 
   // The mute pill's own slideout, opened the same way: the button is the whole
-  // control in a hurry, and the guard's preference is what waits behind a hover.
+  // control in a hurry, and its footswitch mapping is what waits behind a hover.
   let mutePanelFocused = $state(false);
   const mutePanelOpen = $derived(hoverOpens('mute') || mutePanelFocused || muteMidiLearning);
 
@@ -88,14 +95,20 @@
   let gatePanelFocused = $state(false);
   const gatePanelOpen = $derived(hoverOpens('gate') || gatePanelFocused || gateMidiLearning);
 
+  // The LEVEL pill's: the click levels the rig, and auto level's on/off and
+  // the level bars — set once, not reached for — wait behind a hover. Not while a capture runs — the
+  // player's eyes belong on the guitar then, and the pill says PLAY….
+  let levelPanelFocused = $state(false);
+  const levelPanelOpen = $derived(
+    (hoverOpens('level') || levelPanelFocused) && autoLevel.phase !== 'listening',
+  );
+
   // Any slideout up dims the rack behind it, so the eye lands on the panel
   // rather than hunting for it against a busy rack. It is a veil, not a modal:
   // pointer events pass straight through, because the panels open on hover and
   // close when the pointer leaves — a scrim that caught the pointer would close
   // them the moment it appeared.
-  const anyPanelOpen = $derived(
-    tunerPanelOpen || (mutePanelOpen && capabilities.feedbackGuard) || gatePanelOpen,
-  );
+  const anyPanelOpen = $derived(tunerPanelOpen || mutePanelOpen || gatePanelOpen || levelPanelOpen);
 
   // --- MIDI bindings learned right here in the bar --------------------------
   // The tuner's, beside the readout it toggles, and the mute's, beside the pill
@@ -338,13 +351,41 @@
        silences, and ahead of it rather than in the readout slot: the OUT dB
        figure and the CLIP badge already share that one cell, and a mute the
        user has to clear must not be what hides them. The pill is the whole
-       control — the guard's on/off is a preference, so it slides out on hover
-       the way the tuner's settings do, while what a player reaches for in a
-       hurry stays on the bar. -->
+       control — its footswitch mapping slides out on hover the way the
+       tuner's settings do, while what a player reaches for in a hurry stays on
+       the bar. -->
   <div class="flex h-full min-w-0 items-center justify-end gap-2 justify-self-end">
     <section
       class="relative flex h-full items-center"
-      aria-label="Output mute and feedback protection"
+      aria-label="Auto level"
+      onpointerenter={enterZone('level')}
+      onfocusin={(e) => {
+        if (focusIsKeyboard(e)) levelPanelFocused = true;
+      }}
+      onfocusout={(e) => {
+        if (focusLeftZone(e)) levelPanelFocused = false;
+      }}
+    >
+      <AutoLevelPill
+        enabled={appSettings.autoLevel}
+        listening={autoLevel.phase === 'listening'}
+        progress={autoLevel.progress}
+        onLevelNow={() => autoLevel.levelNow()}
+        onCancel={() => autoLevel.cancel()}
+      />
+      {#if levelPanelOpen}
+        <LevelPanel
+          autoLevel={appSettings.autoLevel}
+          onAutoLevel={(on) => onSetAppSettings({ autoLevel: on })}
+          showAll={appSettings.moduleLevelBars}
+          onShowAll={(on) => onSetAppSettings({ moduleLevelBars: on })}
+          limiter={capabilities.outputLimiter}
+        />
+      {/if}
+    </section>
+    <section
+      class="relative flex h-full items-center"
+      aria-label="Output mute"
       onpointerenter={enterZone('mute')}
       onfocusin={(e) => {
         if (focusIsKeyboard(e)) mutePanelFocused = true;
@@ -355,15 +396,10 @@
     >
       <MuteButton
         muted={status.outputMuted}
-        feedbackMuted={status.feedbackMuted}
         onToggle={() => onSetStatus({ outputMuted: !status.outputMuted })}
-        onClearFeedback={() => onSetStatus({ feedbackMuted: false, outputMuted: false })}
       />
-      {#if mutePanelOpen && capabilities.feedbackGuard}
-        <FeedbackPanel
-          enabled={status.feedbackGuardEnabled}
-          tripped={status.feedbackMuted}
-          onToggle={(enabled) => onSetStatus({ feedbackGuardEnabled: enabled })}
+      {#if mutePanelOpen}
+        <MutePanel
           midiBinding={muteMidiBinding}
           midiLearning={muteMidiLearning}
           onMidiLearnToggle={() => {
@@ -378,6 +414,9 @@
         />
       {/if}
     </section>
+    {#if capabilities.outputLimiter && autoLevel.limitingDb < 0}
+      <LimitPill reductionDb={autoLevel.limitingDb} />
+    {/if}
     <GainMeter
       side="output"
       label="OUT"

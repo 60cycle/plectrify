@@ -18,6 +18,7 @@ import type {
   LooperSession,
   MidiEvent,
   MidiTrigger,
+  ModuleLevels,
   Patch,
   LaneMix,
   MappedParam,
@@ -33,6 +34,9 @@ import type {
   TemplateParamValue,
 } from './types';
 import type { PluginFormat } from './legacyPlugins';
+import { normalizeLevelCapture, type LevelCaptureResult } from './autoLevel';
+import { notePendingTrim, reconcileTrimEcho, type PendingTrims } from './trimEcho';
+import { decodeModuleLevels } from './moduleLevels';
 import {
   LOOPER_SESSION_DIR,
   LOOPER_SESSION_INDEX,
@@ -213,6 +217,8 @@ interface NodeInfo {
   /** See `RackModule.acceptsMidi` / `RackModule.receiveMidi`. */
   acceptsMidi?: boolean;
   receiveMidi?: boolean;
+  /** See `RackModule.trimDb`. */
+  trimDb?: number;
   /** The slot is a placeholder for a plugin that failed to load. See
       `RackModule.missing`. */
   missing?: boolean;
@@ -278,6 +284,9 @@ interface StoredModule extends ModuleMeta {
   /** The module's "Receive MIDI" switch, written only when off; absent (every
       file from before the switch) means on. Engine-owned like `bypassed`. */
   receiveMidi?: false;
+  /** The module's output trim, written only when not 0 dB; absent (every file
+      from before the trim existed) means 0. Engine-owned like `bypassed`. */
+  trimDb?: number;
   laneId?: string;
 }
 
@@ -307,6 +316,18 @@ interface ParamValue {
 
 /** Filesystem-safe stem from a rig name (the human name is preserved inside
     the file; this only shapes the filename). */
+/** A module's trim as a stored file carries it: present only when it is a
+    real number away from 0 dB, so a rig whose trims were never touched reads
+    exactly as one written before trims existed. */
+function storedTrim(value: unknown): { trimDb?: number } {
+  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) >= 0.05
+    ? { trimDb: value }
+    : {};
+}
+
+/** How often a dragged module trim reaches the engine (see setModuleTrims). */
+const TRIM_EMIT_INTERVAL_MS = 40;
+
 const slug = (name: string) =>
   name
     .trim()
@@ -531,6 +552,10 @@ export class JuceEngine implements EngineBridge {
   private audioDevices: AudioDevicesState = { ...EMPTY_AUDIO_DEVICES };
   private audioDeviceListeners = new Set<(state: AudioDevicesState) => void>();
   private inputLevelListeners = new Set<(peaks: number[]) => void>();
+  private moduleLevelListeners = new Set<(levels: ModuleLevels) => void>();
+  private trimPending = new Map<string, number>();
+  private trimEcho: PendingTrims = new Map();
+  private trimTimer: ReturnType<typeof setTimeout> | undefined;
   private spectrumListeners = new Set<(frame: SpectrumFrame) => void>();
   private customBackgrounds: CustomBackground[] = [];
   private customBackgroundListeners = new Set<
@@ -664,7 +689,8 @@ export class JuceEngine implements EngineBridge {
         const revision = BigInt(snapshot?.revision ?? '0');
         if (revision < this.rackRevision) return;
         this.rackRevision = revision;
-        this.nodes = snapshot?.modules ?? [];
+        // A trim being dragged keeps the page's value until its echo lands.
+        this.nodes = reconcileTrimEcho(this.trimEcho, snapshot?.modules ?? [], performance.now());
         this.routing = this.withLaneMeta(normalizeRoutingState(snapshot?.routing));
         this.emitRouting();
       }
@@ -824,6 +850,11 @@ export class JuceEngine implements EngineBridge {
         update.metronomeAccents = [...update.metronomePattern].map((level) => Number(level));
       }
       delete update.metronomePattern;
+      // Each module's level rides the status tick as one string (the payload
+      // stays scalar-only), each reading naming its module.
+      const levels = decodeModuleLevels((update as { moduleLevels?: unknown }).moduleLevels);
+      delete (update as { moduleLevels?: unknown }).moduleLevels;
+      if (levels) for (const listener of this.moduleLevelListeners) listener(levels);
       // A tick snapshotted before a click was handled must not undo the click
       // for one frame; the keys we are waiting on keep the page's value.
       this.status = {
@@ -884,6 +915,7 @@ export class JuceEngine implements EngineBridge {
     b?.addEventListener('rigCaptured', (data) => this.resolvePending(data));
     b?.addEventListener('rigApplied', (data) => this.resolvePending(data));
     b?.addEventListener('moduleStateCaptured', (data) => this.resolvePending(data));
+    b?.addEventListener('levelCaptureRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileReadChunk', (data) => this.resolveFileReadChunk(data));
     b?.addEventListener('filesListed', (data) => this.resolvePending(data));
@@ -2725,6 +2757,54 @@ export class JuceEngine implements EngineBridge {
     backend()?.emitEvent('watchInputLevels', { watching });
   }
 
+  setModuleTrims(trims: readonly { id: string; trimDb: number }[]): void {
+    const valid = trims.filter((t) => Number.isFinite(t.trimDb));
+    if (valid.length === 0) return;
+    // Shown at once, sent at most every TRIM_EMIT_INTERVAL_MS: a dragged level
+    // bar is a stream of edits, and each one the engine takes echoes the whole
+    // rack back. The last value of a drag always goes out.
+    const byId = new Map(valid.map((t) => [t.id, t.trimDb]));
+    this.nodes = this.nodes.map((n) => (byId.has(n.id) ? { ...n, trimDb: byId.get(n.id) } : n));
+    this.rebuild();
+    this.markSessionDirty(300);
+    const now = performance.now();
+    for (const [id, trimDb] of byId) {
+      this.trimPending.set(id, trimDb);
+      notePendingTrim(this.trimEcho, id, trimDb, now);
+    }
+    if (this.trimTimer === undefined) this.flushTrims();
+  }
+
+  private flushTrims(): void {
+    this.trimTimer = undefined;
+    if (this.trimPending.size === 0) return;
+    const trims = [...this.trimPending].map(([id, trimDb]) => ({ id, trimDb }));
+    this.trimPending.clear();
+    backend()?.emitEvent('setModuleTrims', { trims });
+    this.trimTimer = setTimeout(() => this.flushTrims(), TRIM_EMIT_INTERVAL_MS);
+  }
+
+  subscribeModuleLevels(listener: (levels: ModuleLevels) => void): () => void {
+    this.moduleLevelListeners.add(listener);
+    return () => this.moduleLevelListeners.delete(listener);
+  }
+
+  startLevelCapture(): void {
+    backend()?.emitEvent('startLevelCapture', {});
+  }
+
+  stopLevelCapture(): void {
+    backend()?.emitEvent('stopLevelCapture', {});
+  }
+
+  async readLevelCapture(): Promise<LevelCaptureResult | null> {
+    try {
+      return normalizeLevelCapture(await this.request('readLevelCapture', {}));
+    } catch {
+      return null;
+    }
+  }
+
   subscribeInputLevels(listener: (peaks: number[]) => void): () => void {
     this.inputLevelListeners.add(listener);
     return () => this.inputLevelListeners.delete(listener);
@@ -3233,6 +3313,7 @@ export class JuceEngine implements EngineBridge {
         bypassed: n.bypassed,
         acceptsMidi: n.acceptsMidi,
         receiveMidi: n.receiveMidi,
+        trimDb: n.trimDb,
         missing: n.missing,
         params,
         availableParams: n.availableParams,
@@ -3707,6 +3788,7 @@ export class JuceEngine implements EngineBridge {
         state: string;
         bypassed: boolean;
         receiveMidi?: boolean;
+        trimDb?: number;
       }>) ?? [];
     return tone.map((t) => {
       const meta = capturedMeta.get(t.id) ?? { knobs: [] };
@@ -3726,6 +3808,7 @@ export class JuceEngine implements EngineBridge {
         state: t.state,
         bypassed: t.bypassed,
         ...(t.receiveMidi === false ? { receiveMidi: false as const } : {}),
+        ...storedTrim(t.trimDb),
       };
     });
   }
@@ -3775,6 +3858,8 @@ export class JuceEngine implements EngineBridge {
         // Only `false` means anything; the engine reads absence as on, so a
         // hand-edited file cannot plant some other value.
         receiveMidi: m.receiveMidi === false ? false : undefined,
+        // Same gate: only a finite number reaches the engine, which clamps it.
+        ...storedTrim(m.trimDb),
         laneId: m.laneId,
       };
     });
@@ -4313,6 +4398,7 @@ export class JuceEngine implements EngineBridge {
           state: '',
           bypassed: node.bypassed,
           ...(node.receiveMidi === false ? { receiveMidi: false as const } : {}),
+          ...storedTrim(node.trimDb),
         };
       }),
       routing: structuredClone(this.routing),

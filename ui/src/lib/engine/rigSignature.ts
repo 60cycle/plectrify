@@ -195,6 +195,9 @@ export function rigSignature(rack: RackModule[], routing: RoutingState, scenes: 
       // Off is the only stored state; on stays absent so the signature of a
       // rig saved before the switch existed does not change.
       receiveMidi: m.receiveMidi === false ? false : undefined,
+      // 0 dB stays absent, like a stored rig writes it, so a rig saved before
+      // trims existed keeps its signature.
+      trimDb: m.trimDb !== undefined && Math.abs(m.trimDb) >= 0.05 ? m.trimDb : undefined,
       laneId: m.laneId,
       midi: m.midi,
       params: m.params.map((p) => ({

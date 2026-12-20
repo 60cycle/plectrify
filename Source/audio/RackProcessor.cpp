@@ -112,10 +112,10 @@ RackProcessor::RackProcessor()
     midiInputNode = graph.addNode (
         std::make_unique<AudioGraphIOProcessor> (AudioGraphIOProcessor::midiInputNode));
 
-    auto router = std::make_unique<InputRouterProcessor>();
+    auto router = std::make_unique<InputRouterProcessor> (captureGate);
     inputRouter = router.get();
     inputRouterNode = graph.addNode (std::move (router));
-    auto output = std::make_unique<OutputLevelProcessor>();
+    auto output = std::make_unique<OutputLevelProcessor> (captureGate);
     outputLevel = output.get();
     outputLevelNode = graph.addNode (std::move (output));
     auto looperProcessor = std::make_unique<LooperProcessor>();
@@ -136,7 +136,7 @@ void RackProcessor::setToolAvailability (ToolAvailability availability)
     // node left in the graph but out of the chain would still be prepared, and
     // would still take its 46 MB.
     looper->setAvailable (tools.looper);
-    outputLevel->setFeedbackGuardAvailable (tools.feedbackGuard);
+    outputLevel->setLimiterAvailable (tools.outputLimiter);
 
     // Same suspend/rebuild bracket every topology edit uses. In practice this
     // runs at engine construction, before any device or host has prepared the
@@ -177,7 +177,9 @@ NodeID RackProcessor::addPlugin (std::unique_ptr<juce::AudioPluginInstance> inst
     const auto node = graph.addNode (std::move (instance));
 
     const int clamped = juce::jlimit (0, (int) slots.size(), index);
-    slots.insert (slots.begin() + clamped, Slot { node->nodeID, clientId, name, false, {} });
+    Slot slot { node->nodeID, clientId, name, false, {} };
+    slot.levelNodeID = addLevelNode (slot.trimDb);
+    slots.insert (slots.begin() + clamped, std::move (slot));
 
     if (serialPosition.has_value())
     {
@@ -214,6 +216,8 @@ NodeID RackProcessor::addMissingPlugin (const juce::String& clientId, const juce
     slot.missing = true;
     slot.missingDescription = descriptionXml;
     slot.missingState = stateBase64;
+    slot.levelNodeID = addLevelNode (slot.trimDb);
+    syncLevelNode (slot);
     slots.insert (slots.begin() + clamped, std::move (slot));
 
     rebuildConnections();
@@ -245,8 +249,10 @@ void RackProcessor::removePlugin (NodeID nodeID)
     }
 
     graph.suspendProcessing (true);
+    const auto levelNodeID = slots[(size_t) idx].levelNodeID;
     slots.erase (slots.begin() + idx);
     graph.removeNode (nodeID);
+    graph.removeNode (levelNodeID);
 
     // A lane without any plugin has no signal-path meaning. Removing its last
     // plugin removes the lane too; a two-lane split consequently collapses
@@ -577,6 +583,7 @@ void RackProcessor::setBypassed (NodeID nodeID, bool shouldBypass)
     slots[(size_t) idx].bypassed = shouldBypass;
     if (auto* node = graph.getNodeForId (nodeID))
         node->setBypassed (shouldBypass);
+    syncLevelNode (slots[(size_t) idx]);
     ++revision;
 }
 
@@ -614,12 +621,90 @@ bool RackProcessor::setBypassedBatch (const std::vector<std::pair<juce::String, 
                 slot.bypassed = shouldBypass;
                 if (auto* node = graph.getNodeForId (slot.nodeID))
                     node->setBypassed (shouldBypass);
+                syncLevelNode (slot);
                 changed = true;
             }
 
     if (changed)
         ++revision;
     return changed;
+}
+
+NodeID RackProcessor::addLevelNode (float trimDb)
+{
+    auto level = std::make_unique<ModuleLevelProcessor> (captureGate);
+    level->setTrimDb (trimDb);
+    return graph.addNode (std::move (level))->nodeID;
+}
+
+ModuleLevelProcessor* RackProcessor::levelProcessorOf (const Slot& slot) const
+{
+    if (auto* node = graph.getNodeForId (slot.levelNodeID))
+        return dynamic_cast<ModuleLevelProcessor*> (node->getProcessor());
+    return nullptr;
+}
+
+void RackProcessor::syncLevelNode (const Slot& slot)
+{
+    if (auto* level = levelProcessorOf (slot))
+    {
+        level->setTrimDb (slot.trimDb);
+        level->setActive (! slot.bypassed && ! slot.missing);
+    }
+}
+
+bool RackProcessor::setTrimDb (const juce::String& clientId, float db)
+{
+    auto slot = std::find_if (slots.begin(), slots.end(),
+                              [&] (const Slot& s) { return s.clientId == clientId; });
+    const auto clamped = ModuleLevelProcessor::clampTrimDb (db);
+    if (slot == slots.end() || slot->trimDb == clamped)
+        return false;
+
+    slot->trimDb = clamped;
+    syncLevelNode (*slot);
+    ++revision;
+    return true;
+}
+
+std::vector<RackProcessor::ModuleLevelReading> RackProcessor::consumeModuleLevels()
+{
+    std::vector<ModuleLevelReading> readings;
+    readings.reserve (slots.size());
+    for (const auto& slot : slots)
+    {
+        ModuleLevelReading reading;
+        reading.clientId = slot.clientId;
+        if (auto* level = levelProcessorOf (slot))
+        {
+            reading.peak = level->consumePeak();
+            reading.clipped = level->consumeClipped();
+        }
+        readings.push_back (reading);
+    }
+    return readings;
+}
+
+void RackProcessor::startLevelCapture() { captureGate->start(); }
+void RackProcessor::stopLevelCapture()  { captureGate->stop(); }
+double RackProcessor::getLevelCapturePlayedSeconds() const noexcept { return captureGate->getPlayedSeconds(); }
+
+RackProcessor::LevelCaptureResult RackProcessor::readLevelCapture() const
+{
+    LevelCaptureResult result;
+    if (inputRouter != nullptr)
+        result.input = inputRouter->readCapture();
+    if (outputLevel != nullptr)
+        result.output = outputLevel->readCapture();
+    for (const auto& slot : slots)
+        if (auto* level = levelProcessorOf (slot))
+            result.modules.emplace_back (slot.clientId, level->readCapture());
+    return result;
+}
+
+float RackProcessor::consumeLimiterReductionDb() noexcept
+{
+    return outputLevel != nullptr ? outputLevel->consumeLimiterReductionDb() : 0.0f;
 }
 
 bool RackProcessor::applyPluginState (const juce::String& clientId, const juce::MemoryBlock& state)
@@ -752,6 +837,7 @@ void RackProcessor::removeLane (const juce::String& laneId)
         if (slot->laneId == laneId)
         {
             graph.removeNode (slot->nodeID);
+            graph.removeNode (slot->levelNodeID);
             slot = slots.erase (slot);
         }
         else
@@ -1001,10 +1087,6 @@ void RackProcessor::updateTunerState()
 }
 void RackProcessor::setLoadMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setLoadMute (muted); }
 void RackProcessor::setStandbyMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setStandbyMute (muted); }
-void RackProcessor::setFeedbackGuardEnabled (bool enabled) { if (outputLevel != nullptr) outputLevel->setFeedbackGuardEnabled (enabled); }
-bool RackProcessor::isFeedbackGuardEnabled() const noexcept { return outputLevel != nullptr && outputLevel->isFeedbackGuardEnabled(); }
-void RackProcessor::setFeedbackMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setFeedbackTripped (muted); }
-bool RackProcessor::isFeedbackMuted() const noexcept { return outputLevel != nullptr && outputLevel->isFeedbackTripped(); }
 void RackProcessor::setUserMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setUserMute (muted); }
 bool RackProcessor::isUserMuted() const noexcept { return outputLevel != nullptr && outputLevel->isUserMuted(); }
 bool RackProcessor::isOutputMuted() const noexcept { return outputLevel != nullptr && outputLevel->isMuted(); }
@@ -1317,7 +1399,10 @@ void RackProcessor::rebuildConnections()
             chain.push_back (looperNode->nodeID);
         for (auto* slot : serial)
             if (passesAudio (slot->nodeID))
+            {
                 chain.push_back (slot->nodeID);
+                chain.push_back (slot->levelNodeID);
+            }
         if (tools.looper && looperPostChain)
             chain.push_back (looperNode->nodeID);
         if (tools.metronome)
@@ -1343,12 +1428,13 @@ void RackProcessor::rebuildConnections()
     {
         for (; serialIndex < until; ++serialIndex)
         {
-            const auto target = serial[(size_t) serialIndex]->nodeID;
-            if (! passesAudio (target))
+            const auto* slot = serial[(size_t) serialIndex];
+            if (! passesAudio (slot->nodeID))
                 continue;
             for (const auto source : sources)
-                connect (source, target);
-            sources = { target };
+                connect (source, slot->nodeID);
+            connect (slot->nodeID, slot->levelNodeID);
+            sources = { slot->levelNodeID };
         }
     };
 
@@ -1363,7 +1449,10 @@ void RackProcessor::rebuildConnections()
             std::vector<NodeID> chain;
             for (const auto& slot : slots)
                 if (slot.laneId == lane.id && passesAudio (slot.nodeID))
+                {
                     chain.push_back (slot.nodeID);
+                    chain.push_back (slot.levelNodeID);
+                }
             chain.push_back (lane.mixNode->nodeID);
 
             for (const auto source : sources)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { AutoLevelController } from '../levels/autoLevelController.svelte';
   import RackBackground from './background/RackBackground.svelte';
   import { resolveRackBackground, type CustomBackground } from '../../lib/engine/rackBackground';
   import {
@@ -120,6 +121,8 @@
     busy: EngineBusyState;
     status: StatusState;
     appSettings: AppSettings;
+    /** Module levels, clip badges and trims (features/levels). */
+    autoLevel: AutoLevelController;
     sceneState: SceneState;
     /** Plugin-internal drift (engine-owned, see subscribeToneDirty): a plugin
         changed its own state in a way the rack signature can't see, so it
@@ -199,6 +202,7 @@
     busy,
     status,
     appSettings,
+    autoLevel,
     sceneState,
     toneDirty,
     pluginScan,
@@ -522,12 +526,9 @@
 
     // The mute is the panic control, so it is ungated in both directions: a
     // player reaching for the footswitch with a room listening must be able to
-    // kill the output whatever is on screen, and get it back the same way. A
-    // press while the feedback guard is latched clears the latch instead, which
-    // is exactly what the pill's own click does.
+    // kill the output whatever is on screen, and get it back the same way.
     if (action === 'outputMute') {
-      if (status.feedbackMuted) engine.setStatus({ feedbackMuted: false, outputMuted: false });
-      else engine.setStatus({ outputMuted: !status.outputMuted });
+      engine.setStatus({ outputMuted: !status.outputMuted });
       return;
     }
 
@@ -1850,6 +1851,13 @@
                   toggleContentLearn({ kind: 'module', moduleId: m.id })}
                 onModuleMidiClear={() => engine.setModuleMidi(m.id, null)}
                 onToggleReceiveMidi={() => engine.setReceiveMidi(m.id, m.receiveMidi === false)}
+                levelPeak={autoLevel.levels[m.id]?.peak ?? 0}
+                clipped={autoLevel.clipped.has(m.id)}
+                trimAuto={autoLevel.autoTrimmed.has(m.id)}
+                levelBarAlways={appSettings.moduleLevelBars || autoLevel.levelsShown}
+                levelChange={autoLevel.changes[m.id] ?? null}
+                onSetTrim={(db) => autoLevel.setTrim(m.id, db)}
+                onClearClip={() => autoLevel.clearClip(m.id)}
                 patchSections={patchSectionsByPlugin.get(pluginIdentityKey(m.name, m.format)) ?? []}
                 onSavePatch={async (name) => {
                   // Show the freshly saved patch where it landed: the drawer

@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 
+#include "ModuleLevel.h"
 #include "NoiseGate.h"
 #include "PassthroughProcessor.h"
 #include "SpectrumTap.h"
@@ -28,7 +29,11 @@
 class InputRouterProcessor final : public PassthroughProcessor
 {
 public:
-    InputRouterProcessor() : PassthroughProcessor ("Guitar Input Router") {}
+    /** `gate` is the rack's auto-level measurement switch (see LevelCaptureGate):
+        this node is where it learns whether the guitar is being played. Null in
+        tests that build a router alone. */
+    explicit InputRouterProcessor (std::shared_ptr<LevelCaptureGate> gate = nullptr)
+        : PassthroughProcessor ("Guitar Input Router"), captureGate (gate), capture (gate) {}
 
     void setGainDb (float db) noexcept            { gainDb.store (juce::jlimit (-24.0f, 24.0f, db)); }
     float getGainDb() const noexcept               { return gainDb.load(); }
@@ -52,8 +57,13 @@ public:
         MIDI state and must survive a standby cycle untouched. */
     void setStandby (bool shouldStandby) noexcept   { standby.store (shouldStandby); }
 
+    /** Message thread: what the first module received while the guitar was
+        played in the current level capture. */
+    LevelCapture::Stats readCapture() const noexcept { return capture.read(); }
+
     void prepareToPlay (double rate, int) override
     {
+        sampleRate = rate;
         tunerDetector.prepare (rate);
         noiseGate.prepare (rate);
     }
@@ -83,8 +93,18 @@ public:
         peak.update (magnitude);
         standbyPeak.update (magnitude);
 
+        // Auto level's "is the guitar being played" decision for this block,
+        // on the same post-gain level the IN meter shows. Made here, first in
+        // the render order, so every node after us in this block reads it.
+        if (captureGate != nullptr)
+            captureGate->markBlock (magnitude > LevelCaptureGate::playingThreshold, numSamples, sampleRate);
+
         // After the meters, before the first module — see the class comment.
         noiseGate.process (buffer);
+
+        // What the chain is fed, gate and all: the reference a level-matched
+        // first module is matched against.
+        capture.process (buffer, numSamples);
     }
 
 private:
@@ -94,6 +114,9 @@ private:
     std::atomic<bool> standby { false };
     TunerDetector tunerDetector;
     NoiseGate noiseGate;
+    std::shared_ptr<LevelCaptureGate> captureGate;
+    LevelCapture capture;
+    double sampleRate = 44100.0; // audio-thread copy, set on prepare
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InputRouterProcessor)
 };
@@ -102,78 +125,59 @@ private:
     mutes only the device-bound signal. Its controls are atomics so UI changes
     never touch the audio thread's graph topology.
 
-    Five independent reasons can silence the output — the MIDI live tuner, a
-    rig load, auto-standby, the feedback guard and the user's own mute button —
-    and none may clear another's, so each owns its own flag. The mute is a ramp
+    Four independent reasons can silence the output — the MIDI live tuner, a
+    rig load, auto-standby and the user's own mute button — and none may clear
+    another's, so each owns its own flag. The mute is a ramp
     target rather than a switch: a hard clear pops, and every reason engages
     while the amp is still ringing.
 
     Standby deliberately does not reuse the load mute: a rig load releases its
     mute on a 120 s watchdog, which would fire partway through a park that is
-    meant to last hours.
-
-    The feedback guard is unlike the other three in one way that matters: it
-    **latches**. A guitar rig is an acoustic loop, and once it runs away the
-    only thing that ended it was a hand on a fader. Releasing the mute on our
-    own would just re-enter the loop, so the flag stays set until the user
-    clears it — by which time they have turned something down. */
+    meant to last hours. */
 class OutputLevelProcessor final : public PassthroughProcessor
 {
 public:
-    OutputLevelProcessor() : PassthroughProcessor ("Master Output") {}
+    explicit OutputLevelProcessor (std::shared_ptr<LevelCaptureGate> gate = nullptr)
+        : PassthroughProcessor ("Master Output"), capture (std::move (gate)) {}
 
     void setGainDb (float db) noexcept { gainDb.store (juce::jlimit (-24.0f, 24.0f, db)); }
     float getGainDb() const noexcept { return gainDb.load(); }
     void setTunerMute (bool shouldMute) noexcept { tunerMute.store (shouldMute); }
     void setLoadMute (bool shouldMute) noexcept { loadMute.store (shouldMute); }
     void setStandbyMute (bool shouldMute) noexcept { standbyMute.store (shouldMute); }
-    /** The user's own mute button in the status bar. Its own flag rather than a
-        second writer of the feedback latch: disarming the guard drops that
-        latch, and a hand-muted rig must not come back up because of it. */
+    /** The user's own mute button in the status bar. */
     void setUserMute (bool shouldMute) noexcept { userMute.store (shouldMute); }
     bool isUserMuted() const noexcept { return userMute.load(); }
     bool isMuted() const noexcept
     {
-        return tunerMute.load() || loadMute.load() || standbyMute.load()
-               || feedbackTripped.load() || userMute.load();
+        return tunerMute.load() || loadMute.load() || standbyMute.load() || userMute.load();
     }
     float consumePeak() noexcept { return peak.consume(); }
+
+    /** Message thread: what the whole chain put out, before master gain, while
+        the guitar was played in the current level capture. */
+    LevelCapture::Stats readCapture() const noexcept { return capture.read(); }
+
+    /** The output limiter (see OutputLimiter). Set once, from the host's
+        capabilities, before the graph is prepared: the standalone owns the
+        interface and owes it a ceiling, while in a DAW the track's own
+        processing comes after us and a limiter hidden in a plugin is not ours
+        to add. The non-finite guard runs either way. */
+    void setLimiterAvailable (bool isAvailable) noexcept { limiterAvailable.store (isAvailable); }
+    bool isLimiterAvailable() const noexcept { return limiterAvailable.load(); }
+    /** Message thread: the deepest reduction the limiter applied since the last
+        call, in dB (0 = it did nothing). */
+    float consumeLimiterReductionDb() noexcept { return limiter.consumeReductionDb(); }
 
     /** The live background's level and spectrum, taken from what leaves here. */
     SpectrumTap& getSpectrumTap() noexcept { return spectrum; }
 
-    /** Message thread. Turning the guard off also drops any latch it is
-        holding, in that order, so no block can see "disabled but still muted". */
-    void setFeedbackGuardEnabled (bool shouldGuard) noexcept
-    {
-        if (! shouldGuard)
-            feedbackTripped.store (false);
-        feedbackGuardEnabled.store (shouldGuard);
-    }
-
-    /** Message thread, once, before the graph is prepared. See the member. */
-    void setFeedbackGuardAvailable (bool isAvailable) noexcept
-    {
-        if (! isAvailable)
-            feedbackTripped.store (false);
-        feedbackGuardAvailable.store (isAvailable);
-    }
-    bool isFeedbackGuardEnabled() const noexcept { return feedbackGuardEnabled.load(); }
-
-    /** Message thread. The engine sets this; the user clears it. */
-    void setFeedbackTripped (bool tripped) noexcept { feedbackTripped.store (tripped); }
-    bool isFeedbackTripped() const noexcept { return feedbackTripped.load(); }
-
     void prepareToPlay (double rate, int) override
     {
         rampStep = (float) (1.0 / juce::jmax (1.0, rate * fadeSeconds));
-        const auto safeRate = juce::jmax (1.0, rate);
-        feedbackSaturatedDwellSamples = (int) (safeRate * feedbackSaturatedDwellSeconds);
-        feedbackSteadyDwellSamples = (int) (safeRate * feedbackSteadyDwellSeconds);
-        feedbackHotSamples = 0;
-        feedbackSteadySamples = 0;
         snap = true;
         spectrum.prepare (rate);
+        limiter.prepare (rate);
     }
 
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
@@ -181,7 +185,7 @@ public:
         const int numSamples = buffer.getNumSamples();
         const float gain = juce::Decibels::decibelsToGain (gainDb.load());
 
-        detectFeedback (buffer, numSamples);
+        capture.process (buffer, numSamples);
 
         const float target = isMuted() ? 0.0f : 1.0f;
         if (snap) { current = target; snap = false; }
@@ -193,6 +197,9 @@ public:
             buffer.applyGainRamp (ch, 0, numSamples, gain * current, gain * next);
         current = next;
 
+        // After the fader, so the ceiling holds wherever the user has it.
+        limiter.process (buffer, numSamples, limiterAvailable.load());
+
         // Meter what actually leaves: zero while muted, and no stale reading
         // left behind when the mute lifts.
         peak.update (buffer.getMagnitude (0, 0, numSamples));
@@ -201,136 +208,24 @@ public:
     }
 
 private:
-    /** Audio thread. Watches what the chain hands us — before master gain and
-        before the mute ramp — so the guard is independent of where the user has
-        the fader and cannot be starved by its own mute.
-
-        **Loudness is not the test.** Feedback does not have to be loud: a
-        high-pitched squeal is close to a sine, and one sitting at -8 dBFS peak
-        is only about -11 dBFS RMS — nowhere near saturation, and plenty painful.
-        What separates it from playing is that it does not *move*. A plucked note
-        decays, a chord changes, a player breathes; a feedback loop finds its
-        level and holds it for as long as the guitar faces the speaker.
-
-        So the slow path looks for a level that refuses to *fall*: audible, and
-        never sagging more than 4 dB below its own running peak, for a second.
-        Rising is free, which matters — a loop builds before it settles, and a
-        rule that waited for a plateau would charge the room the build time on
-        top of the dwell. The fast path is the separate case of a loop that has
-        already driven the chain into saturation, where even a second is too long.
-
-        Both are heuristics, and neither can be certain — which is why this is
-        one click from off and one click from recovery rather than an algorithm
-        that thinks it knows better than the player. */
-    void detectFeedback (const juce::AudioBuffer<float>& buffer, int numSamples) noexcept
-    {
-        // Every reason to not be looking also restarts the dwell, rather than
-        // leaving it parked where it stopped. A latch the user has just cleared,
-        // a guard they have just re-armed and a rig that has just come back from
-        // standby all owe the player a full dwell before they mute anything —
-        // resuming a stale count would re-mute within a block or two of the
-        // click that unmuted it.
-        //
-        // The other four mute reasons are in that list because a rig load, the
-        // stage tuner or a standby wake hands this node a buffer that is not the
-        // player's signal, and a false trip there would be the worst kind:
-        // silence the user did not cause and cannot explain. A hand mute is
-        // there for a plainer reason: nothing is reaching the speaker, so there
-        // is no acoustic loop to catch, and a latch tripped behind a mute would
-        // only be found as a rig that stays silent after unmuting.
-        // A host that does not offer the guard never runs the detector, whatever
-        // the stored preference says — that value is kept and re-saved so the
-        // document round-trips between builds, but it arms nothing here.
-        if (! feedbackGuardAvailable.load()
-            || feedbackTripped.load() || ! feedbackGuardEnabled.load()
-            || tunerMute.load() || loadMute.load() || standbyMute.load() || userMute.load())
-        {
-            feedbackHotSamples = 0;
-            feedbackSteadySamples = 0;
-            return;
-        }
-
-        float rms = 0.0f;
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-            rms = juce::jmax (rms, buffer.getRMSLevel (ch, 0, numSamples));
-
-        // Fast path: already saturated.
-        feedbackHotSamples = rms >= feedbackSaturatedRms ? feedbackHotSamples + numSamples : 0;
-
-        // Slow path: audible, and not decaying. Rising is free — a loop builds
-        // before it settles, and making it wait for a plateau would charge the
-        // room the build time on top of the dwell. Only a real drop below the
-        // run's own peak ends the run, and that is the half a guitar always
-        // does: every note dies, this never does.
-        if (rms < feedbackFloorRms)
-        {
-            feedbackSteadySamples = 0;
-        }
-        else if (feedbackSteadySamples <= 0
-                 || rms < feedbackRunMaxRms * feedbackSagRatio)
-        {
-            feedbackRunMaxRms = rms;
-            feedbackSteadySamples = numSamples;
-        }
-        else
-        {
-            feedbackRunMaxRms = juce::jmax (feedbackRunMaxRms, rms);
-            feedbackSteadySamples += numSamples;
-        }
-
-        if ((feedbackSaturatedDwellSamples > 0 && feedbackHotSamples >= feedbackSaturatedDwellSamples)
-            || (feedbackSteadyDwellSamples > 0 && feedbackSteadySamples >= feedbackSteadyDwellSamples))
-            feedbackTripped.store (true);
-    }
-
     // Long enough to be inaudible at any block size, far shorter than the 50ms
     // MainComponent waits before tearing the chain down.
     static constexpr double fadeSeconds = 0.015;
-    // Fast path. -3 dBFS RMS is a waveform squared off against the ceiling,
-    // which no guitar signal sustains; 0.3 s is longer than a strum's saturated
-    // attack and short enough to save the room's ears.
-    static constexpr float feedbackSaturatedRms = 0.71f;
-    static constexpr double feedbackSaturatedDwellSeconds = 0.3;
-    // Slow path. -20 dBFS RMS is the floor of "loud enough to be a problem" and
-    // sits above a high-gain amp sim's idle hiss, which is itself perfectly
-    // steady and must never trip this. -4 dB is the sag a run tolerates before
-    // it counts as decay: loose enough for a squeal that wavers or beats against
-    // a second one, far tighter than the envelope of any note. 1 s of that is
-    // the whole budget — long enough that a note has visibly died inside it,
-    // short enough to be bearable with a squeal in the room. These two are the
-    // dials: raise the sag or the dwell if playing ever trips it, lower the
-    // dwell if it feels slow.
-    static constexpr float feedbackFloorRms = 0.1f;
-    static constexpr float feedbackSagRatio = 0.63f;
-    static constexpr double feedbackSteadyDwellSeconds = 1.0;
 
     std::atomic<float> gainDb { 0.0f };
     std::atomic<bool> tunerMute { false };
     std::atomic<bool> loadMute { false };
     std::atomic<bool> standbyMute { false };
-    // Off until the detector is out of beta: a guard that mutes a rig it should
-    // not is worse than one the player turns on deliberately.
-    std::atomic<bool> feedbackGuardEnabled { false };
-    /** Whether this host offers the guard at all — set once before the graph is
-        prepared (see RackProcessor::setToolAvailability), and never by the user.
-        Separate from `feedbackGuardEnabled` on purpose: that one is the player's
-        stored preference, which must survive a rig moving between the standalone
-        and a DAW untouched. */
-    std::atomic<bool> feedbackGuardAvailable { true };
-    std::atomic<bool> feedbackTripped { false };
     std::atomic<bool> userMute { false };
+    std::atomic<bool> limiterAvailable { true };
     PeakMeter peak;
     SpectrumTap spectrum;
+    LevelCapture capture;
+    OutputLimiter limiter;
     // Audio-thread-only ramp state; snapped to the target on prepare.
     float rampStep = 1.0f;
     float current = 1.0f;
     bool snap = true;
-    // Audio-thread-only guard state; sized and zeroed on prepare.
-    int feedbackSaturatedDwellSamples = 0;
-    int feedbackSteadyDwellSamples = 0;
-    int feedbackHotSamples = 0;
-    int feedbackSteadySamples = 0;
-    float feedbackRunMaxRms = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OutputLevelProcessor)
 };

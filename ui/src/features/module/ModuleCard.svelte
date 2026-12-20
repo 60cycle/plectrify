@@ -27,6 +27,7 @@
     type ThumbnailStatus,
   } from '../../lib/engine/pluginThumbnails';
   import PluginPicturePanel from '../drawer/PluginPicturePanel.svelte';
+  import ModuleLevelBar from '../levels/ModuleLevelBar.svelte';
   import { drawnPictureHeight } from '../drawer/drawerPicture';
   import {
     ASSUMED_PICTURE_SIZE,
@@ -41,6 +42,7 @@
   import LookPicker from './LookPicker.svelte';
   import ModuleGlyph from '../../lib/components/icons/ModuleGlyph.svelte';
   import { describeTrigger } from '../../lib/engine/midi';
+  import { formatTrimDb } from '../../lib/engine/autoLevel';
   import Knob from '../knob/Knob.svelte';
   import Switch from '../knob/Switch.svelte';
   import Meter from '../knob/Meter.svelte';
@@ -108,6 +110,19 @@
     /** Flip the module's "Receive MIDI" switch (`RackModule.receiveMidi`).
         The row is offered only when the plugin takes MIDI at all. */
     onToggleReceiveMidi: () => void;
+    /** The module's live output peak (linear, after its trim). */
+    levelPeak?: number;
+    /** It has clipped since its badge was last cleared: the CLIP badge. */
+    clipped?: boolean;
+    /** Its trim was set by auto level rather than by hand. */
+    trimAuto?: boolean;
+    /** Show the level bar at all times, not only on hover (the LEVEL pill’s slideout). */
+    levelBarAlways?: boolean;
+    /** How far auto level just moved this module's trim, in dB, while the
+        change is being shown; null otherwise. Highlights the bar. */
+    levelChange?: number | null;
+    onSetTrim?: (db: number) => void;
+    onClearClip?: () => void;
     /** Saved patches available for this module's plugin, grouped and ordered
         exactly as the drawer files them — see PatchBar. */
     patchSections: PatchGroup[];
@@ -207,6 +222,13 @@
     onModuleMidiLearnToggle,
     onModuleMidiClear,
     onToggleReceiveMidi,
+    levelPeak = 0,
+    clipped = false,
+    trimAuto = false,
+    levelBarAlways = false,
+    levelChange = null,
+    onSetTrim,
+    onClearClip,
     patchSections,
     onSavePatch,
     onUpdatePatch,
@@ -229,6 +251,14 @@
     onOpenTone,
     onSelectTone3000Model,
   }: Props = $props();
+
+  // A CLIP badge clicked holds the level bar open until the pointer leaves the
+  // card: the badge says something is too loud, the bar is where to fix it.
+  let levelPinned = $state(false);
+  // And a drag on it holds it open until the button comes up: the pointer
+  // leaving the card mid-drag must not take the bar away from under it.
+  let levelDragging = $state(false);
+  const levelBarShown = $derived(!!onSetTrim && !module.missing);
 
   // True while the title is being edited inline (edit mode + name clicked).
   // A writable derived: set by the title's click, and reset whenever edit mode
@@ -735,6 +765,7 @@
   class:module-bypassed={module.bypassed}
   class:module-missing={module.missing}
   oncontextmenu={openMenuFromCard}
+  onpointerleave={() => (levelPinned = false)}
   role="group"
   aria-label={module.displayName ?? module.name}
   style={shownColor ? `--module-color:${shownColor}` : undefined}
@@ -985,6 +1016,20 @@
                 placement: 'top',
                 positionFrom: '.module-panel',
               })}>{legacyExtension}</span
+            >
+          {/if}
+          {#if clipped}
+            <!-- The one thing a card says about its level unasked: it went over
+               full scale. Clicking it clears it and opens the level bar. -->
+            <button
+              type="button"
+              class="module-clip-badge"
+              aria-label="Clipping — show this module's level"
+              onclick={(e) => {
+                e.stopPropagation();
+                levelPinned = true;
+                onClearClip?.();
+              }}>CLIP</button
             >
           {/if}
           <!-- The header's control cluster: the power switch, and nothing else.
@@ -1305,6 +1350,34 @@
       {/if}
     </div>
   </div>
+
+  {#if levelBarShown}
+    <!-- The module's level and trim, floating above the card like a dock: the
+         same width over every card, wide or folded, so levels read alike along
+         the chain. On hover (held open by a CLIP badge or a drag), or always
+         (the LEVEL pill’s Show all levels). -->
+    <div
+      class={[
+        'module-level',
+        (levelBarAlways || levelPinned || levelDragging) && 'module-level-shown',
+        levelChange !== null && 'module-level-changed',
+      ]}
+    >
+      {#if levelChange !== null}
+        <!-- What auto level just did here, for as long as it is being shown. -->
+        <span class="module-level-delta">{formatTrimDb(levelChange)} dB</span>
+      {/if}
+      <ModuleLevelBar
+        peak={levelPeak}
+        trimDb={module.trimDb ?? 0}
+        auto={trimAuto}
+        glide={levelChange !== null}
+        bypassed={module.bypassed}
+        onSetTrim={(db) => onSetTrim?.(db)}
+        onDraggingChange={(dragging) => (levelDragging = dragging)}
+      />
+    </div>
+  {/if}
 
   <!-- The module's toolbar, docked below the card in edit mode: its patches and
        its options menu. Everything a module can do that is not the knobs is in
@@ -1761,7 +1834,122 @@
     flex-direction: column;
   }
   .module-clip {
+    position: relative;
     border-radius: calc(1rem - 1px);
+  }
+
+  /* The level bar (features/levels) floats above the card, so the card itself
+     has to let it out: in play mode the clipping that rounds the cover's
+     corners moves from the panel to the clip box inside it (edit mode already
+     lets the panel overflow, for the docks). */
+  .module-panel {
+    position: relative;
+  }
+  .module-panel:not(.module-editing) {
+    overflow: visible;
+  }
+  .module-panel:not(.module-editing) .module-clip {
+    overflow: hidden;
+  }
+  /* One width for every card — a folded pill and a wide amp alike — centred
+     over it, on the gap the top dock used to take. */
+  .module-level {
+    position: absolute;
+    bottom: calc(100% + 0.4rem);
+    left: 50%;
+    z-index: 30;
+    width: 12rem;
+    transform: translateX(-50%);
+    padding: 0.3rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--color-ink) 14%, transparent);
+    border-radius: var(--dock-radius);
+    background: color-mix(in srgb, var(--color-panel-solid) 96%, transparent);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--color-void) 55%, transparent);
+    opacity: 0;
+    visibility: hidden;
+    transition-property: opacity, visibility;
+    transition-duration: 160ms, 0s;
+    transition-delay: 0s, 160ms;
+  }
+  /* The gap between bar and card is hoverable too, so reaching for the bar
+     does not leave the card and hide it. */
+  .module-level::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: 0.5rem;
+  }
+  .module-panel:hover .module-level,
+  .module-panel:has(.module-level :focus-visible) .module-level,
+  .module-level.module-level-shown {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  /* A hovered card lifts above its neighbours so the bar is never under the
+     card or the route beside it. */
+  .module-panel:hover {
+    z-index: 40;
+  }
+  /* A trim auto level just moved: an accent outline that fades, and the change
+     in a chip on the bar's top edge. Reduced motion keeps the outline still. */
+  .module-level-changed {
+    border-color: var(--color-accent);
+    animation: module-level-flash 3s ease-out forwards;
+  }
+  @keyframes module-level-flash {
+    0%,
+    40% {
+      box-shadow:
+        0 0 0 1px var(--color-accent),
+        0 0 14px color-mix(in srgb, var(--color-accent) 45%, transparent);
+    }
+    100% {
+      box-shadow: 0 8px 20px color-mix(in srgb, var(--color-void) 55%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .module-level-changed {
+      animation: none;
+      box-shadow: 0 0 0 1px var(--color-accent);
+    }
+  }
+  .module-level-delta {
+    position: absolute;
+    top: 0;
+    right: 0.55rem;
+    transform: translateY(-55%);
+    padding: 0.05rem 0.3rem;
+    border-radius: 0.2rem;
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  :global(.module-resizing) .module-level {
+    opacity: 0;
+    visibility: hidden;
+  }
+  .module-clip-badge {
+    flex: none;
+    cursor: pointer;
+    border: 0;
+    border-radius: 0.25rem;
+    padding: 0.1rem 0.4rem;
+    background: var(--color-danger);
+    color: var(--color-lit);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    box-shadow: 0 0 7px
+      color-mix(in srgb, var(--color-danger) calc(45% * var(--glow-k)), transparent);
+  }
+  .module-clip-badge:hover {
+    background: color-mix(in srgb, var(--color-danger) 80%, var(--color-ink));
   }
   :global(.module-resizing) .module-clip {
     overflow: hidden;
@@ -2063,7 +2251,7 @@
   .module-dock :global(.patch-trigger),
   .module-dock .module-t3k-btn,
   .module-dock .module-more-btn {
-    background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+    background: color-mix(in srgb, var(--color-panel-solid) 94%, transparent);
     box-shadow: var(--shadow-panel);
   }
   /* An armed MIDI learn is only reported by the pulsing kebab, and the pedal
@@ -2253,7 +2441,7 @@
     padding: 0.35rem 0.5rem;
     border-radius: var(--dock-radius);
     border-color: color-mix(in srgb, var(--color-ink) 10%, transparent);
-    background: color-mix(in srgb, var(--color-panel) 92%, transparent);
+    background: color-mix(in srgb, var(--color-panel-solid) 94%, transparent);
     color: var(--color-ink);
     font-size: 0.7rem;
     box-shadow: var(--shadow-panel);

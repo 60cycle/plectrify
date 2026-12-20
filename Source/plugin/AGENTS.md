@@ -69,7 +69,7 @@ rebuilding it on every editor open would cut audio.
 
 ## What the plugin declines
 
-**Six things the plugin does not offer**, each declined through
+**Five things the plugin does not offer**, each declined through
 `HostCapabilities` so the page hides the surface and the engine drops the work.
 Auto Standby, because offline render and freeze are the host's business. The
 **metronome**, because the DAW has one locked to the project tempo and this one
@@ -78,12 +78,7 @@ drifting against the host's. The **looper**, because the DAW records to the
 timeline where the player actually wants the audio, while this one writes a WAV
 into the shared data root the project cannot carry — and because it preallocates
 ~46 MB of loop buffer per instance, the largest thing the plugin does with
-memory on a session with a Plectrify per guitar track. And the **feedback
-guard**: the acoustic loop is real when tracking live through a DAW, but
-sustained program material reads as "audible and not falling" and nothing ever
-releases the latch by design, so a trip during an offline bounce silently mutes
-the rest of the render with the clearing pill possibly behind a closed editor.
-And **backup and restore**, because the archive is the *global* data root while
+memory on a session with a Plectrify per guitar track. And **backup and restore**, because the archive is the *global* data root while
 a DAW session's rack rides its project document instead — so Back up would
 archive rigs and settings this instance is not playing, and Restore would
 replace them under every other Plectrify in the session at once, mid-render,

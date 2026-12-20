@@ -4,6 +4,7 @@
 #include "InputRouterProcessor.h"
 #include "LooperProcessor.h"
 #include "MetronomeProcessor.h"
+#include "ModuleLevel.h"
 
 #include <vector>
 #include <optional>
@@ -60,6 +61,8 @@ public:
         juce::String missingDescription;   // preserved PluginDescription XML (missing only)
         juce::String missingState;         // preserved base64 state blob (missing only)
         bool receiveMidi = true;           // the module's "Receive MIDI" switch; see setReceiveMidi
+        juce::AudioProcessorGraph::NodeID levelNodeID; // its ModuleLevelProcessor, wired straight after it
+        float trimDb = 0.0f;               // the module's output trim; see setTrimDb
     };
 
     struct LaneState
@@ -155,6 +158,46 @@ public:
         removed, which the graph swaps in atomically, so toggling it is
         gapless. Unknown ids and no-ops return false. Message thread. */
     bool setReceiveMidi (const juce::String& clientId, bool receive);
+
+    /** A module's output trim in dB (clamped to ModuleLevelProcessor's range),
+        applied by the level stage behind its plugin. Set by the user from the
+        card and by auto level; saved with the rig. Not a topology edit — an
+        atomic the stage ramps to — so it is gapless. Applied only while the
+        module is active: bypass and a missing plugin pass audio at unity.
+        Unknown ids and no-ops return false. Message thread. */
+    bool setTrimDb (const juce::String& clientId, float db);
+
+    /** One module's live output level, for the card: the post-trim peak and
+        whether it went over full scale, both since the last call. */
+    struct ModuleLevelReading
+    {
+        juce::String clientId;
+        float peak = 0.0f;
+        bool clipped = false;
+    };
+    /** Consumes every slot's reading, in slot order, each naming its module.
+        Message thread. */
+    std::vector<ModuleLevelReading> consumeModuleLevels();
+
+    /** Auto level's measurement. start() begins a fresh capture: from then on
+        every module's level stage, the input and the output record peak and
+        RMS over the blocks the input router judges to be playing (see
+        LevelCaptureGate). stop() ends it and keeps the figures readable.
+        Message thread. */
+    void startLevelCapture();
+    void stopLevelCapture();
+    /** Seconds of playing counted so far; -1 while no capture is armed. */
+    double getLevelCapturePlayedSeconds() const noexcept;
+    struct LevelCaptureResult
+    {
+        LevelCapture::Stats input;   // what the first module was fed
+        LevelCapture::Stats output;  // what the whole chain put out, before master gain
+        std::vector<std::pair<juce::String, LevelCapture::Stats>> modules; // by clientId, before trim
+    };
+    LevelCaptureResult readLevelCapture() const;
+
+    /** The output limiter's deepest reduction since the last call, in dB. */
+    float consumeLimiterReductionDb() noexcept;
 
     /** True when a slot's plugin takes MIDI at all — the only slots
         setReceiveMidi has an effect on, and the only cards that offer it. */
@@ -272,25 +315,12 @@ public:
         the graph clear each node's buffer, which would truncate a plugin's tail
         mid-decay as a click, and an idle amp sim's noise floor should stop too. */
     void setStandbyMuted (bool muted);
-    /** Persisted safety preference: while armed, an output that stays saturated
-        for longer than a chord ever does is taken to be a runaway feedback loop
-        and latches the fourth, and only latching, output mute. Disarming also
-        drops the latch. */
-    void setFeedbackGuardEnabled (bool enabled);
-    bool isFeedbackGuardEnabled() const noexcept;
-    /** The latch itself. Nothing in the engine ever clears it — releasing it is
-        the user saying they have turned something down. */
-    void setFeedbackMuted (bool muted);
-    bool isFeedbackMuted() const noexcept;
-    /** The user's own mute, the fifth and last reason: the status bar's MUTE
-        button and nothing else. Deliberately not the feedback latch under
-        another name — disarming the guard drops that latch, and a rig the
-        player muted by hand must not come back up because of it. Transient,
-        like the latch: a session never starts muted. */
+    /** The user's own mute, the fourth and last reason: the status bar's MUTE
+        button and nothing else. Transient: a session never starts muted. */
     void setUserMuted (bool muted);
     bool isUserMuted() const noexcept;
-    /** True while any reason (MIDI tuner, rig load, standby, the feedback guard
-        or the user's mute) is muting the output. */
+    /** True while any reason (MIDI tuner, rig load, standby or the user's
+        mute) is muting the output. */
     bool isOutputMuted() const noexcept;
     /** Global idle suspension: while set, every hosted plugin is suspended, so
         an idle rig costs no CPU. This is the only reason a plugin is ever
@@ -304,7 +334,8 @@ public:
     void setStandbySuspended (bool shouldSuspend);
     bool isStandbySuspended() const noexcept { return standbySuspended; }
 
-    /** Which of the three built-in practice tools this host offers. Declining
+    /** Which of the built-in tools this host offers (the two practice tools
+        and the output limiter). Declining
         one takes its node out of the chain and, for the looper, stops its loop
         buffer being allocated at all — hiding a panel over a node that still
         renders and still holds 46 MB would save nothing that matters.
@@ -317,7 +348,7 @@ public:
     {
         bool looper        = true;
         bool metronome     = true;
-        bool feedbackGuard = true;
+        bool outputLimiter = true;
     };
     void setToolAvailability (ToolAvailability availability);
     /** Places the built-in looper after the whole chain (true, the default —
@@ -416,6 +447,12 @@ private:
     void updateTunerState();
     void dissolveSplit (const juce::String& groupId);
     int  indexOf(juce::AudioProcessorGraph::NodeID nodeID) const;
+    /** Adds the level stage that follows a new slot's plugin. */
+    juce::AudioProcessorGraph::NodeID addLevelNode (float trimDb);
+    ModuleLevelProcessor* levelProcessorOf (const Slot& slot) const;
+    /** Re-states a slot's trim and whether it applies (active = neither
+        bypassed nor missing) on its level stage. */
+    void syncLevelNode (const Slot& slot);
 
     juce::AudioProcessorGraph graph;
     juce::AudioProcessorGraph::Node::Ptr audioInputNode;
@@ -425,6 +462,7 @@ private:
     juce::AudioProcessorGraph::Node::Ptr outputLevelNode;
     juce::AudioProcessorGraph::Node::Ptr looperNode;
     juce::AudioProcessorGraph::Node::Ptr metronomeNode;
+    std::shared_ptr<LevelCaptureGate> captureGate = std::make_shared<LevelCaptureGate>();
     InputRouterProcessor* inputRouter = nullptr; // owned by inputRouterNode
     OutputLevelProcessor* outputLevel = nullptr; // owned by outputLevelNode
     LooperProcessor* looper = nullptr;           // owned by looperNode

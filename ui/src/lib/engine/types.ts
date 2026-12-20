@@ -123,6 +123,12 @@ export interface RackModule {
       would otherwise act twice. Engine-owned like `bypassed`, and saved with
       the rig. */
   receiveMidi?: boolean;
+  /** The module's output trim in dB, applied by the level stage behind its
+      plugin (-24 to +12; absent means 0). Set from the card's level bar and by
+      auto level (see autoLevel.ts). Engine-owned like `bypassed`, saved with
+      the rig, and applied only while the module is on: a bypassed module
+      passes its input at unity. */
+  trimDb?: number;
   /** True when the hosted plugin could not be loaded (uninstalled or failing
       to instantiate). The module stays in the chain as a placeholder that
       passes audio straight through — audibly like a bypassed module — and its
@@ -142,6 +148,17 @@ export interface RackModule {
       Travels with rigs. */
   midi?: MidiTrigger;
 }
+
+/** One module's live output level, as the engine reports it at the status
+    rate: the post-trim peak (linear, 1 = full scale) and whether any sample
+    went over full scale, both since the previous report. */
+export interface ModuleLevel {
+  peak: number;
+  clipped: boolean;
+}
+
+/** Every module's live level, keyed by module id. */
+export type ModuleLevels = Readonly<Record<string, ModuleLevel>>;
 
 /** Mix settings for one parallel lane at the merge point. `gain` is linear
     (1 = unity); `pan` is -1 (hard left) … 0 (centre) … +1 (hard right). */
@@ -692,6 +709,13 @@ export interface AppSettings {
   /** Simple keeps the noise gate's slideout to on/off and the threshold;
       Expert reveals shape, attack, hold, release and range. */
   noiseGateViewMode: ToolViewMode;
+  /** Auto level's automatic pass (see autoLevel.ts): after any change to the
+      chain it listens while the guitar is played and turns down any module
+      that clips. On by default. The LEVEL button works either way. */
+  autoLevel: boolean;
+  /** Whether every module card shows its level bar. Off by default: a card
+      then shows its bar on hover, and a CLIP badge when it clips. */
+  moduleLevelBars: boolean;
   /** Whether the song tool exposes its editing controls. The same Perform/Edit
       split the rack has, kept separate from it: a player editing the rack is
       not necessarily editing the book, and mid-set the song panel must show
@@ -794,6 +818,13 @@ export interface StatusState {
   outputGainDb: number;
   inputPeak: number;
   outputPeak: number;
+  /** Live: the deepest gain reduction the output limiter applied since the
+      last push, in dB (0 = it did nothing). Always 0 where the host has no
+      limiter (`HostCapabilities.outputLimiter`). */
+  limiterReductionDb: number;
+  /** Seconds of playing auto level's current capture has heard, or -1 when
+      none is armed. See autoLevel.ts. */
+  levelCaptureSeconds: number;
   /** The built-in noise gate on the input, after the IN meter and before the
       first module. Persisted preferences; the engine's NoiseGate owns the DSP
       and `noiseGate.ts` mirrors its ranges. */
@@ -824,16 +855,8 @@ export interface StatusState {
   tunerEnabled: boolean;
   /** Transient MIDI-driven stage tuner. Forces analysis and mutes output. */
   midiTunerActive: boolean;
-  /** Persisted safety preference: watch the output for a runaway feedback loop. */
-  feedbackGuardEnabled: boolean;
-  /** True while the guard is holding the output muted. Latched — the engine
-      never clears it, because releasing it on its own would just re-enter the
-      loop. Writing `false` is the user saying they have turned something down. */
-  feedbackMuted: boolean;
-  /** The user's own mute: the status bar's MUTE button and nothing else. A
-      separate reason from the guard's latch rather than the same flag written
-      by hand — turning the guard off drops that latch, and a rig muted on
-      purpose must not come back up because of it. Transient. */
+  /** The user's own mute: the status bar's MUTE button and nothing else.
+      Transient. */
   outputMuted: boolean;
   tunerReading: TunerReading;
   /** Fraction of the audio-callback budget used by the whole chain (0..1, may briefly exceed 1). */
@@ -945,6 +968,8 @@ export const DEFAULT_STATUS_STATE: StatusState = {
   outputGainDb: 0,
   inputPeak: 0,
   outputPeak: 0,
+  limiterReductionDb: 0,
+  levelCaptureSeconds: -1,
   noiseGateEnabled: false,
   noiseGateThresholdDb: -50,
   noiseGateHoldMs: 50,
@@ -956,8 +981,6 @@ export const DEFAULT_STATUS_STATE: StatusState = {
   noiseGateOpen: true,
   tunerEnabled: true,
   midiTunerActive: false,
-  feedbackGuardEnabled: false,
-  feedbackMuted: false,
   outputMuted: false,
   tunerReading: { detected: false },
   cpuLoad: 0,
@@ -1180,10 +1203,10 @@ export interface HostCapabilities {
   looper: boolean;
   /** The practice metronome and its rail panel. */
   metronome: boolean;
-  /** The acoustic-feedback detector — the slideout above the MUTE pill. The
-      pill itself is never gated: a hand mute is a panic control every host
-      owes the player. */
-  feedbackGuard: boolean;
+  /** The brickwall at -1 dBFS on the way to the interface, and its LIMIT
+      pill. Declined by the plugin: in a DAW the track's own processing comes
+      after it. */
+  outputLimiter: boolean;
   /** Backing the data root up to a file and restoring it. Declined by the
       plugin: a DAW session's rack rides its project document, so an archive of
       the *global* rigs and settings is not what that session owns, and a
@@ -1215,7 +1238,7 @@ export const STANDALONE_CAPABILITIES: HostCapabilities = {
   autoStandby: true,
   looper: true,
   metronome: true,
-  feedbackGuard: true,
+  outputLimiter: true,
   backup: true,
   selfUpdate: false,
   // False like selfUpdate: an engine older than the field has no handler.

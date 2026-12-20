@@ -74,7 +74,12 @@ no path) or removes the picture (issue #84). Those name a _plugin_
 (`pluginId`), not a module, since the plugin need not be in the rack: a capture
 from there is a one-plugin run of the batch below (`ThumbnailBatch::requested`),
 so it is standalone only, ignores the crash list and takes the plugin off it on
-success; inside a DAW the menu offers choose and remove alone. Pictures are
+success; inside a DAW the menu offers choose and remove alone. The same menu
+in a module's ⋯ menu also sends the module's id (`moduleId`), and then the
+capture is of **that module's own editor** (`captureModuleThumbnail`): the
+plugin as the user has it set, not a new instance at its defaults. The editor
+is opened (or raised — the capture reads the screen) and closed again if the
+capture opened it. Pictures are
 keyed by name + format like `hiddenPlugins` and scaled to fit 600×400 as JPEG.
 The page is never sent their bytes: each `pluginThumbnail` event carries the
 picture's size and **addresses** the web view serves (`provideUiResource`

@@ -338,7 +338,7 @@
       status: thumbnailStatusFor(pluginThumbnails, plugin),
       canCapture: pictureCapture,
       captureBusy: pluginThumbnails.batch.running,
-      onCapture: () => engine.capturePluginThumbnail(plugin.id),
+      onCapture: () => engine.capturePluginThumbnail(plugin.id, m.id),
       onChoose: () => engine.choosePluginThumbnail(plugin.id),
       onRemove: () => engine.removePluginThumbnail(plugin),
     };

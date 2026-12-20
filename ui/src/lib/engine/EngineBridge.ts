@@ -495,8 +495,13 @@ export interface EngineBridge {
       chain, shows its editor for a moment and reads it back — a one-plugin
       run of `captureAllPluginThumbnails`, crash guard included, and like it
       standalone only (HostCapabilities.thumbnailBatch). Capturing a plugin
-      by hand takes it off the crash list. The outcome arrives as a status. */
-  capturePluginThumbnail(pluginId: string): void;
+      by hand takes it off the crash list. The outcome arrives as a status.
+
+      Given `moduleId` (asked from a module in the rack), the picture is that
+      module's own editor instead — the plugin as the user has it set, not a
+      fresh instance at its defaults. The editor is opened for the capture
+      and closed again if it was closed. */
+  capturePluginThumbnail(pluginId: string, moduleId?: string): void;
   /** Let the user pick an image file for the plugin `pluginId`. No path
       crosses the bridge: the engine opens the OS file dialog. */
   choosePluginThumbnail(pluginId: string): void;

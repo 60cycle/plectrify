@@ -3615,8 +3615,15 @@ void PlectrifyEngine::handleCapturePluginThumbnail (const juce::var& payload)
 {
     // Inside a DAW a crashing editor takes the session with it, so only the
     // standalone offers this, and one run (of one or of many) at a time.
-    if (! host.capabilities().thumbnailBatch || thumbnailBatch != nullptr)
+    if (! host.capabilities().thumbnailBatch || thumbnailBatch != nullptr || moduleThumbnailRunning)
         return;
+
+    // Asked from a module in the rack: capture that module's own editor, so
+    // the picture shows the plugin as the user has it set, not a new instance
+    // at its defaults.
+    if (const auto moduleId = payload["moduleId"].toString(); moduleId.isNotEmpty())
+        if (const auto node = findNode (moduleId); node && rack.getPluginInstance (*node) != nullptr)
+            return captureModuleThumbnail (*node);
 
     const auto pluginId = payload["pluginId"].toString();
     const auto who = pluginIdentityOf (pluginId);
@@ -3631,6 +3638,83 @@ void PlectrifyEngine::handleCapturePluginThumbnail (const juce::var& payload)
     emitThumbnailStatus (*who, "capturing");
     emitThumbnailBatch();
     runNextBatchItem();
+}
+
+void PlectrifyEngine::captureModuleThumbnail (juce::AudioProcessorGraph::NodeID nodeID)
+{
+    const auto who = pluginIdentityOf (nodeID);
+    auto* instance = rack.getPluginInstance (nodeID);
+    if (! who || instance == nullptr)
+        return;
+
+    if (! instance->hasEditor())
+        return emitThumbnailStatus (*who, "failed", "noEditor");
+
+    // Open (or raise) the module's editor: the capture reads the screen, so
+    // it has to be on top. Opened here means closed again afterwards, so the
+    // user is left with the windows they had.
+    const bool wasOpen = editorWindows.find (nodeID.uid) != editorWindows.end();
+    openEditorFor (nodeID, false);
+    const auto it = editorWindows.find (nodeID.uid);
+    if (it == editorWindows.end())
+        return emitThumbnailStatus (*who, "failed", "unavailable");
+
+    moduleThumbnailRunning = true;
+    emitThumbnailStatus (*who, "capturing");
+
+    // A fresh editor gets the first-open allowance to paint; a raised one
+    // only needs the window manager to have brought it forward.
+    auto* openedHere = wasOpen ? nullptr : it->second.get();
+    juce::WeakReference<PlectrifyEngine> safe (this);
+    juce::Timer::callAfterDelay (wasOpen ? 300 : 1500, [safe, uid = nodeID.uid, openedHere]
+    {
+        if (safe != nullptr)
+            safe->finishModuleThumbnail (uid, openedHere);
+    });
+}
+
+void PlectrifyEngine::finishModuleThumbnail (juce::uint32 nodeUid, PluginEditorWindow* openedHere)
+{
+    moduleThumbnailRunning = false;
+
+    const auto who = pluginIdentityOf (juce::AudioProcessorGraph::NodeID { nodeUid });
+    const auto it = editorWindows.find (nodeUid);
+
+    const char* failure = nullptr;
+    if (! who || it == editorWindows.end())
+        failure = "closed";   // the module or its editor went away meanwhile
+    else if (! it->second->hostsPluginsOwnEditor())
+        failure = "noEditor";
+    else
+    {
+        const auto picture = it->second->captureEditor();
+        if (! picture.isValid())
+            failure = "unavailable";
+        else if (PluginThumbnailStore::looksBlank (picture))
+            failure = "blank";
+        else if (const auto stored = thumbnails.store (who->name, who->format, picture))
+            emitPluginThumbnail (who->name, who->format, *stored);
+        else
+            failure = "writeFailed";
+    }
+
+    if (who)
+    {
+        if (failure == nullptr)
+        {
+            // Evidently fine on screen, as for a capture from the drawer.
+            thumbnails.forgetCrashed (who->name, who->format);
+            emitThumbnailStatus (*who, "done");
+        }
+        else
+        {
+            emitThumbnailStatus (*who, "failed", failure);
+        }
+    }
+
+    // Closed only if it is still the window this capture opened.
+    if (openedHere != nullptr && it != editorWindows.end() && it->second.get() == openedHere)
+        editorWindows.erase (it);
 }
 
 void PlectrifyEngine::handleChoosePluginThumbnail (const juce::var& payload)
@@ -3864,7 +3948,7 @@ void PlectrifyEngine::emitPluginThumbnail (const juce::String& name, const juce:
 
 void PlectrifyEngine::handleCaptureAllThumbnails (const juce::var& payload)
 {
-    if (! host.capabilities().thumbnailBatch || thumbnailBatch != nullptr)
+    if (! host.capabilities().thumbnailBatch || thumbnailBatch != nullptr || moduleThumbnailRunning)
         return;
 
     auto batch = std::make_unique<ThumbnailBatch>();

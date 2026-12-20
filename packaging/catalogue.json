@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 26,
+  "revision": 27,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -1396,7 +1396,16 @@
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, the zip's licenses/ folder, and the release notes say so in words). The panel prints what a user downloads, as with Box4 and CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the AU (Reverbatim.component, mac only), README.md and the licenses/ folder beside it. Upstream ships desktop.ini and Plugin.ico INSIDE Reverbatim.vst3 on Windows, as Redbean and Fire do, so those install with it. The mac binary is universal (x86_64 + arm64) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64 and wants glibc 2.35 or later by upstream's account.",
       "_networkNote": "THE PLUGIN ASKS GITHUB FOR ITS OWN LATEST RELEASE, at most once a day and only while its editor is open, and then shows an 'Update x.y.z' link to the project's release page in its own top bar. It downloads and installs nothing itself, so the catalogue stays the only thing that puts its code on disk - but a user can be told of a version here before this pin has moved. That is a reason to re-pin promptly (check-updates), not something to patch out.",
-      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1 or 4.0) inside a host that is one too, with a falling-back plainer window where the web view is missing."
+      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1 or 4.0) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "pictures": [
+        {
+          "plugin": "Reverbatim",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/reverbatim/a501db28b9964686557cdc5c07a5a45727b87d14fdca25389892c2508d619580.jpg",
+          "sha256": "a501db28b9964686557cdc5c07a5a45727b87d14fdca25389892c2508d619580",
+          "width": 576,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "redbean",

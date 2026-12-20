@@ -136,7 +136,6 @@ void RackProcessor::setToolAvailability (ToolAvailability availability)
     // node left in the graph but out of the chain would still be prepared, and
     // would still take its 46 MB.
     looper->setAvailable (tools.looper);
-    outputLevel->setFeedbackGuardAvailable (tools.feedbackGuard);
     outputLevel->setLimiterAvailable (tools.outputLimiter);
 
     // Same suspend/rebuild bracket every topology edit uses. In practice this
@@ -1088,10 +1087,6 @@ void RackProcessor::updateTunerState()
 }
 void RackProcessor::setLoadMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setLoadMute (muted); }
 void RackProcessor::setStandbyMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setStandbyMute (muted); }
-void RackProcessor::setFeedbackGuardEnabled (bool enabled) { if (outputLevel != nullptr) outputLevel->setFeedbackGuardEnabled (enabled); }
-bool RackProcessor::isFeedbackGuardEnabled() const noexcept { return outputLevel != nullptr && outputLevel->isFeedbackGuardEnabled(); }
-void RackProcessor::setFeedbackMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setFeedbackTripped (muted); }
-bool RackProcessor::isFeedbackMuted() const noexcept { return outputLevel != nullptr && outputLevel->isFeedbackTripped(); }
 void RackProcessor::setUserMuted (bool muted) { if (outputLevel != nullptr) outputLevel->setUserMute (muted); }
 bool RackProcessor::isUserMuted() const noexcept { return outputLevel != nullptr && outputLevel->isUserMuted(); }
 bool RackProcessor::isOutputMuted() const noexcept { return outputLevel != nullptr && outputLevel->isMuted(); }

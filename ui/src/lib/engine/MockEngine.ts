@@ -828,7 +828,6 @@ const MOCK_APP_INFO: AppInfo = {
           autoStandby: false,
           looper: false,
           metronome: false,
-          feedbackGuard: false,
           outputLimiter: false,
           backup: false,
           selfUpdate: false,
@@ -841,7 +840,6 @@ const MOCK_APP_INFO: AppInfo = {
           autoStandby: true,
           looper: true,
           metronome: true,
-          feedbackGuard: true,
           outputLimiter: true,
           backup: true,
           // Offered whatever the browser's OS, so the notice's install path is
@@ -1100,14 +1098,6 @@ export class MockEngine implements EngineBridge {
     (window as { plectrifyInjectMidi?: (event: MidiEvent) => void }).plectrifyInjectMidi = (
       event,
     ) => this.injectMidi([event]);
-
-    // Same reasoning for the feedback guard: nothing here analyses audio, so
-    // `plectrifyTripFeedback()` is the only way to see the tripped pill in the
-    // browser. Clearing it is the ordinary path â€” a click on the pill.
-    (window as { plectrifyTripFeedback?: () => void }).plectrifyTripFeedback = () => {
-      this.status = { ...this.status, feedbackMuted: true };
-      this.emitStatus();
-    };
 
     const current = loadWorkingSnapshot();
     if (current) {

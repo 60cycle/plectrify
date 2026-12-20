@@ -378,9 +378,8 @@ VST3 everywhere plus AU on macOS) shares `PLECTRIFY_ENGINE_SOURCES` and
 persists one JSON document as host-saved state
 (`PlectrifyEngine::currentHostState()`), keeps the page's session there instead
 of in `working-rack.json`, and on restore *adopts* that session without
-re-applying the rack. It declines six things through `HostCapabilities` — Auto
-Standby, the metronome, the looper, the feedback guard, backup and restore, and
-the in-app update — and a declined tool's node is taken out of the chain
+re-applying the rack. It declines five things through `HostCapabilities` — Auto
+Standby, the metronome, the looper, backup and restore, and the in-app update — and a declined tool's node is taken out of the chain
 (`RackProcessor::setToolAvailability`), not merely hidden; the MUTE pill is
 never gated. Its WebView2 profile is `WebView2-Plugin`, never the app's.
 Editor resizing, MIDI, latency, the AU's `aufx` type and packaging are in
@@ -482,14 +481,9 @@ page hides the surface behind `HostCapabilities`).
   pinned by `Plectrify.NoiseGate`; the design reasoning is in
   [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
 - `OutputLevelProcessor` (same header) — fixed final node: master gain, meter,
-  and **five independent mute reasons** (MIDI tuner, rig load, standby, feedback
-  guard, the user's own mute), each its own atomic so none clears another's. The
-  feedback guard is the only *latching* one — nothing in the engine releases it,
-  only the status bar's `MUTE` pill — and it is off by default; that default
-  must agree in the atomic's initialiser, `audio_settings.xml`'s fallback and
-  the page's `defaultStatus`. How it tells feedback from playing, and why the
-  user's mute is not the latch, is in
-  [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
+  and **four independent mute reasons** (MIDI tuner, rig load, standby, the
+  user's own mute), each its own atomic so none clears another's. The user's
+  mute is the status bar's `MUTE` pill and is never gated by a host.
 
   ⚠ These are header-inline functions, so **editing this header alone is not
   enough**: MSBuild will not recompile a `.cpp` whose headers changed, and the
@@ -943,7 +937,7 @@ one-line `CLAUDE.md` (`@AGENTS.md`), as the root does, so Claude Code loads it
 when working there. The folders that have one:
 
 - [`Source/app/`](Source/app/AGENTS.md) — Linux specifics, window chrome, the app icon
-- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the feedback guard, module levels and auto level
+- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the output mute, module levels and auto level
 - [`Source/backup/`](Source/backup/AGENTS.md) — backup and restore, resetting the app
 - [`Source/plugin/`](Source/plugin/AGENTS.md) — the VST3/AU build
 - [`Source/plugins/`](Source/plugins/AGENTS.md) — the out-of-process scan, legacy plugins

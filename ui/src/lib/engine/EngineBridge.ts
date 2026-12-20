@@ -49,8 +49,6 @@ export type SettableStatus = Pick<
   | 'noiseGateShape'
   | 'tunerEnabled'
   | 'midiTunerActive'
-  | 'feedbackGuardEnabled'
-  | 'feedbackMuted'
   | 'outputMuted'
   | 'looperPostChain'
   | 'looperArmEnabled'

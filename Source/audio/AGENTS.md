@@ -42,54 +42,16 @@ whole job on most rigs; Expert reveals shape, attack, hold, release and
 range behind the shared slide reveal.
 `Plectrify.NoiseGate` pins the behaviour against synthetic signals.
 
-## Output level and the feedback guard
+## Output level and the mute
 
 `OutputLevelProcessor` (same header) — fixed final node: master gain, meter,
-and **five independent mute reasons** (MIDI tuner, rig load, standby, feedback
-guard, the user's own mute), each its own atomic so none clears another's. The
-feedback guard is the only *latching* one: nothing in the engine ever releases
-it — a rig is an acoustic loop, so an automatic release would just re-enter
-it. The status bar's `MUTE` pill is the only way out, and the click is the
-player saying they have turned something down.
-
-The user's mute is deliberately **not** that latch written by hand: disarming
-the guard drops the latch, and a rig muted on purpose must not come back up
-because of it. It is the one mute reason the page owns outright
-(`StatusState.outputMuted`), it is transient — no session starts muted — and
-the guard stands down while it is engaged, since nothing reaches the speaker
-for a loop to close through. The `MUTE` pill is always on the bar, amber for a
-hand mute and red for a trip; the guard's on/off, its explanation and the
-mute's own MIDI learn (`outputMute`) live in a slideout above it, built like
-the tuner's. That footswitch is ungated in both directions — a panic control
-that a modal could swallow is not one.
-
-**Loudness is not the test, and assuming it was is what made the first version
-useless.** It required RMS ≥ -3 dBFS, on the theory that a runaway loop
-saturates. Real feedback often does not: a high-pitched squeal is close to a
-sine, and one sitting at -8 dBFS peak is about -11 dBFS RMS — painful, and
-nowhere near that threshold. What actually separates feedback from playing is
-that it does not *move*: a note decays, a chord changes, a loop finds its level
-and holds it. So the slow path looks for a level that is audible (≥ -20 dBFS
-RMS, above a high-gain amp sim's idle hiss, which is itself perfectly steady)
-and does not *fall* — never sagging more than 4 dB below its own running peak
-— for 1 s. The saturated case keeps a fast path of its own at 0.3 s.
-
-**Rising is free, and that is half the speed.** An earlier version asked for a
-level confined to a window, which meant a squeal that took half a second to
-build restarted the count the whole way up and was charged the build time on
-top of the dwell. Only a drop ends a run now, so counting starts the moment
-the loop crosses the floor. The sag allowance and the dwell are the two dials:
-raise either if playing ever trips it, lower the dwell if it feels slow.
-
-Detection reads the *incoming* buffer, ahead of the fader and the mute ramp,
-and stands down whenever another mute reason is engaged — a half-built chain
-during a rig load is not evidence of anything. Arming is persisted in
-`audio_settings.xml`; the latch deliberately is not. It is **off by default**
-and labelled Beta in its slideout while the detector is still being tuned
-against real rigs: a guard that mutes a rig it should not is worse than one
-the player turned on deliberately. Both defaults — the atomic's initialiser
-and `audio_settings.xml`'s fallback — must agree, plus the page's
-`defaultStatus`.
+and **four independent mute reasons** (MIDI tuner, rig load, standby, the
+user's own mute), each its own atomic so none clears another's. The user's
+mute is the one reason the page owns outright (`StatusState.outputMuted`), and
+it is transient — no session starts muted. The `MUTE` pill is always on the
+bar, amber while muted; its MIDI learn (`outputMute`) lives in a slideout above
+it, built like the tuner's. That footswitch is ungated in both directions — a
+panic control that a modal could swallow is not one.
 
 ## Module levels, auto level and the output limiter
 

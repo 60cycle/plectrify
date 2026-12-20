@@ -1094,224 +1094,24 @@ static void testStandbyMuteFades()
             "waking ramps back up rather than jumping");
 }
 
-// --- Feedback guard --------------------------------------------------------
-// The signature is a level that will not fall, so these helpers are written in
-// terms of *envelope shape* rather than loudness. At 48 kHz in 64-sample blocks
-// there are 750 blocks to the second: 225 for the 0.3 s saturated dwell, 750
-// for the 1 s non-decaying dwell.
-namespace
-{
-    constexpr int guardBlockSize = 64;
-    constexpr int guardBlocksPerSecond = 750;
-    constexpr int guardSteadyBlocks = 750;
-    constexpr int guardSaturatedBlocks = 225;
-    // The level the reported squeal sat at: -8 dBFS peak, and since it is close
-    // to a sine, about -11 dBFS RMS. Well under the saturated fast path, which
-    // is exactly why the first version of this guard never fired.
-    constexpr float guardSquealLevel = 0.28f;
-
-    /** `blocks` blocks of an unchanging level — the shape feedback has. */
-    void runLevel (OutputLevelProcessor& output, float level, int blocks)
-    {
-        juce::AudioBuffer<float> buffer (2, guardBlockSize);
-        juce::MidiBuffer midi;
-        for (int block = 0; block < blocks; ++block)
-        {
-            for (int ch = 0; ch < 2; ++ch)
-                juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), level, guardBlockSize);
-            output.processBlock (buffer, midi);
-        }
-    }
-
-    /** Plucked notes: each decays from `peakLevel` to a twentieth of it (-26 dB)
-        across `blocksPerNote`, then the next one starts. The shape every real
-        guitar makes and the one the guard must never mute. */
-    void runPlucking (OutputLevelProcessor& output, float peakLevel, int blocksPerNote, int notes)
-    {
-        juce::AudioBuffer<float> buffer (2, guardBlockSize);
-        juce::MidiBuffer midi;
-        for (int note = 0; note < notes; ++note)
-        {
-            for (int block = 0; block < blocksPerNote; ++block)
-            {
-                const auto decay = std::pow (0.05f, (float) block / (float) blocksPerNote);
-                for (int ch = 0; ch < 2; ++ch)
-                    juce::FloatVectorOperations::fill (
-                        buffer.getWritePointer (ch), peakLevel * decay, guardBlockSize);
-                output.processBlock (buffer, midi);
-            }
-        }
-    }
-}
-
-static void testFeedbackGuardTripsOnASteadySqueal()
-{
-    // The bug this exists for: a high-pitched squeal at -8 dBFS peak never
-    // reaches the saturated fast path, and the guard sat there doing nothing.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    expect (! output.isFeedbackGuardEnabled(), "the guard is disarmed by default");
-    output.setFeedbackGuardEnabled (true);
-
-    runLevel (output, guardSquealLevel, guardSteadyBlocks - 40);
-    expect (! output.isFeedbackTripped(), "a steady tone short of the dwell has not tripped");
-
-    runLevel (output, guardSquealLevel, 80);
-    expect (output.isFeedbackTripped(), "a squeal that holds its level past the dwell trips");
-    expect (output.isMuted(), "tripping mutes the output");
-}
-
-static void testFeedbackGuardCountsWhileASquealIsStillBuilding()
-{
-    // Rising is free, and this is why: a loop that takes half a second to build
-    // must not then be charged the whole dwell on top. A rule that waited for a
-    // plateau would mute at 1.5 s here; this one mutes at 1.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-
-    const int rampBlocks = guardBlocksPerSecond / 2;
-    for (int block = 0; block < rampBlocks; ++block)
-        runLevel (output, 0.12f + 0.3f * ((float) block / (float) rampBlocks), 1);
-    runLevel (output, 0.42f, guardSteadyBlocks - rampBlocks + 20);
-    expect (output.isFeedbackTripped(), "the build counts towards the dwell, not against it");
-}
-
-static void testFeedbackGuardTripsFastOnSaturation()
-{
-    // A loop that has already driven the chain into saturation must not even
-    // cost the room the one-second dwell.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-
-    runLevel (output, 1.0f, guardSaturatedBlocks + 20);
-    expect (output.isFeedbackTripped(), "saturation trips on the fast path");
-}
-
-static void testFeedbackGuardIgnoresPlaying()
-{
-    // Ten seconds of notes, each decaying over about a third of a second, at a
-    // level well above the guard's floor. If this trips, the guard is unusable.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-
-    runPlucking (output, 0.6f, guardBlocksPerSecond / 3, 30);
-    expect (! output.isFeedbackTripped(), "decaying notes never trip, however long you play");
-}
-
-static void testFeedbackGuardIgnoresSteadyHiss()
-{
-    // A high-gain amp sim's idle noise is perfectly steady and lasts forever.
-    // Only the floor keeps it from being read as feedback.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-
-    runLevel (output, 0.02f, guardSteadyBlocks * 2);
-    expect (! output.isFeedbackTripped(), "hiss below the floor is not feedback");
-
-    runLevel (output, 0.0f, guardSteadyBlocks * 2);
-    expect (! output.isFeedbackTripped(), "and neither is silence");
-}
-
-static void testFeedbackGuardIgnoresADynamicLevel()
-{
-    // Ten seconds of loud playing that never drops below the floor but swings
-    // 12 dB between phrases. Every drop ends a run, so no run reaches a second.
-    // The swings are deliberately shorter than the dwell: a level held flat for
-    // a full second *is* the signature, whatever it is.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-
-    for (int phrase = 0; phrase < 25; ++phrase)
-        runLevel (output, phrase % 2 == 0 ? 0.15f : 0.6f, guardBlocksPerSecond * 2 / 5);
-    expect (! output.isFeedbackTripped(), "a level that keeps dropping never completes a dwell");
-}
-
-static void testFeedbackGuardOffNeverTrips()
-{
-    OutputLevelProcessor output;
-    output.setFeedbackGuardEnabled (false);
-    output.prepareToPlay (48000.0, guardBlockSize);
-
-    runLevel (output, 1.0f, guardSteadyBlocks * 2);
-    expect (! output.isFeedbackTripped(), "a disarmed guard never trips");
-    expect (! output.isMuted(), "and never mutes");
-}
-
-static void testClearingTheFeedbackLatchDoesNotInstantlyRetrip()
-{
-    // The regression this exists for: the user clicks unmute, and the rig goes
-    // silent again a block later because the dwell resumed where it stopped.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-    runLevel (output, guardSquealLevel, guardSteadyBlocks + 20);
-    expect (output.isFeedbackTripped(), "tripped, ready to clear");
-
-    output.setFeedbackTripped (false);
-    runLevel (output, guardSquealLevel, 1);
-    expect (! output.isFeedbackTripped(), "clearing the latch survives the next block");
-    expect (! output.isMuted(), "the output is audible again");
-
-    runLevel (output, guardSquealLevel, guardSteadyBlocks - 60);
-    expect (! output.isFeedbackTripped(), "the dwell starts over from the clear");
-    runLevel (output, guardSquealLevel, 120);
-    expect (output.isFeedbackTripped(), "and trips again if the loop really is still running");
-}
-
-static void testDisarmingTheGuardDropsTheLatch()
-{
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-    runLevel (output, guardSquealLevel, guardSteadyBlocks + 20);
-    expect (output.isMuted(), "tripped and muted");
-
-    output.setFeedbackGuardEnabled (false);
-    expect (! output.isFeedbackTripped() && ! output.isMuted(),
-            "turning the guard off also releases the mute it is holding");
-}
-
-static void testFeedbackGuardIgnoresBlocksTheOtherMutesOwn()
-{
-    // A rig load hands this node whatever the half-built chain produced. Muting
-    // the user cannot explain is worse than no guard at all.
-    OutputLevelProcessor output;
-    output.prepareToPlay (48000.0, guardBlockSize);
-    output.setFeedbackGuardEnabled (true);
-    output.setLoadMute (true);
-
-    runLevel (output, 1.0f, guardSteadyBlocks * 2);
-    expect (! output.isFeedbackTripped(), "a load-muted block is not evidence of feedback");
-
-    output.setLoadMute (false);
-    expect (! output.isMuted(), "and the load mute lifts cleanly");
-}
-
-static void testFeedbackMuteIsIndependent()
+static void testUserMuteIsIndependent()
 {
     RackProcessor rack;
-    expect (! rack.isFeedbackGuardEnabled(), "a fresh rack leaves the guard disarmed");
-    expect (! rack.isOutputMuted(), "and is not muted");
-    rack.setFeedbackGuardEnabled (true);
+    expect (! rack.isUserMuted() && ! rack.isOutputMuted(), "a fresh rack is not muted");
 
-    rack.setFeedbackMuted (true);
-    expect (rack.isOutputMuted(), "the feedback latch alone mutes");
+    rack.setUserMuted (true);
+    expect (rack.isOutputMuted(), "the user's mute alone mutes");
 
     rack.setStandbyMuted (true);
-    rack.setFeedbackMuted (false);
-    expect (rack.isOutputMuted(), "clearing the feedback latch does not clear the standby mute");
+    rack.setUserMuted (false);
+    expect (rack.isOutputMuted(), "unmuting by hand does not clear the standby mute");
 
-    rack.setFeedbackMuted (true);
+    rack.setUserMuted (true);
     rack.setStandbyMuted (false);
-    expect (rack.isOutputMuted(), "clearing the standby mute does not clear the feedback latch");
+    expect (rack.isOutputMuted(), "clearing the standby mute does not clear the user's mute");
 
-    rack.setFeedbackGuardEnabled (false);
-    expect (! rack.isOutputMuted(), "disarming the guard releases its latch and nothing else");
+    rack.setUserMuted (false);
+    expect (! rack.isOutputMuted(), "and unmuting by hand releases only that reason");
 }
 
 static void testStandbyMeterIsIndependentOfTheStatusMeter()
@@ -2241,17 +2041,7 @@ int main()
     testStandbyDoesNotBumpRevision();
     testStandbyMuteIsIndependent();
     testStandbyMuteFades();
-    testFeedbackGuardTripsOnASteadySqueal();
-    testFeedbackGuardCountsWhileASquealIsStillBuilding();
-    testFeedbackGuardTripsFastOnSaturation();
-    testFeedbackGuardIgnoresPlaying();
-    testFeedbackGuardIgnoresSteadyHiss();
-    testFeedbackGuardIgnoresADynamicLevel();
-    testFeedbackGuardOffNeverTrips();
-    testClearingTheFeedbackLatchDoesNotInstantlyRetrip();
-    testDisarmingTheGuardDropsTheLatch();
-    testFeedbackGuardIgnoresBlocksTheOtherMutesOwn();
-    testFeedbackMuteIsIndependent();
+    testUserMuteIsIndependent();
     testStandbyMeterIsIndependentOfTheStatusMeter();
     testBypassBatch();
     testApplyPluginState();

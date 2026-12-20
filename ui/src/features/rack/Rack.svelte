@@ -526,12 +526,9 @@
 
     // The mute is the panic control, so it is ungated in both directions: a
     // player reaching for the footswitch with a room listening must be able to
-    // kill the output whatever is on screen, and get it back the same way. A
-    // press while the feedback guard is latched clears the latch instead, which
-    // is exactly what the pill's own click does.
+    // kill the output whatever is on screen, and get it back the same way.
     if (action === 'outputMute') {
-      if (status.feedbackMuted) engine.setStatus({ feedbackMuted: false, outputMuted: false });
-      else engine.setStatus({ outputMuted: !status.outputMuted });
+      engine.setStatus({ outputMuted: !status.outputMuted });
       return;
     }
 

@@ -128,7 +128,7 @@ PlectrifyEngine::PlectrifyEngine (plectrify::HostServices& hostServices)
     // Before anything can prepare the graph: the looper's buffers are allocated
     // in prepareToPlay, so a host that does not offer it has to say so first.
     const auto caps = host.capabilities();
-    rack.setToolAvailability ({ caps.looper, caps.metronome, caps.feedbackGuard, caps.outputLimiter });
+    rack.setToolAvailability ({ caps.looper, caps.metronome, caps.outputLimiter });
 
     // Before the first scan (the bundled one below): the standalone loads the
     // plugins a scan finds in a worker process, a DAW-hosted instance in its
@@ -613,10 +613,8 @@ juce::var PlectrifyEngine::buildStatusState()
     status->setProperty ("levelCaptureSeconds", rack.getLevelCapturePlayedSeconds());
     status->setProperty ("tunerEnabled", rack.isTunerEnabled());
     status->setProperty ("midiTunerActive", rack.isMidiTunerActive());
-    // Level-triggered like standby: the latch is re-stated every tick, so a
-    // dropped push cannot leave the page showing an unmuted rig that is silent.
-    status->setProperty ("feedbackGuardEnabled", rack.isFeedbackGuardEnabled());
-    status->setProperty ("feedbackMuted", rack.isFeedbackMuted());
+    // Level-triggered like standby: re-stated every tick, so a dropped push
+    // cannot leave the page showing an unmuted rig that is silent.
     status->setProperty ("outputMuted", rack.isUserMuted());
 
     auto* reading = new juce::DynamicObject();
@@ -773,7 +771,6 @@ juce::var PlectrifyEngine::buildCapabilitiesState() const
     capabilities->setProperty ("autoStandby", caps.autoStandby);
     capabilities->setProperty ("looper", caps.looper);
     capabilities->setProperty ("metronome", caps.metronome);
-    capabilities->setProperty ("feedbackGuard", caps.feedbackGuard);
     capabilities->setProperty ("outputLimiter", caps.outputLimiter);
     capabilities->setProperty ("backup", caps.backup);
     capabilities->setProperty ("selfUpdate", caps.selfUpdate);
@@ -1952,13 +1949,6 @@ void PlectrifyEngine::handleSetStatus (const juce::var& payload)
         rack.setTunerEnabled ((bool) payload["tunerEnabled"]);
     if (object->hasProperty ("midiTunerActive"))
         rack.setMidiTunerActive ((bool) payload["midiTunerActive"]);
-    if (object->hasProperty ("feedbackGuardEnabled"))
-        rack.setFeedbackGuardEnabled ((bool) payload["feedbackGuardEnabled"]);
-    // The page only ever writes false here — clearing the latch is the one half
-    // of it the user owns; a deliberate silence is the MUTE button below, which
-    // is a reason of its own and survives the guard being disarmed.
-    if (object->hasProperty ("feedbackMuted"))
-        rack.setFeedbackMuted ((bool) payload["feedbackMuted"]);
     if (object->hasProperty ("outputMuted"))
         rack.setUserMuted ((bool) payload["outputMuted"]);
     if (object->hasProperty ("looperPostChain"))
@@ -4215,9 +4205,6 @@ juce::String PlectrifyEngine::buildHostStateJson() const
     fixed->setProperty ("noiseGateRangeDb", rack.getNoiseGateRangeDb());
     fixed->setProperty ("noiseGateShape", rack.getNoiseGateShape());
     fixed->setProperty ("tunerEnabled", rack.isTunerEnabled());
-    // The guard's arming is a preference; its latch is not — same rule as
-    // audio_settings.xml.
-    fixed->setProperty ("feedbackGuardEnabled", rack.isFeedbackGuardEnabled());
     fixed->setProperty ("looperPostChain", rack.isLooperPostChain());
     fixed->setProperty ("looperArmEnabled", rack.isLooperArmEnabled());
     fixed->setProperty ("looperArmThresholdDb", rack.getLooperArmThresholdDb());
@@ -4308,8 +4295,6 @@ void PlectrifyEngine::applyHostState (const juce::String& json)
         if (fixed->hasProperty ("noiseGateShape"))
             rack.setNoiseGateShape ((int) fixedVar["noiseGateShape"]);
         if (fixed->hasProperty ("tunerEnabled"))   rack.setTunerEnabled ((bool) fixedVar["tunerEnabled"]);
-        if (fixed->hasProperty ("feedbackGuardEnabled"))
-            rack.setFeedbackGuardEnabled ((bool) fixedVar["feedbackGuardEnabled"]);
         if (fixed->hasProperty ("looperPostChain"))
             rack.setLooperPostChain ((bool) fixedVar["looperPostChain"]);
         if (fixed->hasProperty ("looperArmEnabled"))

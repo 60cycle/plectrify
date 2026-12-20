@@ -315,25 +315,12 @@ public:
         the graph clear each node's buffer, which would truncate a plugin's tail
         mid-decay as a click, and an idle amp sim's noise floor should stop too. */
     void setStandbyMuted (bool muted);
-    /** Persisted safety preference: while armed, an output that stays saturated
-        for longer than a chord ever does is taken to be a runaway feedback loop
-        and latches the fourth, and only latching, output mute. Disarming also
-        drops the latch. */
-    void setFeedbackGuardEnabled (bool enabled);
-    bool isFeedbackGuardEnabled() const noexcept;
-    /** The latch itself. Nothing in the engine ever clears it — releasing it is
-        the user saying they have turned something down. */
-    void setFeedbackMuted (bool muted);
-    bool isFeedbackMuted() const noexcept;
-    /** The user's own mute, the fifth and last reason: the status bar's MUTE
-        button and nothing else. Deliberately not the feedback latch under
-        another name — disarming the guard drops that latch, and a rig the
-        player muted by hand must not come back up because of it. Transient,
-        like the latch: a session never starts muted. */
+    /** The user's own mute, the fourth and last reason: the status bar's MUTE
+        button and nothing else. Transient: a session never starts muted. */
     void setUserMuted (bool muted);
     bool isUserMuted() const noexcept;
-    /** True while any reason (MIDI tuner, rig load, standby, the feedback guard
-        or the user's mute) is muting the output. */
+    /** True while any reason (MIDI tuner, rig load, standby or the user's
+        mute) is muting the output. */
     bool isOutputMuted() const noexcept;
     /** Global idle suspension: while set, every hosted plugin is suspended, so
         an idle rig costs no CPU. This is the only reason a plugin is ever
@@ -347,7 +334,8 @@ public:
     void setStandbySuspended (bool shouldSuspend);
     bool isStandbySuspended() const noexcept { return standbySuspended; }
 
-    /** Which of the three built-in practice tools this host offers. Declining
+    /** Which of the built-in tools this host offers (the two practice tools
+        and the output limiter). Declining
         one takes its node out of the chain and, for the looper, stops its loop
         buffer being allocated at all — hiding a panel over a node that still
         renders and still holds 46 MB would save nothing that matters.
@@ -360,7 +348,6 @@ public:
     {
         bool looper        = true;
         bool metronome     = true;
-        bool feedbackGuard = true;
         bool outputLimiter = true;
     };
     void setToolAvailability (ToolAvailability availability);

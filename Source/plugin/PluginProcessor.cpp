@@ -208,14 +208,6 @@ plectrify::HostCapabilities PlectrifyAudioProcessor::capabilities() const
     // guitar track is the largest thing the plugin does with memory.
     caps.looper = false;
 
-    // The feedback guard: the acoustic loop it watches for is real when
-    // tracking a live guitar through a DAW, but its failure mode here is not
-    // one it can have in the standalone. Sustained program material reads as
-    // "audible and not falling", and nothing ever releases the latch by design
-    // — so a trip during an offline bounce silently mutes the rest of the
-    // render, and with the editor closed the pill that clears it is out of
-    // reach. The host's own monitoring path is its business, as suspension is.
-    caps.feedbackGuard = false;
     caps.outputLimiter = false;
 
     // Backup and restore: the archive is the *global* data root, and a DAW

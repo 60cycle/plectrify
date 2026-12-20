@@ -855,16 +855,8 @@ export interface StatusState {
   tunerEnabled: boolean;
   /** Transient MIDI-driven stage tuner. Forces analysis and mutes output. */
   midiTunerActive: boolean;
-  /** Persisted safety preference: watch the output for a runaway feedback loop. */
-  feedbackGuardEnabled: boolean;
-  /** True while the guard is holding the output muted. Latched — the engine
-      never clears it, because releasing it on its own would just re-enter the
-      loop. Writing `false` is the user saying they have turned something down. */
-  feedbackMuted: boolean;
-  /** The user's own mute: the status bar's MUTE button and nothing else. A
-      separate reason from the guard's latch rather than the same flag written
-      by hand — turning the guard off drops that latch, and a rig muted on
-      purpose must not come back up because of it. Transient. */
+  /** The user's own mute: the status bar's MUTE button and nothing else.
+      Transient. */
   outputMuted: boolean;
   tunerReading: TunerReading;
   /** Fraction of the audio-callback budget used by the whole chain (0..1, may briefly exceed 1). */
@@ -989,8 +981,6 @@ export const DEFAULT_STATUS_STATE: StatusState = {
   noiseGateOpen: true,
   tunerEnabled: true,
   midiTunerActive: false,
-  feedbackGuardEnabled: false,
-  feedbackMuted: false,
   outputMuted: false,
   tunerReading: { detected: false },
   cpuLoad: 0,
@@ -1213,10 +1203,6 @@ export interface HostCapabilities {
   looper: boolean;
   /** The practice metronome and its rail panel. */
   metronome: boolean;
-  /** The acoustic-feedback detector — the slideout above the MUTE pill. The
-      pill itself is never gated: a hand mute is a panic control every host
-      owes the player. */
-  feedbackGuard: boolean;
   /** The brickwall at -1 dBFS on the way to the interface, and its LIMIT
       pill. Declined by the plugin: in a DAW the track's own processing comes
       after it. */
@@ -1252,7 +1238,6 @@ export const STANDALONE_CAPABILITIES: HostCapabilities = {
   autoStandby: true,
   looper: true,
   metronome: true,
-  feedbackGuard: true,
   outputLimiter: true,
   backup: true,
   selfUpdate: false,

@@ -1,6 +1,6 @@
 ---
 title: Backing up your work
-description: Save every rig, patch, song and setting to one file, put it back, and carry it to another machine.
+description: Save every rig, patch, song and setting to one file, put it back, carry it to another machine, or reset the app to a fresh start.
 ---
 
 Everything you make in Plectrify — your rigs, your patches, the knobs you mapped, your songs
@@ -28,6 +28,7 @@ can show you what is inside.
 | Your patches, with their knob mappings and tone | Tones you downloaded from TONE3000    |
 | Songs, setlists and MIDI bindings               | Loop recordings                       |
 | Preferences — theme, zoom, standby, tuner       | This computer's audio device settings |
+| Your own rack background images                 |                                       |
 
 The right-hand column is deliberate rather than an oversight.
 
@@ -51,7 +52,7 @@ backup's — they are replaced by them. That is what makes a restore predictable
 machine holds exactly what the backup describes, with nothing left over from before.
 
 Because there is no undoing that by hand, Plectrify saves a **safety copy** of what you have
-now first. See [Safety copies](#safety-copies) below: if a restore turns out to be the wrong one,
+now first. See _Safety copies_ below: if a restore turns out to be the wrong one,
 put back the copy it took.
 
 Plectrify reloads when the restore finishes. That is how the restored rigs and settings come
@@ -67,6 +68,19 @@ it saves a copy of what you have now first, and you can change your mind again.
 
 The last 50 safety copies are kept; the oldest drops off when a 51st is taken. Your own
 backups do not count towards that and are never removed.
+
+## Starting afresh
+
+**Reset Plectrify…**, at the bottom of **Settings**, puts the app back the way a fresh
+installation finds it. It erases every rig, patch, song and setting, deletes the loop recordings,
+forgets the audio setup and signs out of TONE3000, then restarts Plectrify, which greets you with
+the first-run setup again. Installed plugins and downloaded captures stay.
+
+Your rigs, patches, songs and settings are saved as a safety copy first, so a reset can be undone
+by putting that copy back. Loop recordings and the audio setup are not in it.
+
+A reset is refused while Plectrify is open as a plug-in in a DAW, since the plug-in uses the same
+rigs and settings: close the DAW first.
 
 ## Moving to a new computer
 

@@ -20,6 +20,9 @@ On **Windows**, the device type matters more than any other setting:
 Install your interface's own ASIO driver from the manufacturer. A generic one wrapping a device
 that has no native support will not beat WASAPI.
 
+The driver is the first question in **Settings → Audio → Audio setup…**. Anything the
+setup does not ask is under **Advanced audio…** beside it.
+
 On **macOS** there is nothing to decide. CoreAudio is the native low-latency driver and your
 interface talks to it directly.
 
@@ -36,7 +39,8 @@ The buffer size is the trade you actually control: **smaller buffer, lower laten
 dropouts**. Your CPU has to render every plugin in the chain inside one buffer's worth of time,
 every time, without ever being late.
 
-A reasonable way to land on a number:
+The setup's **Set the latency** step changes it while you play and shows the round trip it
+adds up to. A reasonable way to land on a number:
 
 1. Start at **128 samples**.
 2. Play hard for a minute with your full rig loaded, not an empty one. A heavy amp sim and a
@@ -47,7 +51,7 @@ A reasonable way to land on a number:
 At 48 kHz, 128 samples is roughly 2.7 ms of buffering each way. 256 is about 5.3 ms. Most
 players stop being able to feel the difference somewhere around 10 ms round trip.
 
-The status bar shows the engine's live load. If it is regularly near the top, the fix is a bigger
+The status bar's **CPU** reading shows the engine's live load. If it is regularly near the top, the fix is a bigger
 buffer or a lighter chain, not a smaller buffer.
 
 ## Linux: PipeWire and JACK
@@ -106,6 +110,70 @@ $USER`, then log out and in), or for the current session
 and it should stay put while you play. If it climbs, the buffer is too small for the chain on
 this machine, or one of the two settings above is still off.
 
+## Auto Standby
+
+A big rig keeps using CPU and memory even when nobody is playing. **Auto standby** works like
+the standby switch on an amp: once the guitar has been quiet for a while, Plectrify stops the rig,
+and it comes back when you play again. It is in **Settings** under **Auto standby**, and it is
+**off** until you turn it on, because nothing should silence a rig on stage unless you asked it to.
+
+Turn on the **On** switch and three settings appear:
+
+| Setting            | Choices                           | Default | What it does                                                                |
+| ------------------ | --------------------------------- | ------- | --------------------------------------------------------------------------- |
+| **Suspend after**  | 1, 2, 5, 10, 20 or 30 min         | 10 min  | How long the input has to stay quiet before the rig is suspended.           |
+| **Wake above**     | −70, −60, −50, −40 or −30 dB      | −50 dB  | How loud the input has to get to count as playing.                          |
+| **Unload plugins** | Never, 15, 30, 45 min, 1 h or 2 h | Never   | How long the rig has to stay quiet before its plugins are unloaded as well. |
+
+**Wake above** is measured against the same level as the **IN** meter in the status bar, after
+input gain and before the noise gate. If a noisy room or a hot pickup keeps waking the rig, raise
+it; if a soft first note does not wake it, lower it.
+
+### Two stages
+
+**Standby** suspends every plugin and mutes the output. The CPU load drops to almost nothing, but
+everything stays in memory, so waking is instant.
+
+**Deep standby** goes further: each plugin's settings are kept and the plugins themselves are
+unloaded, which frees the memory they were holding. Waking reloads the rig, which takes a moment,
+longer with heavy plugins such as an impulse-response loader. That is why it is off by default and
+why its delays start at 15 minutes: parked after a short break, it would cost more than it saves.
+Both delays count from the last time you played or touched the app, and **Unload plugins** never
+comes before **Suspend after**. If a plugin cannot be brought back after a deep standby, a note
+in the corner names it, with a **Report this** link.
+
+### While it is in standby
+
+A dimmed screen covers the window, saying **Standby** or **Deep standby** and how long the rig has
+been idle. The **IN** meter in the status bar shows **ZZZ** in standby, **PARKED** in deep standby
+and **WAKING** while the rig reloads. A live [rack background](/docs/appearance)
+stops moving.
+
+To wake it, do any of these:
+
+- Play, above the **Wake above** level.
+- Click anywhere, press a key, or use the **Wake** button.
+- Press a switch on a MIDI controller. The first press only wakes the rig; the next one does what
+  it is bound to, so a scene does not change behind the standby screen.
+
+### What keeps it awake
+
+Clicking, typing or scrolling in Plectrify counts as activity, so editing a rig without playing
+never sends it to sleep. Standby also waits while any of these is going on:
+
+- a plugin's editor window is open,
+- a plugin scan, a package install or a rig load is running,
+- a dialog such as the audio settings is open,
+- the looper is playing or the metronome is running,
+- the setup wizard is listening for your guitar,
+- an update is downloading,
+- no audio device is open.
+
+An empty rack never goes into standby: there is nothing to save.
+
+Auto standby is part of the standalone app only. When Plectrify runs as a plugin in a DAW, the
+section is not there: pausing and freezing tracks is the DAW's business.
+
 ## Input gain and the meters
 
 Set input gain at the interface first, and use Plectrify's input gain only for trim.
@@ -117,12 +185,14 @@ approach the ceiling and red when you hit it; **red means you have already lost 
 
 ## The mono fan-out
 
-A guitar is mono, so the first enabled input channel is copied to both sides of the rack. This
+A guitar is mono, so the one input your guitar is on is copied to both sides of the rack. This
 happens before the first slot, which is why a stereo reverb at the end of your chain still gives
 you a proper stereo image.
 
-If you have two instruments plugged into one interface, the channel you enable first is the one
-that gets played.
+Which input that is, the setup finds by listening: play a few notes and the meter that moves is
+your jack. If you have two instruments plugged into one interface, the one it picked is the one
+that gets played; choose the other in **Settings → Audio → Audio setup…**. Switching jacks there
+is instant, with no restart of the device, so you can try them while you play.
 
 ## Latency you cannot fix in software
 

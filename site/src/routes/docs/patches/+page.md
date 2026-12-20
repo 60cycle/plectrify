@@ -13,13 +13,20 @@ Plectrify's answer is that **a module starts empty**. Nothing is surfaced until 
 
 ## Mapping a knob
 
-Open a module's mapping view and choose a parameter from the plugin. It becomes a control on the
-module card, and you choose what kind:
+Switch the toolbar to **Edit**, open the module's menu (the ⋯ on its card) and choose
+**Controls**. The card unfolds into its control editor, with a **+** in each empty cell. Click
+one, pick a parameter from the plugin (type to filter a long list), and it becomes a control on
+the card. What kind of control follows from the parameter:
 
-- **Knob**: a continuous value such as gain, tone or mix.
-- **Switch**: an on/off or a small set of positions such as bright, boost, cab on/off.
-- **Meter**: read-only, for something the plugin reports rather than something you set:
-  gain reduction, output level.
+- **Knob**: a continuous value such as gain, tone or mix. A parameter with a few named positions
+  snaps to them.
+- **Switch**: a parameter the plugin reports as on/off, such as bright, boost, cab on/off.
+- **Meter**: any mapped control can be turned into a read-only display instead, for something
+  the plugin reports rather than something you set: gain reduction, output level, a tuner's
+  cents (drawn from the centre outward).
+
+While the editor is open, hover a control to point it at a different parameter, drag it to
+another cell, or remove it. **Controls** again folds the card back up.
 
 Then make it yours. Rename it: the plugin's `Param 47` can simply be **Grit**. Give the module
 a title and an accent colour, so the amp is unmistakably the amp when you glance at the rack
@@ -36,8 +43,8 @@ Once a layout is good, save it as a **patch**. A patch holds:
 1. Its **name**.
 2. The **plugin it was built for**.
 3. The **knob mapping**: which parameters, as which control type, under which labels.
-4. The **module's look**: the title override and accent colour, because those are half of what
-   makes a module recognisable.
+4. The **module's look**: its title, colour, style, icon, texture and whether it shows its
+   picture, because those are half of what makes a module recognisable.
 5. The **plugin's own full tone**, captured as that plugin's state.
 
 Apply a patch to any module hosting the same plugin and you get all of it back: the layout _and_
@@ -49,24 +56,32 @@ your favourite amp sim, re-usable across a dozen different sounds.
 
 ## Finding patches in the drawer
 
-The module drawer has two tabs, **Patches** and **Plugins**, beside its search. Their headings sort
-themselves: your own patches, TONE3000 tones by the kind of gear, each installed pack by name, and
-plugins by maker. The first card on Patches opens TONE3000. A search looks in the open tab, and
-the other tab shows how many matches it has. The button at the right end of the drawer's top row
-holds the rest: card size, which plugin types to show, a rescan, and any plugins the last scan
-skipped.
+The module drawer has tabs for **Patches** and **Plugins**, and a **Favourites** tab as soon as you
+have starred anything, beside its search. Their headings sort themselves: your own patches,
+TONE3000 tones by the kind of gear, each installed pack by name, and plugins by maker. The first
+card on Patches opens TONE3000. A search looks in the open tab, and the other tabs show how many
+matches they have. **Rescan** and the list of skipped plugins sit beside the Plugins tab. The view
+menu at the right end of the drawer's top row holds the rest: card size (S, M, L, XL; S is one
+line per card), the order of Favourites, which plugin types to show, **Show tag filters** and
+**Edit tags…**.
 
-What you add on top is **tags**. Click a patch or a plugin in the drawer, or the tag button on
-it, and a small menu opens on the card: tick the tags it should carry, or type to find one and
-press Enter. A name no tag has yet becomes a new tag. A card can carry any number, and the menu
-stays open until you click away or press Esc. On the Plugins tab, the company that makes a plugin is a chip too,
-with nothing to set up. The star on a card puts it in **Favourites**. The row under the tabs
-shows the open tab's tags as chips with a count each. Click a chip to show only what carries it,
-and Ctrl-click (⌘-click on a Mac) more to show what carries any of them. Patches and plugins keep separate tags, and
-each tab remembers its own chosen chips; Favourites is one list across both. While a chip or a search is active, the tab is one
-alphabetical grid without headings, and the right end of the row says how many of its cards are
-showing, with **Clear filters** to see them all again. **Edit tags**, in that same button, renames
-or deletes a tag on every card at once.
+What you add on top is **tags**. Choose **Tags…** from a card's ⋯ menu (or right-click the card),
+and a small menu opens on it: tick the tags it should carry, or type to find one and press Enter.
+A name no tag has yet becomes a new tag. A card can carry any number, and the menu stays open until
+you click away or press Esc. On the Plugins tab, the company that makes a plugin is a tag too,
+with nothing to set up.
+
+The star on a card puts it in **Favourites**, one list across patches and plugins. Order it
+**A–Z**, by when you starred it (**Recent**), or **Custom**, where you drag the cards into the
+order you want.
+
+Turn on **Show tag filters** and a row under the tabs shows the open tab's tags as chips with a
+count each, and clicking a card opens its tag menu directly. Click a chip to show only what
+carries it, and Ctrl-click (⌘-click on a Mac) more to show what carries any of them. Patches and
+plugins keep separate tags, and each tab remembers its own chosen chips. While a chip or a search
+is active, the tab is one alphabetical grid without headings, and the right end of the row says
+how many of its cards are showing, with **Clear filters** to see them all again. **Edit tags…**
+renames or deletes a tag on every card at once.
 
 A category you gave a patch before tags existed is its first tag, so nothing you filed is lost.
 

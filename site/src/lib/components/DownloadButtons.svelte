@@ -28,12 +28,14 @@
   interface Props {
     /** `hero` is the landing page's pair; `compact` is the footer's. */
     size?: 'hero' | 'compact';
+    /** `start` left-aligns the stack, for a hero whose copy is left-aligned. */
+    align?: 'center' | 'start';
   }
 
-  let { size = 'hero' }: Props = $props();
+  let { size = 'hero', align = 'center' }: Props = $props();
 </script>
 
-<div class="wrap">
+<div class={['wrap', { start: align === 'start' }]}>
   <div class="row">
     {#each DOWNLOADS as dl (dl.os)}
       <a href={dl.url} class={['dl', { compact: size === 'compact' }]} data-platform={dl.platform}>
@@ -105,6 +107,25 @@
       flex-wrap: wrap;
       justify-content: center;
     }
+  }
+
+  /* Left-aligned variant. Written as one more class on the same elements, so
+     it outranks both the centred row and the detected-OS grid further down. */
+  .wrap.start {
+    align-items: flex-start;
+  }
+
+  .wrap.start .row.row {
+    justify-content: flex-start;
+    justify-items: start;
+  }
+
+  .wrap.start .row .dl.dl {
+    justify-self: start;
+  }
+
+  .wrap.start .macnote {
+    text-align: left;
   }
 
   /* ── Resting state: neither platform detected, so neither leads ─────────── */

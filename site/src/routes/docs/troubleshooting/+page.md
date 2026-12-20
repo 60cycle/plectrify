@@ -8,14 +8,15 @@ description: No sound, crackling, a plugin that will not scan, and the other wal
 Work along the signal path in order, using the meters to tell you where it stops.
 
 1. **Is the input meter moving when you play?** If not, the guitar is not reaching the app.
-   Check the cable, the interface's own input gain, and, most often, that you enabled the
-   right input channel in Audio Settings. Remember that the **first enabled input channel** is
-   the one that carries the guitar.
+   Check the cable, the interface's own input gain, and, most often, that Plectrify is
+   listening to the jack your guitar is in: **Settings → Audio → Audio setup…** shows a meter
+   for every input, and the one that moves when you play is the one to pick.
 2. **Is the master meter moving?** If the input moves and the master does not, something in the
    chain is killing the signal. Bypass modules one at a time from the left; a plugin with a
-   wet/dry control at 100% wet and nothing loaded is a classic culprit.
+   wet/dry control at 100% wet and nothing loaded is a classic culprit. Check the **MUTE** pill
+   too: the master meter reads after the mute, so a muted output shows nothing there.
 3. **Is the master meter moving but you hear nothing?** The problem is past the app: output
-   device, output gain, the master mute, or your interface's monitor knob.
+   device, output gain, or your interface's monitor knob.
 
 An empty rack is a clean passthrough. If you hear your dry guitar with no modules loaded, the
 audio path is fine and the problem is a plugin.
@@ -36,26 +37,31 @@ See [audio setup and latency](/docs/audio-setup) for how to choose a buffer prop
 
 ## A plugin does not show up after scanning
 
-- Check you did not hide it: **Settings → Hidden plugins** lists what is left out of the drawer.
+- Check you did not hide it: **Settings → Plugins → Hidden** lists what is left out of the drawer.
 - Plectrify loads VST3 plugins (`.vst3`) and older plugins shipped as `.dll` files (`.vst`
   bundles on macOS, `.so` on Linux). AU and CLAP plugins are not loaded.
 - Check the plugin actually installed to a standard plugin folder for your OS — or add the folder
-  it is in under **Settings → Plugin folders**.
-- 32-bit plugins cannot load into a 64-bit app. The drawer's **skipped** link lists which ones
-  were found and why they cannot run; on Windows a bridge such as jBridge can load them.
+  it is in under **Settings → Plugins → Folders**.
+- 32-bit plugins cannot load into a 64-bit app. The amber count beside **Rescan** on the
+  drawer's **Plugins** tab lists which ones were found and why they cannot run; on Windows a
+  bridge such as jBridge can load them.
 - A Windows `.dll` does not run on Linux without a bridge such as yabridge, and a plugin built for
   Intel Macs only does not load on Apple Silicon.
-- Re-run the scan. Results are cached, so a plugin installed after the last scan is not known
-  until you scan again.
+- Re-run the scan with **Rescan**. Results are cached, so a plugin installed after the last scan
+  is not known until you scan again.
 
 ## A plugin crashed the scan
 
-If a plugin crashes while being scanned, it is **blacklisted** and skipped on the next run, and
-you are told which one. This is deliberate: one bad plugin should not stop you from finding the
-other forty.
+The standalone app scans each plugin in a separate helper process, so a plugin that crashes
+while being scanned takes only that helper down, not Plectrify. The plugin is skipped on the next
+run, and the amber count beside **Rescan** says how many were. This is deliberate: one bad plugin
+should not stop you from finding the other forty.
 
-If you have since updated that plugin and want it retried, clear it from the blacklist and scan
-again.
+If you have since updated that plugin and want it tried again, open that list and press **Retry**
+beside it, or **Retry all**.
+
+Inside a DAW the scan cannot use a helper process, so a crashing plugin can take the DAW down
+with it. Scanning once in the standalone app first avoids that: both share the same plugin list.
 
 ## A plugin's editor looks wrong or half-size
 
@@ -71,9 +77,9 @@ depends on which framework it was built with.
 
 ## Reporting a bug
 
-**About & feedback** in the app produces a full environment report: build provenance, machine,
-audio device and latency, and the plugin chain, copyable in one click. **Report a bug** opens
-the issue form with that report already pasted in.
+**Info & stats**, in the sidebar, shows a full environment report under **Diagnostics**: build
+provenance, machine, audio device and latency, and the plugin chain, copyable with **Copy**.
+**Report a bug** opens the issue form with that report already pasted in.
 
 The report deliberately carries **no rig, scene or module names you typed, and no file paths**.
 It describes the machine and the software, not you.

@@ -68,6 +68,47 @@ export const DOC_NAV: DocSection[] = [
         label: 'Tones from TONE3000',
         blurb: 'Browse the community capture library and load a tone as a patch.',
       },
+      {
+        href: '/docs/appearance',
+        label: 'Appearance and backgrounds',
+        blurb:
+          "Theme and zoom, a module's name, colour and picture, and what sits behind the rack.",
+      },
+    ],
+  },
+  {
+    heading: 'Playing',
+    links: [
+      {
+        href: '/docs/levels',
+        label: 'Levels, tuner and mute',
+        blurb:
+          'Input and output gain, the meters, MUTE, the tuner, module trims, auto level and the output limiter.',
+      },
+      {
+        href: '/docs/scenes-and-songs',
+        label: 'Scenes, songs and setlists',
+        blurb:
+          'Switch sounds inside a rig without a gap, give each song its rig and scene, and step through a set one press at a time.',
+      },
+      {
+        href: '/docs/midi',
+        label: 'MIDI control',
+        blurb:
+          'Put rigs, scenes, the tuner, the looper and any knob under a footswitch, and feed your pedal to MIDI-aware plugins.',
+      },
+      {
+        href: '/docs/looper-and-metronome',
+        label: 'Looper and metronome',
+        blurb:
+          'Record a phrase and play over it, keep the good takes, and practise against a click with its own tempo and accents.',
+      },
+      {
+        href: '/docs/in-your-daw',
+        label: 'In your DAW',
+        blurb:
+          'Run the same rig as a VST3 or Audio Unit on a track: what it shares with the app, what the DAW does instead, and scanning safely.',
+      },
     ],
   },
   {
@@ -76,7 +117,8 @@ export const DOC_NAV: DocSection[] = [
       {
         href: '/docs/backup',
         label: 'Backing up your work',
-        blurb: 'Save every rig, patch and setting to one file, and put it back on any machine.',
+        blurb:
+          'Save every rig, patch and setting to one file, put it back on any machine, or start afresh.',
       },
       {
         href: '/docs/troubleshooting',

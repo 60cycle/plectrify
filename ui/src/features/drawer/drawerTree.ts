@@ -26,9 +26,14 @@ import { pluginFormatOf } from '../../lib/engine/legacyPlugins';
 import { patchTitleOverride } from '../../lib/engine/patches';
 
 /**
- * The shape the module drawer draws: two bars, Patches and Plugins, each with
- * its automatic headings and the tag chips that filter it, and Favourites,
- * the starred ones of both mixed in one A–Z grid.
+ * The shape the module drawer draws: three bars, TONE3000, Patches and
+ * Plugins, each with its automatic headings and the tag chips that filter it,
+ * and Favourites, the starred patches and plugins mixed in one grid.
+ *
+ * TONE3000 and Patches split one list: a patch downloaded from TONE3000 is on
+ * the TONE3000 bar, under its gear, and every other patch — the user's own and
+ * the installed packs — is on Patches. Both are patches, so they share one tag
+ * vocabulary; each bar chips the tags its own patches carry.
  *
  * Pure over the lists the drawer already holds — the same doctrine
  * `drawerGroups.ts` states for the grouping it composes: the component stays
@@ -46,8 +51,7 @@ export type DrawerFormatFilter = 'all' | 'vst3' | 'legacy';
 
 /** Everything that narrows the drawer: the search, the format switch, and the
     tag chips, any number of which may be chosen and one of which must hold
-    (OR). Patches and plugins keep separate tags, so each tab has its own
-    chosen ones; the search and the format are one choice for every tab. */
+    (OR). Each bar has its own chosen ones; the search and the format are one choice for every tab. */
 export interface DrawerFilter {
   query: string;
   format: DrawerFormatFilter;
@@ -57,7 +61,7 @@ export interface DrawerFilter {
 export const NO_FILTER: DrawerFilter = {
   query: '',
   format: 'all',
-  tags: { patches: [], plugins: [] },
+  tags: { tone3000: [], patches: [], plugins: [] },
 };
 
 /** One filter chip in a bar. `count` is how many of the bar's items carry
@@ -113,6 +117,9 @@ export interface FavoritesBar {
 
 export interface DrawerTree {
   favorites: FavoritesBar;
+  /** The patches downloaded from TONE3000, by gear. */
+  tone3000: DrawerBar<Patch>;
+  /** Every other patch: the user's own, then the packs. */
   patches: DrawerBar<Patch>;
   plugins: DrawerBar<PluginInfo>;
   /** Whether the bars are flattened (see the module comment). */
@@ -252,7 +259,7 @@ export function buildDrawerTree(input: {
 }): DrawerTree {
   const { tagState, filter } = input;
   const q = filter.query.trim().toLowerCase();
-  const flat = q !== '' || filter.tags.patches.length > 0 || filter.tags.plugins.length > 0;
+  const flat = q !== '' || Object.values(filter.tags).some((tags) => tags.length > 0);
 
   // Every plugin also carries its maker as a tag, so a company is a chip like
   // any other: the makers that have a heading (makerTagNames), counted over
@@ -274,22 +281,35 @@ export function buildDrawerTree(input: {
     (filter.format === 'all' || pluginFormatOf(p.format) === filter.format) &&
     (!q || matchPlugin(p, q, input.legacyExtension, pluginTags(p, tagState)));
 
-  const patches = buildBar<Patch>(
+  const patchTagNames = tagNames(input.patches, [], tagState);
+  const patchBar = (key: 'tone3000' | 'patches', items: readonly Patch[]) =>
+    buildBar<Patch>(
+      key,
+      {
+        items,
+        base: patchBase,
+        tags: (p) => patchTags(p, tagState),
+        title: patchTitle,
+        headings: (shown) =>
+          patchGroups(shown, input.packages).map(({ patches: groupItems, ...heading }) =>
+            // On its own tab a TONE3000 heading is its gear alone: the tab
+            // already says whose tones these are.
+            heading.kind === 'tone3000'
+              ? { ...heading, label: heading.detail ?? heading.label, items: groupItems }
+              : { ...heading, items: groupItems },
+          ),
+      },
+      filter,
+      patchTagNames,
+      flat,
+    );
+  const tone3000 = patchBar(
+    'tone3000',
+    input.patches.filter((p) => p.tone3000),
+  );
+  const patches = patchBar(
     'patches',
-    {
-      items: input.patches,
-      base: patchBase,
-      tags: (p) => patchTags(p, tagState),
-      title: patchTitle,
-      headings: (items) =>
-        patchGroups(items, input.packages).map(({ patches: groupItems, ...heading }) => ({
-          ...heading,
-          items: groupItems,
-        })),
-    },
-    filter,
-    tagNames(input.patches, [], tagState),
-    flat,
+    input.patches.filter((p) => !p.tone3000),
   );
 
   const plugins = buildBar<PluginInfo>(
@@ -319,6 +339,7 @@ export function buildDrawerTree(input: {
       input.favoritesSort ?? 'name',
       tagState,
     ),
+    tone3000,
     patches,
     plugins,
     flat,
@@ -430,16 +451,18 @@ export function drawnThrough<T extends { id: string }>(
 /** Which tab shows open — always one. The stored choice
     (`AppSettings.drawerOpenBar`) when there is one, except Favourites with
     nothing starred, which has no tab; before the user has chosen, Patches
-    when there are any and Plugins otherwise. */
+    when there are any, then TONE3000 when there are any, and Plugins
+    otherwise. */
 export function resolveOpenBar(stored: DrawerTabKey | null, tree: DrawerTree): DrawerTabKey {
   if (stored === 'favorites' && tree.favorites.total === 0) stored = null;
   if (stored !== null) return stored;
-  return tree.patches.total > 0 ? 'patches' : 'plugins';
+  if (tree.patches.total > 0) return 'patches';
+  return tree.tone3000.total > 0 ? 'tone3000' : 'plugins';
 }
 
-/** The bar holding one of these ids, Patches first — the one a reveal opens. */
+/** The bar holding one of these ids, in tab order — the one a reveal opens. */
 export function barWith(tree: DrawerTree, ids: ReadonlySet<string>): DrawerBarKey | undefined {
-  if (tree.patches.headings.some((h) => h.items.some((p) => ids.has(p.id)))) return 'patches';
-  if (tree.plugins.headings.some((h) => h.items.some((p) => ids.has(p.id)))) return 'plugins';
-  return undefined;
+  return (['tone3000', 'patches', 'plugins'] as const).find((key) =>
+    tree[key].headings.some((h) => h.items.some((item) => ids.has(item.id))),
+  );
 }

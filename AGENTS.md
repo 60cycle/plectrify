@@ -592,9 +592,11 @@ between two lanes; no lane can be emptied or born by one. The TS mirror is
 The drawer (`ui/src/features/drawer/`) groups patches and plugins under
 automatic headings; what the user adds is tags and favourites, kept in
 `settings.json` (`patchTags`, `pluginTags`, `favoritePlugins`,
-`favoritePatches`) rather than in patch files. The TONE3000 card stays the
-first card on the Patches tab in every state — TONE3000 ask for a path to
-their catalogue wherever their tones appear. Hiding a plugin is a page-side
+`favoritePatches`) rather than in patch files. TONE3000 downloads have a tab
+of their own, between Favourites and Patches (issue #139), and the TONE3000
+card stays the first card on it in every state — the tab shows even with no
+tone yet, since TONE3000 ask for a path to their catalogue wherever their tones
+appear. Hiding a plugin is a page-side
 filter (`AppSettings.hiddenPlugins`), never a scan exclusion, because the
 scan's result is what rigs resolve their plugins against. Plugin pictures are
 taken by the engine from the plugin's own editor (never during a scan), kept in

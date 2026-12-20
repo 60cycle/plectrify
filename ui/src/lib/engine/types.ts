@@ -504,9 +504,10 @@ export type Tone3000Architecture = (typeof TONE3000_ARCHITECTURES)[number];
 /** The drawer's four plugin sizes, smallest first. */
 export type DrawerPluginSize = 'small' | 'medium' | 'large' | 'xlarge';
 
-/** The module drawer's two bars. */
-export type DrawerBarKey = 'patches' | 'plugins';
-/** A tab of the drawer: one of the two bars, or Favourites, which mixes the
+/** The module drawer's three bars: TONE3000 downloads, the other patches
+    (the user's own and installed packs), and plugins. */
+export type DrawerBarKey = 'tone3000' | 'patches' | 'plugins';
+/** A tab of the drawer: one of the three bars, or Favourites, which mixes the
     patches and plugins the user starred and shows only while there are any. */
 export type DrawerTabKey = 'favorites' | DrawerBarKey;
 
@@ -535,8 +536,8 @@ export interface AppSettings {
       stays visible so edit mode keeps its way back in; the stored height is
       untouched, so expanding restores the drawer as it was. */
   drawerCollapsed: boolean;
-  /** Which of the drawer's tabs is open — Favourites, Patches or Plugins, one
-      at a time, and never none. `null` until the user first chooses, which
+  /** Which of the drawer's tabs is open — Favourites, TONE3000, Patches or
+      Plugins, one at a time, and never none. `null` until the user first chooses, which
       opens Patches when there are any; Favourites stored while nothing is
       starred any more reads the same way. Replaces
       `drawerOpenSections`, the many-at-once accordion of category headings,

@@ -28,8 +28,8 @@ Pick a tone on their page and Plectrify takes it from there: it downloads the ca
 an **ordinary [patch](/docs/patches)**.
 
 That is the whole design. A downloaded tone is not a special kind of object with its own panel and
-its own rules. It appears in the module drawer beside your own patches, in a module's patch menu,
-and it is recalled by a [rig](/docs/rigs) like anything else. Drag it onto a module and play.
+its own rules. It appears on the module drawer's **TONE3000** tab, next to Patches, and in a
+module's patch menu, and it is recalled by a [rig](/docs/rigs) like anything else. Drag it onto a module and play.
 
 Where a tone offers several models (the same capture at different sizes), Plectrify picks one for
 you. They are the same amp; being asked to choose between them while holding a guitar is a question

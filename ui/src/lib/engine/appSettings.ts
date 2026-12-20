@@ -234,7 +234,13 @@ function sceneMap(value: unknown): Record<string, string> {
     chosen. */
 function openBar(candidate: Record<string, unknown> | null): AppSettings['drawerOpenBar'] {
   const stored = candidate?.drawerOpenBar;
-  if (stored === 'favorites' || stored === 'patches' || stored === 'plugins') return stored;
+  if (
+    stored === 'favorites' ||
+    stored === 'tone3000' ||
+    stored === 'patches' ||
+    stored === 'plugins'
+  )
+    return stored;
   const legacy = Array.isArray(candidate?.drawerOpenSections)
     ? stringList(candidate.drawerOpenSections)
     : typeof candidate?.drawerOpenSection === 'string' && candidate.drawerOpenSection !== ''

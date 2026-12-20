@@ -36,6 +36,7 @@ import type {
 import type { PluginFormat } from './legacyPlugins';
 import { normalizeLevelCapture, type LevelCaptureResult } from './autoLevel';
 import { notePendingTrim, reconcileTrimEcho, type PendingTrims } from './trimEcho';
+import { decodeModuleLevels } from './moduleLevels';
 import {
   LOOPER_SESSION_DIR,
   LOOPER_SESSION_INDEX,
@@ -322,35 +323,6 @@ function storedTrim(value: unknown): { trimDb?: number } {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) >= 0.05
     ? { trimDb: value }
     : {};
-}
-
-/** The status tick's `moduleLevels` ("peak,clip;peak,clip", slot order) back
-    into levels by module id. Null when the reading is of a rack revision the
-    page has not seen — its order would file one module's level under another. */
-export function decodeModuleLevels(
-  encoded: unknown,
-  revision: unknown,
-  rackRevision: bigint,
-  nodes: readonly { id: string }[],
-): ModuleLevels | null {
-  if (typeof encoded !== 'string' || typeof revision !== 'string') return null;
-  try {
-    if (BigInt(revision) !== rackRevision) return null;
-  } catch {
-    return null;
-  }
-  const entries = encoded === '' ? [] : encoded.split(';');
-  if (entries.length !== nodes.length) return null;
-  const levels: Record<string, { peak: number; clipped: boolean }> = {};
-  entries.forEach((entry, index) => {
-    const [peak, clipped] = entry.split(',');
-    const value = Number(peak);
-    levels[nodes[index].id] = {
-      peak: Number.isFinite(value) && value > 0 ? value : 0,
-      clipped: clipped === '1',
-    };
-  });
-  return levels;
 }
 
 /** How often a dragged module trim reaches the engine (see setModuleTrims). */
@@ -879,15 +851,9 @@ export class JuceEngine implements EngineBridge {
       }
       delete update.metronomePattern;
       // Each module's level rides the status tick as one string (the payload
-      // stays scalar-only), in the slot order of the rack at that revision.
-      const levels = decodeModuleLevels(
-        (update as { moduleLevels?: unknown }).moduleLevels,
-        (update as { moduleLevelsRevision?: unknown }).moduleLevelsRevision,
-        this.rackRevision,
-        this.nodes,
-      );
+      // stays scalar-only), each reading naming its module.
+      const levels = decodeModuleLevels((update as { moduleLevels?: unknown }).moduleLevels);
       delete (update as { moduleLevels?: unknown }).moduleLevels;
-      delete (update as { moduleLevelsRevision?: unknown }).moduleLevelsRevision;
       if (levels) for (const listener of this.moduleLevelListeners) listener(levels);
       // A tick snapshotted before a click was handled must not undo the click
       // for one frame; the keys we are waiting on keep the page's value.

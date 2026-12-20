@@ -171,10 +171,12 @@ public:
         whether it went over full scale, both since the last call. */
     struct ModuleLevelReading
     {
+        juce::String clientId;
         float peak = 0.0f;
         bool clipped = false;
     };
-    /** Consumes every slot's reading, in slot order. Message thread. */
+    /** Consumes every slot's reading, in slot order, each naming its module.
+        Message thread. */
     std::vector<ModuleLevelReading> consumeModuleLevels();
 
     /** Auto level's measurement. start() begins a fresh capture: from then on

@@ -2097,6 +2097,7 @@ static void testModuleLevelsReportPeakAndClip()
 
     auto levels = rack.consumeModuleLevels();
     expect (levels.size() == 2, "one reading per slot, in slot order");
+    expect (levels[0].clientId == "a" && levels[1].clientId == "b", "each reading names its module");
     expect (near (levels[0].peak, 0.5f) && ! levels[0].clipped, "a module under full scale does not clip");
     expect (levels[1].peak > 1.0f && levels[1].clipped, "a module pushed over full scale reports a clip");
 

@@ -592,20 +592,22 @@ juce::var PlectrifyEngine::buildStatusState()
     // The output limiter's deepest reduction since the last tick (0 = idle):
     // the LIMIT pill beside the OUT meter.
     status->setProperty ("limiterReductionDb", rack.consumeLimiterReductionDb());
-    // Each module's post-trim peak and clip flag, in slot order, as one string
-    // ("peak,clip;peak,clip") — this payload stays scalar-only, see the
-    // metronome pattern below. The revision says which rack the order is of:
-    // a reading of a rack the page has not seen yet is dropped, not misfiled.
+    // Each module's post-trim peak and clip flag as one string
+    // ("id,peak,clip;id,peak,clip") — this payload stays scalar-only, see the
+    // metronome pattern below. Each reading names its module rather than
+    // leaning on slot order: an order is only good for one rack revision, and
+    // a dragged trim bumps the revision faster than the page sees it, which
+    // had the page dropping most readings and the meter stuttering.
     {
         juce::String levels;
         for (const auto& reading : rack.consumeModuleLevels())
         {
             if (levels.isNotEmpty())
                 levels << ';';
-            levels << juce::String (reading.peak, 4) << ',' << (reading.clipped ? '1' : '0');
+            levels << reading.clientId << ',' << juce::String (reading.peak, 4) << ','
+                   << (reading.clipped ? '1' : '0');
         }
         status->setProperty ("moduleLevels", levels);
-        status->setProperty ("moduleLevelsRevision", juce::String (rack.getRevision()));
     }
     // Seconds of playing auto level's current capture has heard; -1 when none.
     status->setProperty ("levelCaptureSeconds", rack.getLevelCapturePlayedSeconds());

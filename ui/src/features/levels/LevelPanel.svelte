@@ -22,8 +22,8 @@
   let { autoLevel, onAutoLevel, showAll, onShowAll, limiter }: Props = $props();
 
   const onOff = [
-    { value: true, label: 'On' },
     { value: false, label: 'Off' },
+    { value: true, label: 'On' },
   ];
   const row = 'flex items-center justify-between gap-3 py-[.1rem] pr-[.1rem] pl-[.35rem]';
   const name = 'text-[color:color-mix(in_srgb,var(--color-ink)_80%,transparent)]';

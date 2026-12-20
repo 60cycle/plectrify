@@ -448,8 +448,8 @@
                 label="Auto-arm"
                 value={status.looperArmEnabled}
                 options={[
-                  { value: true, label: 'On', tip: 'Record waits for your first note' },
                   { value: false, label: 'Off', tip: 'Record starts the moment you press' },
+                  { value: true, label: 'On', tip: 'Record waits for your first note' },
                 ]}
                 onSelect={(looperArmEnabled) => engine.setStatus({ looperArmEnabled })}
               />

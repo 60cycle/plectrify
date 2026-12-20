@@ -134,8 +134,8 @@
           label="Session auto-cleanup"
           value={appSettings.looperSessionAutoCleanup}
           options={[
-            { value: true, label: 'On', tip: 'Delete the oldest sessions past the limit' },
             { value: false, label: 'Off', tip: 'Keep every session until you delete it' },
+            { value: true, label: 'On', tip: 'Delete the oldest sessions past the limit' },
           ]}
           onSelect={(looperSessionAutoCleanup) => onSetAppSettings({ looperSessionAutoCleanup })}
         />

@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 23,
+  "revision": 24,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -455,7 +455,68 @@
       "_linuxNote": "THE LINUX ASSET IS A RE-HOST, the only one of the three platforms we serve ourselves. Upstream's Linux pluginsonly build is surge-xt-linux-1.3.4-pluginsonly.tar.gz (97 MB: VST3, CLAP, LV2, the standalone and the CLI for both the synth and the effects rack), and the app only unzips. `host-plugin -- --bundle 'Surge XT Effects.vst3'` (hostPlugin.linux.ts) unpacked it as plain data, checked the .so is ELF x86-64 and re-zipped that one bundle unmodified with its exec bits - 8 MB, so on Linux the include pattern selects from an archive that already holds nothing else. WHAT FOLLOWS: Plectrify is the distributor of a GPL-3.0 binary on Linux, so section 6 attaches to us and sourceUrl is required - it names the same release's own surge-src-1.3.4.tar.gz (the full tree with submodules, 319 MB), which section 6d permits from upstream's server; if that asset ever disappears, mirror it into our bucket beside the archive and re-point sourceUrl rather than dropping the field. Windows and mac remain plain mirrors of upstream's zips. The _dataPathNote question is settled for Linux: the effects rack loads and processes audio under PlectrifyBypassProbe with no data folder installed anywhere on the machine.",
       "_includeNote": "THE ONLY ENTRY WHOSE include NAMES ONE PLUGIN RATHER THAN MATCHING *.vst3, and it must stay that way. This archive holds two VST3 bundles: 'Surge XT Effects.vst3' and 'Surge XT.vst3', the synthesiser. A guitar rig has no use for the synth - it is an instrument, it makes sound with no input - so the pattern selects the effects rack alone. Widening this to the usual '**/*.vst3/**' would silently install both. The CLAP builds, the two standalone .exe files and surge-xt-cli.exe in the same zip are dropped by the same pattern.",
       "_sourceNote": "The binary comes from surge-synthesizer/releases-xt while projectUrl points at surge-synthesizer/surge - the project splits code and releases across two repositories, and the code one publishes only a rolling 'Nightly' tag whose assets carry a date and commit in the filename. Pin the versioned releases-xt tag, never Nightly: its URL and hash both change on every build.",
-      "_dataPathNote": "UNVERIFIED IN A REAL INSTALL ON WINDOWS AND macOS - test this one through the Packages panel before publishing. (On Linux it is verified: see _linuxNote.) Surge normally gets a factory data folder from its own setup.exe; the pluginsonly zip pinned here contains no such folder, only the plugin bundles. On Windows SurgeStorage walks up from the loaded binary looking for a 'SurgeXTData' directory and then falls back to the shared library path, so an install that places only the .vst3 leaves it with neither. The effects rack needs none of the wavetables or patches that folder holds, and configuration.xml is compiled into the binary, so it is expected to run - but expected is not tested. If it turns out to need the folder, note that the walk-up passes through %PROGRAMDATA%/Plectrify, which a kind:'content' package with installDir 'SurgeXTData' would land in; that would be a second entry, not a change to this one."
+      "_dataPathNote": "UNVERIFIED IN A REAL INSTALL ON WINDOWS AND macOS - test this one through the Packages panel before publishing. (On Linux it is verified: see _linuxNote.) Surge normally gets a factory data folder from its own setup.exe; the pluginsonly zip pinned here contains no such folder, only the plugin bundles. On Windows SurgeStorage walks up from the loaded binary looking for a 'SurgeXTData' directory and then falls back to the shared library path, so an install that places only the .vst3 leaves it with neither. The effects rack needs none of the wavetables or patches that folder holds, and configuration.xml is compiled into the binary, so it is expected to run - but expected is not tested. If it turns out to need the folder, note that the walk-up passes through %PROGRAMDATA%/Plectrify, which a kind:'content' package with installDir 'SurgeXTData' would land in; that would be a second entry, not a change to this one.",
+      "pictures": [
+        {
+          "plugin": "Surge XT Effects",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/surge-xt-effects/cab7bd76bb98e44bc5be492f09cbccf483dc3d0cac114ef1c611740ab653fdd8.jpg",
+          "sha256": "cab7bd76bb98e44bc5be492f09cbccf483dc3d0cac114ef1c611740ab653fdd8",
+          "width": 490,
+          "height": 400
+        }
+      ]
+    },
+    {
+      "id": "box4",
+      "kind": "plugin",
+      "category": "Effects",
+      "tags": [
+        "Multi-effect",
+        "Delay",
+        "Modulation",
+        "Filter"
+      ],
+      "name": "Box4",
+      "purpose": "Three classic 4-button pedals - delay, modulation, filter - running their original firmware. Bring your own firmware image",
+      "version": "0.4.2",
+      "licenseId": "AGPL-3.0-only",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/box4/v0.4.2/LICENSE-AGPL-3.0",
+      "projectUrl": "https://github.com/60cycle/box4",
+      "include": [
+        "**/*.vst3/**",
+        "*.vst3"
+      ],
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/60cycle/box4/releases/download/v0.4.2/Box4-0.4.2-Linux.zip",
+          "sha256": "5b05e7c703c7a9ff2e95d888ab4c53c7af85ef5e647036078f789245580ac8e6",
+          "downloadBytes": 6732510
+        },
+        "macos-arm64": {
+          "url": "https://github.com/60cycle/box4/releases/download/v0.4.2/Box4-0.4.2-macOS.zip",
+          "sha256": "2784b5ddd244ba268b000ebd43b443b53decb3d4a8a3d07c88b2294a889383f2",
+          "downloadBytes": 15328540
+        },
+        "windows-x64": {
+          "url": "https://github.com/60cycle/box4/releases/download/v0.4.2/Box4-0.4.2-Windows.zip",
+          "sha256": "a95808d40b704249cbb97b1a2b00c01b680d17b1dfb295d824603aa9a3d4ff17",
+          "downloadBytes": 6723525
+        }
+      },
+      "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",
+      "_placementNote": "Filed on the bare 'Effects' heading beside the other racks because it is three pedals in one, picked with buttons in its own editor; its tags are what each of the three is.",
+      "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
+      "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64.",
+      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "pictures": [
+        {
+          "plugin": "Box4",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/box4/85e0c40a56a14e5d783146c38969f94deaf9f8a9b51e051391015e7080ca675f.jpg",
+          "sha256": "85e0c40a56a14e5d783146c38969f94deaf9f8a9b51e051391015e7080ca675f",
+          "width": 600,
+          "height": 394
+        }
+      ]
     },
     {
       "id": "peakeater",
@@ -498,9 +559,18 @@
       },
       "_macNote": "THE MAC ASSET IS A RE-HOST OF UPSTREAM'S OWN 0.8.2 UNIVERSAL DMG, not a build of ours and not another release - the dragonfly-reverb shape. Release v0.8.2 publishes macOS only as peakeater-v0.8.2-macOS-universal.dmg, which cannot back an asset url because the app will not mount a disk image on a user's behalf, so `host-plugin` mounted it here as plain data and re-zipped peakeater.vst3 unmodified (see PROVENANCE-macos-arm64.txt beside the archive, which records the dmg's own sha256). Nothing from the payload was executed. The dmg also carries the CLAP, LV2 and AU builds; only the VST3 is taken, which is what the package offers. The universal binary carries x86_64 and arm64 and only the arm64 slice matters here - checked with lipo before archiving, which is why the asset is keyed macos-arm64 rather than by what else is in it. WHAT THE RE-HOST DRAGGED IN: a symlink-following bug in hostPlugin.macos.ts's findBundles. This dmg uses the conventional drag-target layout, so a `VST3 -> /Library/Audio/Plug-Ins/VST3` alias sits beside the payload, and Node's `readdirSync(recursive: true)` walks through a directory symlink even though the link's own Dirent reports isDirectory() false. The first run collected this machine's installed Plectrify.vst3 and NeuralAmpModeler.vst3 into the archive. It walks by hand now and treats a link as an entry, never a door - and it is worth knowing that any dmg in this layout would have done the same.",
       "_includeNote": "The archive is a peakeater_artefacts/Release/ tree holding CLAP and LV2 builds beside the VST3 - roughly two thirds of it. The include patterns match only .vst3 paths, so both are dropped at extraction; that, not a truncated download, is why the installed plugin is about a third of what came down. The bundle itself is nested at Release/VST3/peakeater.vst3/, which '**/' handles, so no per-platform include is needed.",
-      "_licenceNote": "LICENSE.md is the bare GPLv3 text with no 'or any later version' offer from the project itself, so GPL-3.0-only - the same reading as dragonfly-reverb, reev-r and open-spatial-delay. selfHosted now differs per platform: Windows comes straight from the project's release page and leaves them the distributor, while the mac bytes are ours to serve and carry the section 6 obligation - see _sourceNote.",
+      "_licenceNote": "LICENSE.md is the bare GPLv3 text with no 'or any later version' offer from the project itself, so GPL-3.0-only - the same reading as dragonfly-reverb and reev-r. selfHosted now differs per platform: Windows comes straight from the project's release page and leaves them the distributor, while the mac bytes are ours to serve and carry the section 6 obligation - see _sourceNote.",
       "_rotNote": "UPSTREAM IS DORMANT: v0.8.2 was cut in August 2023 and nothing has been pushed since. That is not a reason to drop the entry - the pin is an immutable release tag and the plugin works - but expect check-updates to report it current forever, and do not read a long-unchanged version as a stale pin here.",
-      "_sourceNote": "SECTION 6 ATTACHED WITH THE RE-HOST, so sourceUrl is not decoration: Plectrify conveys this binary, and the corresponding source must stay available for as long as we offer it. Upstream publishes NO source archive for this release - the release page carries binaries and validator logs only - so unlike dragonfly-reverb there was no upstream tarball to point at. The git tree at tag v0.8.2 (commit a99b8db4e67a125216634fdcab663050f7cc3add) with its submodules is therefore mirrored into our own bucket beside the binary: peakeater-0.8.2-src.tar.xz, sha256 4a478928c06a1958fbff8535e43f636d65a39630d01f5f650bed302d3baa0558, the working tree with .git removed and .github kept, since CI workflows are the scripts that control compilation. Pointing at the repo instead would have been the weaker choice twice over: it omits the submodules, and UPSTREAM IS DORMANT (see _rotNote), so we would be answering for the continued availability of something nobody is tending. Note the JUCE dependency is fetched by Conan at build time rather than vendored - modules/juce-conan pins the recipe - so the mirror is exactly what the author publishes as their source and no more."
+      "_sourceNote": "SECTION 6 ATTACHED WITH THE RE-HOST, so sourceUrl is not decoration: Plectrify conveys this binary, and the corresponding source must stay available for as long as we offer it. Upstream publishes NO source archive for this release - the release page carries binaries and validator logs only - so unlike dragonfly-reverb there was no upstream tarball to point at. The git tree at tag v0.8.2 (commit a99b8db4e67a125216634fdcab663050f7cc3add) with its submodules is therefore mirrored into our own bucket beside the binary: peakeater-0.8.2-src.tar.xz, sha256 4a478928c06a1958fbff8535e43f636d65a39630d01f5f650bed302d3baa0558, the working tree with .git removed and .github kept, since CI workflows are the scripts that control compilation. Pointing at the repo instead would have been the weaker choice twice over: it omits the submodules, and UPSTREAM IS DORMANT (see _rotNote), so we would be answering for the continued availability of something nobody is tending. Note the JUCE dependency is fetched by Conan at build time rather than vendored - modules/juce-conan pins the recipe - so the mirror is exactly what the author publishes as their source and no more.",
+      "pictures": [
+        {
+          "plugin": "peakeater",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/peakeater/fbe4a5c9d0d166b278d5f0d6a66fd6ea4c1a244be5d8cf437a0fda0811921624.jpg",
+          "sha256": "fbe4a5c9d0d166b278d5f0d6a66fd6ea4c1a244be5d8cf437a0fda0811921624",
+          "width": 600,
+          "height": 375
+        }
+      ]
     },
     {
       "id": "fire",
@@ -542,7 +612,16 @@
       "_macNote": "BOTH PLATFORMS SHIP PLAIN ZIPS, which is why this entry needed no re-hosting on either. The mac zip lays out AU, CLAP and VST3 side by side and the include patterns select the VST3 alone; the bundle's binary is universal (x86_64 + arm64, checked in the Mach-O fat header), so it loads into the arm64-only Plectrify process, and the archive carries the project's _CodeSignature. That signature will not survive extraction through juce::ZipFile, which is the same position every other zip-shipped mac plugin here is in and why the build carries the disable-library-validation entitlement.",
       "_includeNote": "The Windows zip puts Fire.lib and a CLAP build beside the bundle, both dropped by the patterns. Note that upstream ships desktop.ini and Plugin.ico INSIDE Fire.vst3, so those two do install - they are part of the bundle as published, not stray files, and the folder icon is what the .ico is for.",
       "_licenceNote": "AGPL-3.0-only, the second AGPL entry here after filt-r, and recorded because the panel prints it. Nothing follows from it for us: selfHosted is false on both assets, so each project conveys its own binary, and AGPL's network clause has no bearing on a plugin loaded locally. Plectrify is itself AGPL-3.0-only.",
-      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel before publishing. Its editor is large and resizable, which is the interesting case for a hosted editor window."
+      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel before publishing. Its editor is large and resizable, which is the interesting case for a hosted editor window.",
+      "pictures": [
+        {
+          "plugin": "Fire",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/fire/3b65a68c53a2da6113a746e661ba27c70d4054af211244d15e7d9d9a5fe1c9e8.jpg",
+          "sha256": "3b65a68c53a2da6113a746e661ba27c70d4054af211244d15e7d9d9a5fe1c9e8",
+          "width": 600,
+          "height": 300
+        }
+      ]
     },
     {
       "id": "filt-r",
@@ -582,7 +661,16 @@
         }
       },
       "_licenceNote": "AGPL-3.0, and the only AGPL entry here - the rest of this author's plugins are GPL-3.0. It is recorded rather than smoothed over because the panel prints it. Nothing follows from it for us: selfHosted is false, so the project conveys its own binary, and the network clause AGPL adds over GPL has no bearing on a plugin loaded locally in a desktop host. Plectrify is itself AGPL-3.0-only.",
-      "_includeNote": "This and the two GATE-12/TIME-12 zips below ship an LV2 build beside the VST3 - GATE-12.lv2 and friends, roughly half the archive. The include patterns match only .vst3 paths, so the LV2 is filtered out at extraction and never lands on disk; that, not a truncated download, is why the installed size is about half the download's. Do not widen the patterns to 'fix' it: Plectrify hosts VST3 only, and an LV2 .dll in the load path is dead weight the scanner would have to reject. The same patterns do the same job on macOS, where all six of this author's entries (FILT-R, GATE-12, TIME-12, QDelay, Sirial, REEV-R) ship a <name>-macos zip laying out AU, LV2 and VST3 side by side - hence a mac download roughly twice the Windows one for the same installed plugin. None of the six needed a per-platform include: '**/*.vst3/**' is layout-neutral, which is why `include` stays on the package rather than being repeated under each asset."
+      "_includeNote": "This and the two GATE-12/TIME-12 zips below ship an LV2 build beside the VST3 - GATE-12.lv2 and friends, roughly half the archive. The include patterns match only .vst3 paths, so the LV2 is filtered out at extraction and never lands on disk; that, not a truncated download, is why the installed size is about half the download's. Do not widen the patterns to 'fix' it: Plectrify hosts VST3 only, and an LV2 .dll in the load path is dead weight the scanner would have to reject. The same patterns do the same job on macOS, where all six of this author's entries (FILT-R, GATE-12, TIME-12, QDelay, Sirial, REEV-R) ship a <name>-macos zip laying out AU, LV2 and VST3 side by side - hence a mac download roughly twice the Windows one for the same installed plugin. None of the six needed a per-platform include: '**/*.vst3/**' is layout-neutral, which is why `include` stays on the package rather than being repeated under each asset.",
+      "pictures": [
+        {
+          "plugin": "FILT-R",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/filt-r/8f1b774010dd24ef8bd31c315cb06877564690ae05a04262dda1c8234083c54f.jpg",
+          "sha256": "8f1b774010dd24ef8bd31c315cb06877564690ae05a04262dda1c8234083c54f",
+          "width": 394,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "gate-12",
@@ -621,7 +709,16 @@
           "sha256": "93b1056a40a341452804260a165ce9ce0feaad65eedbcf192319910671f54cf5",
           "downloadBytes": 6383770
         }
-      }
+      },
+      "pictures": [
+        {
+          "plugin": "GATE-12",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/gate-12/45f8db9d07338fdbf6ca7437d9e42761367c500d2c1072b83bfa6618cdf18cb8.jpg",
+          "sha256": "45f8db9d07338fdbf6ca7437d9e42761367c500d2c1072b83bfa6618cdf18cb8",
+          "width": 394,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "time-12",
@@ -661,7 +758,16 @@
           "downloadBytes": 5539406
         }
       },
-      "_syncNote": "GATE-12, TIME-12 and FILT-R all draw an envelope against the host's timeline, and their most obvious modes - pattern sync, beat position - want a tempo and a transport that Plectrify, being a live rig rather than a DAW, does not provide. Each one also has a free-running LFO rate and an audio-trigger mode that fires the envelope from transients in the signal, which is the mode that makes sense here: the guitar itself is the clock. Worth knowing before concluding one of them is broken."
+      "_syncNote": "GATE-12, TIME-12 and FILT-R all draw an envelope against the host's timeline, and their most obvious modes - pattern sync, beat position - want a tempo and a transport that Plectrify, being a live rig rather than a DAW, does not provide. Each one also has a free-running LFO rate and an audio-trigger mode that fires the envelope from transients in the signal, which is the mode that makes sense here: the guitar itself is the clock. Worth knowing before concluding one of them is broken.",
+      "pictures": [
+        {
+          "plugin": "TIME-12",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/time-12/b6331f63d4c5fbd64ee713c50af38430c38dc3eb8b28c6d16615e12e09f25ef9.jpg",
+          "sha256": "b6331f63d4c5fbd64ee713c50af38430c38dc3eb8b28c6d16615e12e09f25ef9",
+          "width": 400,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "lupex-chorus",
@@ -697,7 +803,16 @@
       },
       "_macNote": "NO macOS BUILD EXISTS TO PIN. Both Lupex releases ship Windows and Linux only, and unlike dragonfly-reverb there is no mac artifact in an awkward format to re-host - there is simply nothing. Building it ourselves is not the answer either: that is what `builtFromSource` means, and it commits us to producing and standing behind a binary, which is a step to take for an amp sim nobody else builds (see neural-amp-modeler) and not for a chorus. If the author ever publishes a mac zip, this becomes an ordinary assets['macos-arm64'] entry from the same release as the windows-x64 one.",
       "_licenceNote": "Same author, same arrangement as lupex-delay above - MIT claimed in the README with no LICENSE file, on a JUCE build. Read that entry's note before changing either.",
-      "_versionNote": "v0.1.0 is the project's first and so far only release, cut the same day as Lupex Delay v1.1.0. A 0.x version is the author's own numbering, not a beta channel; there is no other tag to prefer."
+      "_versionNote": "v0.1.0 is the project's first and so far only release, cut the same day as Lupex Delay v1.1.0. A 0.x version is the author's own numbering, not a beta channel; there is no other tag to prefer.",
+      "pictures": [
+        {
+          "plugin": "Lupex Chorus",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/lupex-chorus/7bcb5f230a6bd445db2630dc55cb90fab8ea7508f6fe95b29550a74209386243.jpg",
+          "sha256": "7bcb5f230a6bd445db2630dc55cb90fab8ea7508f6fe95b29550a74209386243",
+          "width": 221,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "lupex-chorus-patches",
@@ -739,6 +854,56 @@
       "_macNote": "Windows and Linux only, because Lupex Chorus is. A patch is meaningless without the plugin it was captured from, which is what dependsOn says, and validate refuses a package offered on a platform its dependency is not. content/lupex-chorus-patches.linux-x64/ is a byte-for-byte copy of the windows-x64 folder, for the reason qdelay-patches' _macNote gives: the pack carries no assets, so its state names no path, and the Linux build reports the same plugin name ('Lupex Chorus'). The two folders must be edited together."
     },
     {
+      "id": "prism-spiral",
+      "kind": "plugin",
+      "category": [
+        "Effects",
+        "Modulation"
+      ],
+      "tags": [
+        "Modulation"
+      ],
+      "name": "Prism Spiral",
+      "purpose": "Pitch-shifting harmonizer with a magic feedback loop - harmonies, shimmer, detune and endless spirals",
+      "version": "0.1.0",
+      "licenseId": "AGPL-3.0-only",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/prism-spiral/v0.1.0/LICENSE",
+      "projectUrl": "https://github.com/60cycle/prism-spiral",
+      "include": [
+        "**/*.vst3/**",
+        "*.vst3"
+      ],
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.0/PrismSpiral-0.1.0-Linux.zip",
+          "sha256": "d79631abe95b9e03ffe0b958356277cc18f39aca5511a67d57b44de5eb70d698",
+          "downloadBytes": 8906598
+        },
+        "macos-arm64": {
+          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.0/PrismSpiral-0.1.0-macOS.zip",
+          "sha256": "64660d81d160553788f85fa961fa7b2e8e760bab07756c215a9bc86f3fa68c50",
+          "downloadBytes": 15854027
+        },
+        "windows-x64": {
+          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.0/PrismSpiral-0.1.0-Windows.zip",
+          "sha256": "2242ed302efcf956370426a5f844543b6d777a8e90f67c9f50f4d00a3656fa2c",
+          "downloadBytes": 6292660
+        }
+      },
+      "_placementNote": "Filed under Modulation and tagged with it rather than given a 'Pitch' subsection or chip of its own: a heading or chip holding one entry narrows nothing (see the tags comment at the top). Detune and shimmer are what a player looks for under modulation anyway.",
+      "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, each with a <name>-<platform>/ top folder holding VST3/, LV2/, Standalone/ (and AU/ on mac) side by side; the include patterns select the VST3 bundle alone. The mac binary is universal (x86_64 + arm64), the Linux .so is x86-64.",
+      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing.",
+      "pictures": [
+        {
+          "plugin": "Prism Spiral",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/prism-spiral/62b67135331de5f79f9043341e83b04ca5f42e647a153c138240c3a1565655a8.jpg",
+          "sha256": "62b67135331de5f79f9043341e83b04ca5f42e647a153c138240c3a1565655a8",
+          "width": 448,
+          "height": 400
+        }
+      ]
+    },
+    {
       "id": "lupex-delay",
       "kind": "plugin",
       "category": [
@@ -772,7 +937,16 @@
       },
       "_macNote": "NO macOS BUILD EXISTS TO PIN - Windows and Linux only, on both this and lupex-chorus. See that entry's note; the reasoning is the same for both and applies to whichever of them gets a mac release first.",
       "_licenceNote": "THE LICENCE URL POINTS AT A README HEADING, NOT A LICENCE FILE, and that is the whole of what this project publishes: both Lupex repositories say '## License / MIT' in README.md and carry no LICENSE or COPYING file, which is why GitHub reports no licence for either. It is the author's own statement of terms, so it is recorded as MIT rather than treated as unlicensed - the opposite of the Gateway case on neural-amp-modeler, where a copyright was asserted with no licence beside it at all. Two caveats to keep in view. MIT asks that its notice travel with copies, and there is no notice here to travel. And these are JUCE builds - the submodule is juce-framework/JUCE - so a binary distributed under MIT rather than AGPLv3 implies a commercial JUCE licence. Both are the author's compliance questions and not ours only because selfHosted is false: the download goes from the project to the user and Plectrify conveys nothing. Do not flip either Lupex entry to selfHosted:true without resolving them first.",
-      "_versionNote": "The asset filename carries no version - every tag ships 'Lupex-Windows-VST3.zip' - so only the tag in the URL path distinguishes releases. That is still immutable per tag, and check-updates compares by asset URL, so a new tag reads as a new URL correctly. It does mean a downloaded file tells you nothing about which release it is; take the version from the tag."
+      "_versionNote": "The asset filename carries no version - every tag ships 'Lupex-Windows-VST3.zip' - so only the tag in the URL path distinguishes releases. That is still immutable per tag, and check-updates compares by asset URL, so a new tag reads as a new URL correctly. It does mean a downloaded file tells you nothing about which release it is; take the version from the tag.",
+      "pictures": [
+        {
+          "plugin": "Lupex Delay",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/lupex-delay/d1ab270619804407c44afb26e89cf47e74757362c1ca7b1e5436615a623f11e1.jpg",
+          "sha256": "d1ab270619804407c44afb26e89cf47e74757362c1ca7b1e5436615a623f11e1",
+          "width": 221,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "qdelay",
@@ -810,7 +984,16 @@
           "sha256": "e2589d38dc99c5e91654afd5e95feca1609532f6752c4526387f62cf36134121",
           "downloadBytes": 3346241
         }
-      }
+      },
+      "pictures": [
+        {
+          "plugin": "QDelay",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/qdelay/4c5115c8b4a1c63b09de7f26ec867309fb85a8dfe54d40c8b70014e6a1659281.jpg",
+          "sha256": "4c5115c8b4a1c63b09de7f26ec867309fb85a8dfe54d40c8b70014e6a1659281",
+          "width": 600,
+          "height": 273
+        }
+      ]
     },
     {
       "id": "qdelay-patches",
@@ -893,10 +1076,19 @@
           "sha256": "6b3f2b96511269ad1f5c3176d999ba3bd30f236fa98ac3dae537df12e3097997",
           "downloadBytes": 2766466
         }
-      }
+      },
+      "pictures": [
+        {
+          "plugin": "Sirial",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/sirial/e0983af1fe94458b5c893451bdcc48da89c4d761937a9695a2225f24058b7ec5.jpg",
+          "sha256": "e0983af1fe94458b5c893451bdcc48da89c4d761937a9695a2225f24058b7ec5",
+          "width": 600,
+          "height": 279
+        }
+      ]
     },
     {
-      "id": "open-spatial-delay",
+      "id": "echo-dock",
       "kind": "plugin",
       "category": [
         "Effects",
@@ -905,32 +1097,46 @@
       "tags": [
         "Delay"
       ],
-      "name": "OpenSpatialDelay",
-      "purpose": "Delay whose 12 echoes sit in 3D space - binaural on headphones",
-      "version": "0.9",
-      "licenseId": "GPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/Spatial-Media-Lab/OpenSpatialDelay/v0.9/LICENSE",
-      "projectUrl": "https://github.com/Spatial-Media-Lab/OpenSpatialDelay",
+      "name": "Echo Dock",
+      "purpose": "A classic delay module's original DSP program on an emulated DSP - tape, digital and analog echoes, ping-pong, reverse. Bring your own firmware image",
+      "version": "0.3.2",
+      "licenseId": "AGPL-3.0-only",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/echodock/v0.3.2/LICENSE-AGPL-3.0",
+      "projectUrl": "https://github.com/60cycle/echodock",
       "include": [
         "**/*.vst3/**",
         "*.vst3"
       ],
       "assets": {
+        "linux-x64": {
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.3.2/EchoDock-0.3.2-Linux.zip",
+          "sha256": "03c9a836744230972327db27551120d38d62f950e7343fd9c8d65772f6e5f893",
+          "downloadBytes": 6651774
+        },
         "macos-arm64": {
-          "url": "https://github.com/Spatial-Media-Lab/OpenSpatialDelay/releases/download/v0.9/OpenSpatialDelay-v0.9-macOS.zip",
-          "sha256": "18326efd339c8b2c1dc9b437035d7c07d499d08104460bdb4a0e5046dbf2a704",
-          "downloadBytes": 75352059
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.3.2/EchoDock-0.3.2-macOS.zip",
+          "sha256": "ce489cd7f9a95c502bfe3ada44cb8014cac20d68af240ac9bb7da67d149b7a90",
+          "downloadBytes": 15064392
         },
         "windows-x64": {
-          "url": "https://github.com/Spatial-Media-Lab/OpenSpatialDelay/releases/download/v0.9/OpenSpatialDelay-v0.9-Windows.zip",
-          "sha256": "f43f5f670fc29bb5fd60b0c0cdadb3065a8d83791d8f7c3faf01932782a1d7ab",
-          "downloadBytes": 3830541
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.3.2/EchoDock-0.3.2-Windows.zip",
+          "sha256": "7990962ad66dd888e96cf7de1ae2a3bf4957f485bd9431bbd58707788e5667bb",
+          "downloadBytes": 6669218
         }
       },
-      "_versionNote": "THE TAG SAYS v0.9 AND THE PLUGIN SAYS v1.0, and both are right. The Windows asset under this tag was replaced in place on 2026-04-07 with a 1.0 build: the bundle inside is named 'OpenSpatialDelay v1.0.vst3' and its moduleinfo.json reports 1.0.0. `version` records the release we pin, because that is what the URL names and what check-updates compares, so expect the plugin's own header to read v1.0 and do not 'correct' one to match the other. THE MAC ASSET WAS NOT SWAPPED: OpenSpatialDelay-v0.9-macOS.zip still holds 'OpenSpatialDelay v0.9.vst3' reporting 0.9.0. So this is the one entry where the two platforms genuinely deliver different builds under one `version` - not by our choice but because upstream replaced one file and not the other. It is recorded rather than smoothed over; the fix, if the difference ever matters, is a release that ships both again, not a second version field. The mac bundle is arm64-only (the Windows one is x64-only), which is fine - each asset only ever has to run on the platform that selects it.",
-      "_rotNote": "DO NOT 'UPDATE' THIS TO v1.0.0. That release exists and is newer, but it publishes no Windows binary at all - its own notes say 'Plugin binaries are distributed via the mailing list, not GitHub' and send users to andrewrahman.com/get-osd, an email-gated form page. There is no direct, stable URL there to pin a hash against, so it cannot back an asset on either platform (same objection as the Gateway note on neural-amp-modeler). v0.9 is the newest release carrying binaries at all, and its Windows asset is the 1.0 build anyway. Separately: because that asset was already swapped in place once, the hash can rot without the URL moving - a release asset replaced in place looks current to `check-updates` and is not. Re-verify on every publish.",
-      "_layoutNote": "This is a spatial plugin - up to 12 taps rendered through binaural HRTF, 15 surround formats and 6 ambisonic orders - so it looks like a poor fit for a rack that is 2-in/2-out throughout. It works because its VST3 isBusesLayoutSupported accepts whatever the host proposes, so Plectrify hands it stereo and it renders to stereo. Set the output format to Binaural for headphones or Stereo for speakers; the surround and ambisonic formats have nowhere to go here. The five measured HRTFs are compiled into the binary, so nothing else needs installing.",
-      "_licenceNote": "GPL-3.0-only rather than -or-later: the project's LICENSE opens 'This software is licensed under the GNU General Public License v3.0' with no 'or any later version' grant of its own - the two later-version lines in that file are the GPL's own 'How to Apply These Terms' appendix, not this project's offer. Same reading as dragonfly-reverb and reev-r."
+      "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",
+      "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
+      "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64. The bundle's name has a space in it, 'Echo Dock.vst3'.",
+      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "pictures": [
+        {
+          "plugin": "Echo Dock",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/echo-dock/f97f47ee6ccf1fe9d9e6bd22d3ff54f70a256424c71459520db10bd612405000.jpg",
+          "sha256": "f97f47ee6ccf1fe9d9e6bd22d3ff54f70a256424c71459520db10bd612405000",
+          "width": 343,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "reev-r",
@@ -970,7 +1176,16 @@
           "downloadBytes": 7730204
         }
       },
-      "_categoryNote": "This is a REVERB, not a cabinet loader - upstream calls it 'a cross-platform convolution reverb with modulation', and its own IR suggestions are reverb spaces (Bricasti M7, Open Air). It sits under Effects > Reverb for that reason. It happens to be a general convolution engine pointed at a user IR folder, so it will play cabinet IRs the user supplies too - a side effect, not its job. Do not move it back to 'Cabs & IRs' - the catalogue offers no dedicated cab loader and, since the cab-irs pack was dropped, no IR pack either, and papering over that with a mislabelled reverb hides the gap instead of filling it."
+      "_categoryNote": "This is a REVERB, not a cabinet loader - upstream calls it 'a cross-platform convolution reverb with modulation', and its own IR suggestions are reverb spaces (Bricasti M7, Open Air). It sits under Effects > Reverb for that reason. It happens to be a general convolution engine pointed at a user IR folder, so it will play cabinet IRs the user supplies too - a side effect, not its job. Do not move it back to 'Cabs & IRs' - the catalogue offers no dedicated cab loader and, since the cab-irs pack was dropped, no IR pack either, and papering over that with a mislabelled reverb hides the gap instead of filling it.",
+      "pictures": [
+        {
+          "plugin": "REEV-R",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/reev-r/1b6c2b9ed80d33a52ab1f8adb18e3654cb7b3790bff954899777ec0c4e4367d5.jpg",
+          "sha256": "1b6c2b9ed80d33a52ab1f8adb18e3654cb7b3790bff954899777ec0c4e4367d5",
+          "width": 425,
+          "height": 400
+        }
+      ]
     },
     {
       "id": "dragonfly-reverb",
@@ -1014,7 +1229,37 @@
       },
       "_macNote": "THE MAC ASSET IS A RE-HOST OF UPSTREAM'S OWN 3.2.10 UNIVERSAL DMG, not a build of ours and not another release. Release 3.2.10 ships mac only as .dmg images (universal and intel), which cannot back an asset url - the app will not mount a disk image on a user's behalf - so `host-plugin` mounted it here as plain data, expanded the dragonfly-reverb-AudioPlugins.pkg inside it, and re-zipped the four VST3 bundles unmodified (see PROVENANCE-macos-arm64.txt beside the archive, which records the dmg's own sha256). Nothing from the payload was executed. Note what was NOT done: release 3.2.7 ships dragonfly-reverb-mac-universal-3.2.7.zip, which would unzip perfectly well, and pinning it would have been wrong - one `version` covers every platform's payload, so this entry would say 3.2.10 while handing Macs a 3.2.7 binary, and every update check, install marker and support question downstream would inherit that lie. The universal dmg carries x86_64 and arm64; only the arm64 slice matters here and it is checked with lipo before archiving, which is why the asset is keyed macos-arm64 rather than by what else is in the binary.",
       "_linuxNote": "THE LINUX ASSET IS A RE-HOST OF UPSTREAM'S OWN 3.2.10 dragonfly-reverb-3.2.10-linux-x86_64.tar.xz, for the same reason as the mac one: the app only unzips, and a tarball cannot back an asset url. `host-plugin` (hostPlugin.linux.ts) unpacked it as plain data, checked each bundle's .so is ELF x86-64 - the release ships arm64, armhf, i686 and riscv64 tarballs beside it, so that check is what stops the wrong one being re-hosted - and re-zipped the four bundles unmodified with their exec bits; PROVENANCE-linux-x64.txt beside the archive records the tarball's sha256. Same four plugins as on the other platforms, same parameter order (the patch pack's mappings line up), and all four load and process audio under PlectrifyBypassProbe.",
-      "_hostingNote": "THE FIRST ENTRY SERVED FROM BOTH PLACES AT ONCE, which is what `selfHosted` sitting on the ASSET is for: mac comes from our bucket, Windows straight from the project's release page, and each asset says which. WHAT FOLLOWS FROM THE MAC HALF: Plectrify is the distributor of that binary, so GPL-3.0 section 6 attaches to us and the corresponding source must stay available for as long as we offer it - one self-hosted platform is enough for `validate` to demand a sourceUrl, which is the rule that makes a half-mirrored entry safe. sourceUrl names upstream's own 3.2.10 src.tar.xz, which section 6d permits (a different server, with clear directions next to the object code), but the obligation does not move with the file: if that asset ever disappears, mirror it into our bucket beside the archive and re-point sourceUrl. Do not simply drop the field. Four bundles, one package: Hall, Room, Plate and Early Reflections install together, exactly as they do from the Windows zip."
+      "_hostingNote": "THE FIRST ENTRY SERVED FROM BOTH PLACES AT ONCE, which is what `selfHosted` sitting on the ASSET is for: mac comes from our bucket, Windows straight from the project's release page, and each asset says which. WHAT FOLLOWS FROM THE MAC HALF: Plectrify is the distributor of that binary, so GPL-3.0 section 6 attaches to us and the corresponding source must stay available for as long as we offer it - one self-hosted platform is enough for `validate` to demand a sourceUrl, which is the rule that makes a half-mirrored entry safe. sourceUrl names upstream's own 3.2.10 src.tar.xz, which section 6d permits (a different server, with clear directions next to the object code), but the obligation does not move with the file: if that asset ever disappears, mirror it into our bucket beside the archive and re-point sourceUrl. Do not simply drop the field. Four bundles, one package: Hall, Room, Plate and Early Reflections install together, exactly as they do from the Windows zip.",
+      "pictures": [
+        {
+          "plugin": "Dragonfly Hall Reverb",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/dragonfly-reverb/70916f451f000939f6fb914d8641911ef5fe672cbec3e29d69e93272435f0b07.jpg",
+          "sha256": "70916f451f000939f6fb914d8641911ef5fe672cbec3e29d69e93272435f0b07",
+          "width": 600,
+          "height": 225
+        },
+        {
+          "plugin": "Dragonfly Early Reflections",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/dragonfly-reverb/a17e634d2573e96f27a6d98cd3b10799dc997691d076445d67f3c70dac4bcf6a.jpg",
+          "sha256": "a17e634d2573e96f27a6d98cd3b10799dc997691d076445d67f3c70dac4bcf6a",
+          "width": 522,
+          "height": 400
+        },
+        {
+          "plugin": "Dragonfly Plate Reverb",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/dragonfly-reverb/74755fde7e6df2d40398f19dd04a92994019b23969cde7fba91bb2cb4ad4bbf0.jpg",
+          "sha256": "74755fde7e6df2d40398f19dd04a92994019b23969cde7fba91bb2cb4ad4bbf0",
+          "width": 600,
+          "height": 307
+        },
+        {
+          "plugin": "Dragonfly Room Reverb",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/dragonfly-reverb/04be3bb8936e7351aa4c4fa7a1f2623ef2d10ef5e1ffe890a867c7abe947f801.jpg",
+          "sha256": "04be3bb8936e7351aa4c4fa7a1f2623ef2d10ef5e1ffe890a867c7abe947f801",
+          "width": 600,
+          "height": 225
+        }
+      ]
     },
     {
       "id": "dragonfly-reverb-patches",
@@ -1099,7 +1344,65 @@
           "downloadBytes": 8238611
         }
       },
-      "_portNote": "THIS IS THE PORT, NOT THE ORIGINAL, and that is deliberate - do not 'correct' it to ValdemarOrn/CloudSeed. The original CloudSeed is unusable here on two counts at once: it ships a VST2 .dll (Plectrify builds with VST3 hosting only) and it is a C#/.NET plugin whose bare CloudSeed.dll sits beside a folder of sibling assemblies - AudioLib, Newtonsoft.Json, SharpSoundDevice - which the installer would leave behind, the same two failures that keep Stompbox in the links list. Its last release was 2018 and the repo's own head is tagged 'Legacy'. CloudReverb is Valdemar Erlingsson's algorithm rewritten in JUCE by xunil-cloud, still maintained, and it ships a real VST3 bundle. The rewrite is GPL-3.0 even though the original is MIT, which is the licence recorded here: what a user downloads is the port."
+      "_portNote": "THIS IS THE PORT, NOT THE ORIGINAL, and that is deliberate - do not 'correct' it to ValdemarOrn/CloudSeed. The original CloudSeed is unusable here on two counts at once: it ships a VST2 .dll (Plectrify builds with VST3 hosting only) and it is a C#/.NET plugin whose bare CloudSeed.dll sits beside a folder of sibling assemblies - AudioLib, Newtonsoft.Json, SharpSoundDevice - which the installer would leave behind, the same two failures that keep Stompbox in the links list. Its last release was 2018 and the repo's own head is tagged 'Legacy'. CloudReverb is Valdemar Erlingsson's algorithm rewritten in JUCE by xunil-cloud, still maintained, and it ships a real VST3 bundle. The rewrite is GPL-3.0 even though the original is MIT, which is the licence recorded here: what a user downloads is the port.",
+      "pictures": [
+        {
+          "plugin": "CloudReverb",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/cloud-reverb/60051957e2bd123726bf061bbcc3b3fc275efac19c9612f212608281de51d78c.jpg",
+          "sha256": "60051957e2bd123726bf061bbcc3b3fc275efac19c9612f212608281de51d78c",
+          "width": 600,
+          "height": 331
+        }
+      ]
+    },
+    {
+      "id": "redbean",
+      "kind": "plugin",
+      "category": "Amps",
+      "tags": [
+        "Amps",
+        "Multi-effect"
+      ],
+      "name": "Redbean",
+      "purpose": "A classic 2000s amp modeler running its original firmware on an emulated DSP - amps, cabs and effects. Bring your own firmware file",
+      "version": "0.2.0",
+      "licenseId": "AGPL-3.0-only",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/redbean/v0.2.0/LICENSE",
+      "projectUrl": "https://github.com/60cycle/redbean",
+      "include": [
+        "**/*.vst3/**",
+        "*.vst3"
+      ],
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.2.0/Redbean-0.2.0-Linux.zip",
+          "sha256": "469b72000e33e83aa4fa8e101f50077aa98172df03e7ffe1b608e49ebc9c551a",
+          "downloadBytes": 5533057
+        },
+        "macos-arm64": {
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.2.0/Redbean-0.2.0-macOS.zip",
+          "sha256": "e3f5de1244d9aafcebc8d51b5cf78540eb0297699ce6fd3c2e4c929b356b84b3",
+          "downloadBytes": 13170159
+        },
+        "windows-x64": {
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.2.0/Redbean-0.2.0-Windows.zip",
+          "sha256": "7080d409f2f305cb377fb492507f3f02f11377b2d08fe8d60432d2f717dd2444",
+          "downloadBytes": 6514632
+        }
+      },
+      "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it. Here the firmware is the manufacturer's own update file, which the user downloads from them under their licence agreement; until it is added the plugin plays a simple stand-in amp.",
+      "_placementNote": "The only package filed under 'Amps', and LAST in this list on purpose: categories render in first-appearance order, and a plugin that needs the user's own firmware before it sounds like itself should not be the first section a new user meets. Neural Amp Modeler, the amp everyone has, is bundled rather than offered.",
+      "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release (beside a Windows Setup.exe, a mac .pkg and a Linux .deb, which are installers and never pointed at). The include patterns keep the VST3 bundle and drop the app, AU, install.sh and licenses/. Upstream ships desktop.ini and Plugin.ico INSIDE Redbean.vst3 on Windows, as Fire does, so those install with it. The mac binary is universal (x86_64 + arm64); the Linux .so is x86-64.",
+      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing. One instance runs two emulated processors in real time, a large share of one core by upstream's own account.",
+      "pictures": [
+        {
+          "plugin": "Redbean",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/redbean/1caa556f4ffaaee7877e6b770dc328c61058bb53f7f83e12d2b545d8eefd12f7.jpg",
+          "sha256": "1caa556f4ffaaee7877e6b770dc328c61058bb53f7f83e12d2b545d8eefd12f7",
+          "width": 565,
+          "height": 400
+        }
+      ]
     }
   ],
   "_linksComment": [

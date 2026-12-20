@@ -1,6 +1,7 @@
 #include "EngineWebView.h"
 #include "AppPaths.h"
 #include "BackgroundImageStore.h"
+#include "CataloguePictureCache.h"
 #include "PluginThumbnailStore.h"
 
 #include <cstring>
@@ -104,6 +105,23 @@ std::optional<juce::WebBrowserComponent::Resource> provideUiResource (const juce
 
         juce::MemoryBlock picture;
         if (! appDataDir().getChildFile ("plugin-thumbnails").getChildFile (name).loadFileAsData (picture))
+            return std::nullopt;
+
+        std::vector<std::byte> bytes (picture.getSize());
+        std::memcpy (bytes.data(), picture.getData(), picture.getSize());
+        return juce::WebBrowserComponent::Resource { std::move (bytes), "image/jpeg" };
+    }
+
+    // The catalogue's pictures for the Packages panel, under the same rule:
+    // only names the cache writes (a hash and .jpg), from its own folder.
+    if (rel.startsWith (CataloguePictureCache::servedPrefix))
+    {
+        const auto name = rel.fromFirstOccurrenceOf (CataloguePictureCache::servedPrefix, false, false);
+        if (! CataloguePictureCache::isServedName (name))
+            return std::nullopt;
+
+        juce::MemoryBlock picture;
+        if (! appDataDir().getChildFile ("catalogue-pictures").getChildFile (name).loadFileAsData (picture))
             return std::nullopt;
 
         std::vector<std::byte> bytes (picture.getSize());

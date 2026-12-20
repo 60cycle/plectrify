@@ -372,6 +372,7 @@ set(PLECTRIFY_ENGINE_SOURCES
     Source/plugins/PluginScanWorker.cpp
     Source/plugins/Catalogue.cpp
     Source/plugins/CatalogueInstaller.cpp
+    Source/plugins/CataloguePictureCache.cpp
     Source/rackui/NativeWindowCaptureLinux.cpp
     Source/rackui/NativeWindowCaptureWindows.cpp
     Source/rackui/BackgroundImageStore.cpp
@@ -603,6 +604,12 @@ function(plectrify_configure_target target)
         # root it shadows; a pack with no folder here is unaffected. See the
         # *Installed patches* section of AGENTS.md for the asset caveat.
         $<$<CONFIG:Debug>:PLECTRIFY_CONTENT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/packaging/content">
+        # Debug-only: the catalogue's pictures are taken from the repo, matched
+        # by hash, before the network — so one `host-pictures --no-upload` and a
+        # restart show a picture that is pinned but not uploaded yet. Pictures
+        # are cosmetic and still checked against the pin, so this bypasses no
+        # gate; it only spares the upload.
+        $<$<CONFIG:Debug>:PLECTRIFY_PICTURES_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/packaging/pictures">
         PLECTRIFY_CATALOGUE_URL="${PLECTRIFY_CATALOGUE_URL}"
         # TONE3000. The redirect URI differs per configuration because localhost is
         # always accepted for development, which keeps the dev loop independent of
@@ -987,6 +994,28 @@ if (BUILD_TESTING)
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
     add_test(NAME Plectrify.Catalogue COMMAND PlectrifyCatalogueTests)
+
+    # The catalogue's pictures on disk (Source/plugins/CataloguePictureCache.h):
+    # which names the web view may serve, what a fetched picture must be to be
+    # kept, and a sync over a temporary folder with the network replaced.
+    juce_add_console_app(PlectrifyCataloguePictureTests PRODUCT_NAME "Plectrify Catalogue Picture Tests")
+    juce_generate_juce_header(PlectrifyCataloguePictureTests)
+    target_sources(PlectrifyCataloguePictureTests PRIVATE
+        Source/plugins/Catalogue.cpp
+        Source/plugins/CataloguePictureCache.cpp
+        Tests/plugins/CataloguePictureTests.cpp)
+    target_include_directories(PlectrifyCataloguePictureTests PRIVATE Source/plugins)
+    target_compile_definitions(PlectrifyCataloguePictureTests PRIVATE
+        JUCE_USE_CURL=0
+        JUCE_WEB_BROWSER=0
+        JUCE_PLUGINHOST_VST3=0)
+    target_link_libraries(PlectrifyCataloguePictureTests PRIVATE
+        juce::juce_cryptography
+        juce::juce_graphics
+        PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+    add_test(NAME Plectrify.CataloguePictures COMMAND PlectrifyCataloguePictureTests)
 
     # Backup, restore and reset: which zip entries may be written into the data
     # root, the manifest's version ceiling, a full write/read round trip over

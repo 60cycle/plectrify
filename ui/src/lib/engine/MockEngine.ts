@@ -76,6 +76,7 @@ import { decideStarterAutoInstall, STARTER_BUNDLE_ID } from './starterBundle';
 import type {
   InstallFinished,
   CataloguePackage,
+  CataloguePicture,
   CatalogueBundle,
   InstallProgress,
   CatalogueState,
@@ -538,6 +539,27 @@ const cloneModules = (mods: RackModule[]): RackModule[] => structuredClone(mods)
     in an "Effects > Reverb" subsection, so a card with both its own rows and a
     nested heading â€” the shape a flat category list could not produce â€” is
     visible without a native build. */
+/** A stand-in for a catalogue picture in browser development, where there is
+    no engine to serve one: a plain panel in the plugin's colour with its name,
+    at the size the drawer's captures are kept. Two rows have one, so the panel
+    shows both a picture and the empty well beside it. */
+function mockPicture(plugin: string, hue: number): CataloguePicture {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">` +
+    `<rect width="600" height="400" fill="hsl(${hue} 35% 22%)"/>` +
+    `<circle cx="150" cy="230" r="70" fill="hsl(${hue} 30% 40%)"/>` +
+    `<circle cx="300" cy="230" r="70" fill="hsl(${hue} 30% 40%)"/>` +
+    `<circle cx="450" cy="230" r="70" fill="hsl(${hue} 30% 40%)"/>` +
+    `<text x="40" y="80" font-family="sans-serif" font-size="44" fill="white">${plugin}</text>` +
+    `</svg>`;
+  return {
+    plugin,
+    image: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+    width: 600,
+    height: 400,
+  };
+}
+
 const MOCK_CATALOGUE: CataloguePackage[] = [
   {
     id: 'neural-amp-modeler',
@@ -559,6 +581,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [],
   },
   {
     // The dependency case: a patch is a knob mapping plus one plugin's own
@@ -582,6 +605,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     unlisted: false,
     dir: 'C:\\ProgramData\\Plectrify\\patches',
     dependsOn: 'neural-amp-modeler',
+    pictures: [],
   },
   {
     id: 'zam-plugins',
@@ -603,6 +627,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [mockPicture('ZamComp', 20)],
   },
   {
     id: 'reev-r',
@@ -624,6 +649,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [],
   },
   {
     // Content in the same list as the plugins, which is the whole point of the
@@ -647,6 +673,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     unlisted: false,
     dir: 'C:\\ProgramData\\Plectrify\\irs',
     dependsOn: '',
+    pictures: [],
   },
   {
     id: 'dragonfly-reverb',
@@ -668,6 +695,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [mockPicture('Dragonfly Hall Reverb', 200)],
   },
   {
     // A package with no payload for the platform this build runs on (the
@@ -696,6 +724,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [],
   },
 ];
 

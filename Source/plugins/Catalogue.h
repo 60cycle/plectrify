@@ -92,6 +92,38 @@ struct CatalogueAsset
     bool isValid (const juce::String& what, juce::String& reasonOut) const;
 };
 
+/** A picture of one plugin a package installs: a capture of its editor,
+    published beside the catalogue so the Packages panel can show what a row
+    is before it is installed, and so the drawer and the module cards have a
+    picture of it from the first scan rather than from the first time its
+    editor is opened (`PluginThumbnailStore`).
+
+    Cosmetic, and read as leniently as `category` and `tags`: a malformed
+    picture is dropped, never the catalogue, and nothing here is ever loaded as
+    code. It still carries a SHA-256, because the bytes are fetched from the
+    network and decoded in this process, and the cache keeps them under that
+    hash (`CataloguePictureCache`) — so a picture changed on the server is a
+    different file rather than a stale one. Added without a `schemaVersion`
+    bump for the reason Catalogue.h gives there: a build that ignores the field
+    offers every package exactly as before. */
+struct CataloguePicture
+{
+    /** The plugin's name as a scan reports it (`PluginDescription::name`),
+        which is what the drawer keys its pictures by. A package may install
+        several plugins (Dragonfly is four), hence a list of these. */
+    juce::String plugin;
+    juce::String url;      // https only
+    juce::String sha256;   // lowercase hex, 64 chars
+    int width = 0, height = 0;
+
+    /** The largest side a picture may declare. The drawer's own captures are
+        scaled to fit 600×400; this leaves room without letting a catalogue
+        ask the panel to decode something enormous. */
+    static constexpr int maxSide = 2048;
+
+    bool isValid() const;
+};
+
 /** One downloadable package, plugin or content. Mirrors an entry of `packages`
     in packaging/catalogue.json.
 
@@ -195,6 +227,10 @@ struct CataloguePackage
         platform someone else's build serves, and dropping it here would make
         adding one a schema change. */
     std::map<juce::String, CatalogueAsset> assets;
+
+    /** Pictures of the plugins this package installs, the row's own first.
+        Empty for most content and for a package nobody has captured yet. */
+    std::vector<CataloguePicture> pictures;
 
     bool isContent() const { return kind == PackageKind::content; }
 

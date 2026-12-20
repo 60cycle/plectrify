@@ -79,7 +79,12 @@ in a module's ⋯ menu also sends the module's id (`moduleId`), and then the
 capture is of **that module's own editor** (`captureModuleThumbnail`): the
 plugin as the user has it set, not a new instance at its defaults. The editor
 is opened (or raised — the capture reads the screen) and closed again if the
-capture opened it. Pictures are
+capture opened it. A plugin installed
+from the Packages panel may arrive with a picture: a catalogue package's
+`pictures` are given to the store once per plugin that has none
+(`seedCataloguePictures`, recorded in `seeded.list`, so a removal sticks and a
+picture of the user's own is never replaced; see _Pictures_ in
+`packaging/AGENTS.md`). Pictures are
 keyed by name + format like `hiddenPlugins` and scaled to fit 600×400 as JPEG.
 The page is never sent their bytes: each `pluginThumbnail` event carries the
 picture's size and **addresses** the web view serves (`provideUiResource`

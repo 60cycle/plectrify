@@ -147,6 +147,35 @@ folder and `host` points every platform at their one archive.
 
 Then [publish](#publish).
 
+## Pictures
+
+Each plugin row in the Packages panel can show what the plugin looks like, and
+the same picture becomes its drawer picture once it's installed. Pictures are
+captures the app takes of a plugin's editor, kept in the repo at
+`pictures/<packageId>/<plugin name>.jpg`. The file name is the plugin's name
+exactly as the drawer shows it.
+
+```sh
+# On a machine where the plugins are installed from the Packages panel:
+# open each plugin's editor once (or Settings → Plugin pictures → take missing),
+pnpm --dir packaging import-pictures
+# ...or name one by hand, e.g. a plugin installed some other way:
+pnpm --dir packaging import-pictures -- --package box4 --plugin Box4
+
+# Look at the files, commit the ones you want, then upload and pin them:
+pnpm --dir packaging host-pictures
+```
+
+`import-pictures` keeps a picture that's already in `pictures/` unless you
+pass `--force`. `host-pictures` uploads whatever the bucket doesn't serve yet
+and writes each package's `pictures` into `catalogue.json`. The folder is the
+whole truth: delete a file and its picture is dropped. A package's first
+picture is the one its row shows. Add `--no-upload` to pin without uploading:
+a Debug build reads the pictures straight from this folder, so they show up
+after a restart. A later run without the flag uploads them.
+
+Then [publish](#publish).
+
 ## Publish
 
 ```sh
@@ -192,6 +221,8 @@ getting catalogue updates — `verify-live` is what catches that.
 | `build-plugin` | compile a source-only plugin, for whichever platform you run it on |
 | `host-content` | rebuild the cabinet IR pack |
 | `host` | rebuild every pack we author from `content/`, and re-pin what changed |
+| `import-pictures` | copy this machine's captures of catalogue plugins into `pictures/` |
+| `host-pictures` | upload `pictures/` and pin it in the catalogue |
 | `setup-r2` | create or repair the bucket and its custom domain (safe to re-run) |
 
 The bucket is served from **`cdn.plectrify.com`**, not from its `r2.dev` dev

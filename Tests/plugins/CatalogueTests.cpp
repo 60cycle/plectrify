@@ -1006,11 +1006,71 @@ void testSha256()
 }
 } // namespace
 
+// Pictures are cosmetic, so they are read the way tags are: a malformed one is
+// dropped and the catalogue stands. What survives is only ever an https url
+// pinned by a well-formed hash, with a size the panel can lay out.
+void testPictures()
+{
+    juce::String error;
+
+    const juce::String prefix = R"({"schemaVersion":4,"revision":1,"packages":[{"id":"a","kind":"plugin",)";
+    const juce::String suffix =
+        R"("name":"A","version":"1","licenseId":"MIT",
+            "projectUrl":"https://x/y","include":["*.vst3"],
+            "assets":{"windows-x64":{"url":"https://x/a.zip","downloadBytes":1,
+            "sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}}}]})";
+    const juce::String hash = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+    const auto picture = [&] (const juce::String& plugin, const juce::String& url,
+                              const juce::String& sha, int width, int height)
+    {
+        return R"({"plugin":")" + plugin + R"(","url":")" + url + R"(","sha256":")" + sha
+             + R"(","width":)" + juce::String (width) + R"(,"height":)" + juce::String (height) + "}";
+    };
+
+    auto catalogue = parseCatalogueManifest (
+        prefix + R"("pictures":[)" + picture ("Hall", "https://cdn/p/a.jpg", hash, 600, 400) + "," + picture ("Room", "https://cdn/p/b.jpg", hash, 300, 200) + "],"
+            + suffix,
+        error);
+    check (error.isEmpty() && catalogue.packages.size() == 1 && catalogue.packages[0].pictures.size() == 2
+               && catalogue.packages[0].pictures[0].plugin == "Hall"
+               && catalogue.packages[0].pictures[0].width == 600
+               && catalogue.packages[0].pictures[1].sha256 == hash,
+           "pictures parse in order with their plugin, hash and size");
+
+    catalogue = parseCatalogueManifest (prefix + suffix, error);
+    check (error.isEmpty() && catalogue.packages.size() == 1 && catalogue.packages[0].pictures.empty(),
+           "a package with no pictures is the ordinary case");
+
+    catalogue = parseCatalogueManifest (
+        prefix + R"("pictures":[)"
+            + picture ("Hall", "http://cdn/p/a.jpg", hash, 600, 400) + ","
+            + picture ("Hall", "https://cdn/p/a.jpg", "nope", 600, 400) + ","
+            + picture ("", "https://cdn/p/a.jpg", hash, 600, 400) + ","
+            + picture ("Hall", "https://cdn/p/a.jpg", hash, 0, 400) + ","
+            + picture ("Hall", "https://cdn/p/a.jpg", hash, 600, 99999) + ","
+            + picture ("Hall", "https://cdn/p/a.jpg", hash.toUpperCase(), 600, 400) + ","
+            + R"("not an object",)"
+            + picture ("Room", "https://cdn/p/b.jpg", hash, 300, 200) + ","
+            + picture ("Room", "https://cdn/p/c.jpg", hash, 300, 200) + "],"
+            + suffix,
+        error);
+    check (error.isEmpty() && catalogue.packages.size() == 1 && catalogue.packages[0].pictures.size() == 1
+               && catalogue.packages[0].pictures[0].plugin == "Room"
+               && catalogue.packages[0].pictures[0].url == "https://cdn/p/b.jpg",
+           "malformed pictures and a second one for the same plugin are dropped, not the catalogue");
+
+    catalogue = parseCatalogueManifest (prefix + R"("pictures":"https://cdn/p/a.jpg",)" + suffix, error);
+    check (error.isEmpty() && catalogue.packages.size() == 1 && catalogue.packages[0].pictures.empty(),
+           "a pictures field that is not a list is ignored");
+}
+
 int main()
 {
     testManifestParsing();
     testPlatformAssets();
     testPackageKind();
+    testPictures();
     testDependencies();
     testBundleParsing();
     testRealCatalogueParses();

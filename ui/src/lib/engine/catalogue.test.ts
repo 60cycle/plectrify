@@ -49,6 +49,7 @@ function item(overrides: Partial<CataloguePackage> = {}): CataloguePackage {
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [],
     ...overrides,
   };
 }
@@ -390,6 +391,41 @@ describe('groupByCategory nesting', () => {
 
     expect(groups[0].children[0].children[0].path).toEqual(['Effects', 'Delay', 'Tape']);
     expect(groups[0].children[0].children[0].entries.map((entry) => entry.id)).toEqual(['a']);
+  });
+});
+
+describe('normalizeCatalogueState pictures', () => {
+  it('carries a row’s pictures in order, and drops one it could not lay out', () => {
+    const state = normalizeCatalogueState({
+      items: [
+        {
+          id: 'dragonfly',
+          pictures: [
+            { plugin: 'Hall', image: 'juce://x/catalogue-pictures/a.jpg', width: 600, height: 400 },
+            { plugin: 'Room', image: '', width: 600, height: 400 },
+            { plugin: 'Plate', image: 'juce://x/catalogue-pictures/b.jpg', width: 0, height: 400 },
+            'nonsense',
+            {
+              plugin: 'Early',
+              image: 'juce://x/catalogue-pictures/c.jpg',
+              width: 300,
+              height: 200,
+            },
+          ],
+        },
+        { id: 'older-engine' },
+      ],
+    });
+
+    expect(state.items[0].pictures.map((p) => p.plugin)).toEqual(['Hall', 'Early']);
+    expect(state.items[0].pictures[0]).toEqual({
+      plugin: 'Hall',
+      image: 'juce://x/catalogue-pictures/a.jpg',
+      width: 600,
+      height: 400,
+    });
+    // An engine that predates pictures sends none, which is an empty list.
+    expect(state.items[1].pictures).toEqual([]);
   });
 });
 

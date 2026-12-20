@@ -756,6 +756,9 @@ juce::var PlectrifyEngine::buildPluginsState()
 void PlectrifyEngine::emitPluginsChanged()
 {
     emit ("pluginsChanged", buildPluginsState());
+    // A plugin that just arrived — most often one the Packages panel installed
+    // — may have a picture in the catalogue.
+    seedCataloguePictures();
 }
 
 juce::var PlectrifyEngine::buildCapabilitiesState() const
@@ -1011,6 +1014,26 @@ juce::var PlectrifyEngine::buildCatalogueState()
         entry->setProperty ("installedVersion", item.installedVersion);
         entry->setProperty ("updateAvailable", item.updateAvailable);
         entry->setProperty ("unlisted", item.unlisted);
+        // Pictures of what this row installs, the row's own first — only the
+        // ones on disk, as addresses the web view serves. Named by hash, so an
+        // address never needs a cache-busting query: a new picture is a new
+        // name. A picture still downloading is simply not listed yet; the push
+        // after the sync adds it.
+        juce::Array<juce::var> pictures;
+        for (const auto& picture : package.pictures)
+        {
+            if (! cataloguePictures.has (picture.sha256))
+                continue;
+
+            auto* p = new juce::DynamicObject();
+            p->setProperty ("plugin", picture.plugin);
+            p->setProperty ("image", juce::WebBrowserComponent::getResourceProviderRoot()
+                                         + CataloguePictureCache::servedPrefix + picture.sha256 + ".jpg");
+            p->setProperty ("width", picture.width);
+            p->setProperty ("height", picture.height);
+            pictures.add (juce::var (p));
+        }
+        entry->setProperty ("pictures", pictures);
         // Only content has a folder of its own worth naming; a plugin's is the
         // managed VST3 directory the panel already reports once.
         entry->setProperty ("dir",
@@ -1105,9 +1128,84 @@ void PlectrifyEngine::handleRequestCatalogue (const juce::var& payload)
     juce::WeakReference<PlectrifyEngine> safe (this);
     catalogue.refreshCatalogueAsync ([safe]
     {
-        if (safe != nullptr)
-            safe->emitCatalogueState();
+        if (safe == nullptr)
+            return;
+
+        safe->emitCatalogueState();
+        safe->syncCataloguePictures();
     });
+}
+
+void PlectrifyEngine::syncCataloguePictures()
+{
+    // Nothing verified to go by: an offline first launch, or a catalogue that
+    // failed its signature. Syncing an empty list would prune the cache of
+    // pictures the next good catalogue will name again.
+    if (catalogue.getCatalogueSource() == CatalogueSource::none)
+        return;
+
+    std::vector<CataloguePicture> wanted;
+    for (const auto& item : catalogue.getItems())
+        wanted.insert (wanted.end(), item.package.pictures.begin(), item.package.pictures.end());
+
+    juce::WeakReference<PlectrifyEngine> safe (this);
+    cataloguePictures.syncAsync (std::move (wanted), [safe] (int added)
+    {
+        if (safe == nullptr)
+            return;
+
+        if (added > 0)
+            safe->emitCatalogueState();
+        safe->seedCataloguePictures();
+    });
+}
+
+void PlectrifyEngine::seedCataloguePictures()
+{
+    // A catalogue installs VST3s only, so that is the one format a catalogue
+    // picture can be of. Matched by name, as the drawer keys pictures: the
+    // same plugin installed some other way is the same face.
+    constexpr const char* format = "vst3";
+
+    std::map<juce::String, const CataloguePicture*> byPlugin;
+    const auto items = catalogue.getItems();
+    for (const auto& item : items)
+        for (const auto& picture : item.package.pictures)
+            byPlugin.emplace (picture.plugin, &picture);
+
+    if (byPlugin.empty())
+        return;
+
+    for (const auto& desc : pluginManager.getKnownPluginList().getTypes())
+    {
+        if (pluginFormatTag (desc) != format)
+            continue;
+
+        const auto found = byPlugin.find (desc.name);
+        if (found == byPlugin.end() || ! cataloguePictures.has (found->second->sha256))
+            continue;
+
+        if (thumbnails.wasSeeded (desc.name, format))
+            continue;
+
+        // A picture of the user's own is never replaced, and counts as this
+        // plugin's turn: removing it later means no picture, not ours.
+        if (thumbnails.has (desc.name, format))
+        {
+            thumbnails.markSeeded (desc.name, format);
+            continue;
+        }
+
+        const auto image = juce::ImageFileFormat::loadFrom (cataloguePictures.fileFor (found->second->sha256));
+        if (! image.isValid())
+            continue;
+
+        if (const auto stored = thumbnails.store (desc.name, format, image))
+        {
+            thumbnails.markSeeded (desc.name, format);
+            emitPluginThumbnail (desc.name, format, *stored);
+        }
+    }
 }
 
 void PlectrifyEngine::handleInstallPackages (const juce::var& payload)

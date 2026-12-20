@@ -200,13 +200,19 @@ export function assetLocation(prefix: string, id: string, version: string) {
   return { key, assetUrl: `${R2_PUBLIC_BASE}/${key}` };
 }
 
-export function upload(script: string, bucket: string, archivePath: string, key: string): void {
+export function upload(
+  script: string,
+  bucket: string,
+  archivePath: string,
+  key: string,
+  contentType = 'application/zip',
+): void {
   console.log(`==> Uploading to r2://${bucket}/${key}`);
   if (
     !wranglerInherit([
       'r2', 'object', 'put', `${bucket}/${key}`,
       '--file', archivePath, '--remote',
-      '--content-type', 'application/zip',
+      '--content-type', contentType,
       '--cache-control', 'public, max-age=31536000, immutable',
     ])
   ) {

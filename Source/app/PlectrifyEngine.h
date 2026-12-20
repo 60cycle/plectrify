@@ -4,6 +4,7 @@
 #include "AppPaths.h"
 #include "BackgroundImageStore.h"
 #include "CatalogueInstaller.h"
+#include "CataloguePictureCache.h"
 #include "HostServices.h"
 #include "LooperSessionStore.h"
 #include "PluginEditorWindow.h"
@@ -242,6 +243,17 @@ private:
     juce::var buildCatalogueState();
     void emitCatalogueState();
     void handleRequestCatalogue (const juce::var& payload);
+    // The catalogue's pictures (CataloguePictureCache): fetched after every
+    // refresh, then the panel is pushed again with their addresses and the
+    // drawer is given the ones it lacks.
+    void syncCataloguePictures();
+    // Puts a catalogue picture into the drawer's store for each known plugin
+    // it names that has no picture and was never given one
+    // (PluginThumbnailStore::wasSeeded), so a plugin installed from the
+    // Packages panel has a face before its editor is opened. Runs whenever the
+    // plugin list is pushed and after each picture sync; cheap when there is
+    // nothing to do.
+    void seedCataloguePictures();
     // Installs or updates the payload's `ids`. Progress rides its own event
     // stream rather than a request/response pair: a download runs for minutes,
     // far past JuceEngine.request()'s timeout.
@@ -687,6 +699,14 @@ private:
     // --- Owned state ------------------------------------------------------
     PluginManager       pluginManager;
     CatalogueInstaller  catalogue;
+    CataloguePictureCache cataloguePictures {
+        plectrify::appDataDir().getChildFile ("catalogue-pictures"),
+       #ifdef PLECTRIFY_PICTURES_SOURCE_DIR
+        juce::File (PLECTRIFY_PICTURES_SOURCE_DIR)
+       #else
+        juce::File()
+       #endif
+    };
     RackProcessor       rack;
 
     // TONE3000. Destroyed in the engine's destructor, which the shell runs

@@ -126,7 +126,7 @@ export class TileSort {
       transition: this.#opts.reducedMotion()
         ? 'none'
         : `transform 150ms ${SETTLE_EASE}, filter 150ms ${SETTLE_EASE}`,
-      borderRadius: '0.75rem',
+      borderRadius: '12px',
     });
     outer.append(inner);
     document.body.append(outer);

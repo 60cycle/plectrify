@@ -99,14 +99,14 @@
   // The tag grows with the name up to a cap; past a couple of characters the
   // type steps down so a word still reads at a glance next to the route line.
   const tagFontSize = $derived(
-    label.length <= 2 ? '0.9375rem' : label.length <= 5 ? '0.78rem' : '0.68rem',
+    label.length <= 2 ? '15px' : label.length <= 5 ? '12.48px' : '10.88px',
   );
   // The strip floats inside the anchor, so it cannot size it — the anchor takes
   // an explicit width instead. The tag is monospaced, so `ch` is exact: one
   // cell plus letter-spacing per character, plus the strip's padding + border.
   // Only a floor, no ceiling: however long the name is, it shows in full.
   const tagWidth = $derived(
-    `max(2.25rem, calc(${label.length}ch + ${(label.length * 1.4).toFixed(1)}px + 0.6rem + 2px))`,
+    `max(36px, calc(${label.length}ch + ${(label.length * 1.4 + 11.6).toFixed(1)}px))`,
   );
   // Linear gain shown as a percentage of unity (100% = 1.0), 0…200%.
   const gainPct = $derived(Math.round(lane.gain * 100));

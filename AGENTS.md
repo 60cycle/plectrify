@@ -860,6 +860,13 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   it reports no issues. Prefer the class array/object form to `class:`
   directives, except on an element whose classes are also toggled with
   `classList` — a class array rewrites `className` whole.
+- **No rem outside stylesheets.** The rack and the chrome scale with CSS
+  `zoom`, which WebKit (WebKitGTK, WKWebView) does not apply to `rem` lengths —
+  a zoomed card grew its text while its knobs stayed put. So the build rewrites
+  every rem in the CSS (Tailwind's output, Svelte `<style>` blocks) to px
+  (`ui/src/lib/remToPx.ts`, a PostCSS plugin in `vite.config.ts`); a length an
+  inline style takes from script never passes through it and is written in px,
+  which `remToPx.test.ts` enforces. Rem in classes and `<style>` stays fine.
 - **Formatting**: don't hand-format UI files. Run `pnpm format` in `ui/`;
   Prettier formats Svelte/TypeScript/CSS at 100 columns and the Tailwind plugin
   applies the canonical utility-class order.

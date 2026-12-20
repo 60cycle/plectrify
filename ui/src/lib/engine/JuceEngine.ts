@@ -2611,8 +2611,8 @@ export class JuceEngine implements EngineBridge {
     for (const listener of this.pluginThumbnailListeners) listener(next);
   }
 
-  capturePluginThumbnail(pluginId: string): void {
-    backend()?.emitEvent('capturePluginThumbnail', { pluginId });
+  capturePluginThumbnail(pluginId: string, moduleId?: string): void {
+    backend()?.emitEvent('capturePluginThumbnail', { pluginId, moduleId });
   }
 
   choosePluginThumbnail(pluginId: string): void {

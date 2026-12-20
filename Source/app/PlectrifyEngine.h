@@ -580,6 +580,15 @@ private:
         one-plugin batch run instead (`ThumbnailBatch::requested`). */
     void scheduleThumbnailCapture (juce::uint32 nodeUid, int delayMs);
     void captureThumbnail (juce::uint32 nodeUid);
+
+    /** The user's capture asked from a module in the rack: the picture is that
+        module's own editor, showing the plugin as it is set now, not a fresh
+        instance at its defaults. Opens the editor if it is closed (and closes
+        it again afterwards), waits for it to paint, reads it back and replaces
+        any picture. One at a time, and never during a batch run. */
+    void captureModuleThumbnail (juce::AudioProcessorGraph::NodeID nodeID);
+    void finishModuleThumbnail (juce::uint32 nodeUid, PluginEditorWindow* openedHere);
+    bool moduleThumbnailRunning = false;
     void emitPluginThumbnail (const juce::String& name, const juce::String& format,
                               const PluginThumbnailStore::Picture& picture);
     void emitThumbnailStatus (const PluginIdentity& who, const juce::String& phase,

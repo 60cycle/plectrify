@@ -15,6 +15,8 @@ import {
   removeTag,
   renameTag,
   setFavorite,
+  setTone3000Favorite,
+  TONE3000_FAVORITE_KEY,
   tagNames,
   type DrawerTagState,
   type TagSubject,
@@ -98,6 +100,19 @@ describe('editing one item', () => {
     expect(isFavorite(pluginSubject('Amp'), s)).toBe(false);
     s = apply(s, setFavorite(patchSubject('a'), false, s));
     expect(s.favoritePatches).toEqual([]);
+  });
+
+  it('stars the TONE3000 card, in the same order as the rest', () => {
+    let s = state({ favoriteCustomOrder: [TONE3000_FAVORITE_KEY] });
+    s = apply(s, setFavorite(patchSubject('a'), true, s));
+    s = apply(s, setTone3000Favorite(true, s));
+    s = apply(s, setTone3000Favorite(true, s));
+    expect(s.favoriteTone3000).toBe(true);
+    expect(s.favoriteOrder).toEqual(['patch:a', TONE3000_FAVORITE_KEY]);
+    s = apply(s, setTone3000Favorite(false, s));
+    expect(s.favoriteTone3000).toBe(false);
+    expect(s.favoriteOrder).toEqual(['patch:a']);
+    expect(s.favoriteCustomOrder).toEqual([]);
   });
 });
 

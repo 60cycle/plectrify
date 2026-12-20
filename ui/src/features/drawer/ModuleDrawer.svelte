@@ -45,6 +45,7 @@
     removeTag,
     renameTag,
     setFavorite,
+    setTone3000Favorite,
     tagCounts,
     tagNames,
     tagsOf,
@@ -1180,6 +1181,9 @@
         {onDragEnd}
         revealed={browseRevealed}
         size={pluginSize}
+        favorite={tagState.favoriteTone3000}
+        onToggleFavorite={() =>
+          onSetTagState(setTone3000Favorite(!tagState.favoriteTone3000, tagState))}
       />
     {/snippet}
 
@@ -1237,6 +1241,8 @@
                   >
                     {#if item.kind === 'patch'}
                       {@render patchEntry(item.patch)}
+                    {:else if item.kind === 'tone3000'}
+                      {@render tone3000Card()}
                     {:else}
                       {@render pluginEntry(item.plugin)}
                     {/if}

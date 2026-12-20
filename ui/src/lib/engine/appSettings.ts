@@ -95,6 +95,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pluginTags: {},
   favoritePatches: [],
   favoritePlugins: [],
+  favoriteTone3000: false,
   favoriteOrder: [],
   favoriteCustomOrder: [],
   favoritesSort: 'name',
@@ -395,6 +396,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     pluginTags: normalizeTagMap(candidate?.pluginTags),
     favoritePatches: stringList(candidate?.favoritePatches),
     favoritePlugins: stringList(candidate?.favoritePlugins),
+    favoriteTone3000: bool(candidate?.favoriteTone3000, DEFAULT_APP_SETTINGS.favoriteTone3000),
     favoriteOrder: stringList(candidate?.favoriteOrder),
     favoriteCustomOrder: stringList(candidate?.favoriteCustomOrder),
     favoritesSort:

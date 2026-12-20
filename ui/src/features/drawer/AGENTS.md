@@ -20,7 +20,7 @@ items show, with Clear filters. A search reads one tab at a time, so the others
 carry a count of their matches. The
 TONE3000 card is the first card on the TONE3000 tab in every state, search
 included and with no tone downloaded yet, because TONE3000 ask for a path to
-their catalogue wherever their tones appear. TONE3000 patches sit under their
+their catalogue wherever their tones appear. The card can be starred too (`favoriteTone3000`, its key `tone3000:browse` in the favourite order), which puts it on Favourites as well; it carries the star and no ⋯ menu, having nothing to edit. TONE3000 patches sit under their
 gear (the tab already names TONE3000), the others under My patches and
 Pack · package name; plugins under
 their maker. Nobody files anything, and there is no hand order. What the user adds is

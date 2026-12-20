@@ -15,7 +15,7 @@
   import RowButton from '../../lib/components/RowButton.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
   import InlineRenameInput from '../../lib/components/InlineRenameInput.svelte';
-  import SegmentedControl from '../../lib/components/SegmentedControl.svelte';
+  import ToggleSwitch from '../../lib/components/ToggleSwitch.svelte';
   import { createReveal } from '../../lib/components/reveal.svelte';
   import type { AppSettings } from '../../lib/engine/types';
 
@@ -130,14 +130,13 @@
   {#if expert}
     <div transition:slide={reveal.slide()}>
       <CardRow label="Auto-cleanup">
-        <SegmentedControl
+        <ToggleSwitch
           label="Session auto-cleanup"
-          value={appSettings.looperSessionAutoCleanup}
-          options={[
-            { value: false, label: 'Off', tip: 'Keep every session until you delete it' },
-            { value: true, label: 'On', tip: 'Delete the oldest sessions past the limit' },
-          ]}
-          onSelect={(looperSessionAutoCleanup) => onSetAppSettings({ looperSessionAutoCleanup })}
+          checked={appSettings.looperSessionAutoCleanup}
+          tip={appSettings.looperSessionAutoCleanup
+            ? 'Deletes the oldest sessions past the limit'
+            : 'Keeps every session until you delete it'}
+          onChange={(looperSessionAutoCleanup) => onSetAppSettings({ looperSessionAutoCleanup })}
         />
       </CardRow>
       <!-- The limit only means anything while cleanup is on, so it appears with

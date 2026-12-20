@@ -33,6 +33,7 @@ export type DrawerTagState = Pick<
   | 'pluginTags'
   | 'favoritePatches'
   | 'favoritePlugins'
+  | 'favoriteTone3000'
   | 'favoriteOrder'
   | 'favoriteCustomOrder'
 >;
@@ -42,6 +43,7 @@ export const EMPTY_TAG_STATE: DrawerTagState = {
   pluginTags: {},
   favoritePatches: [],
   favoritePlugins: [],
+  favoriteTone3000: false,
   favoriteOrder: [],
   favoriteCustomOrder: [],
 };
@@ -180,21 +182,41 @@ export function setFavorite(
   on: boolean,
   state: DrawerTagState,
 ): Partial<DrawerTagState> {
-  const toggle = (list: string[], key: string) =>
-    on ? (list.includes(key) ? list : [...list, key]) : list.filter((k) => k !== key);
-  const key = favoriteKey(subject);
-  // Starring appends to the one list both kinds share, which is what
-  // "Recently starred" reads; the custom order only ever loses a key here —
-  // something starred later joins it at the end (see `orderFavorites`).
-  const order = {
-    favoriteOrder: toggle(state.favoriteOrder, key),
+  const order = favoriteOrderChange(favoriteKey(subject), on, state);
+  return subject.kind === 'patch'
+    ? { favoritePatches: toggle(state.favoritePatches, subject.patch.id, on), ...order }
+    : {
+        favoritePlugins: toggle(state.favoritePlugins, pluginTagKey(subject.plugin), on),
+        ...order,
+      };
+}
+
+const toggle = (list: string[], key: string, on: boolean) =>
+  on ? (list.includes(key) ? list : [...list, key]) : list.filter((k) => k !== key);
+
+/** Starring appends to the one list every kind shares, which is what
+    "Recently starred" reads; the custom order only ever loses a key here —
+    something starred later joins it at the end (see `orderFavorites`). */
+function favoriteOrderChange(
+  key: string,
+  on: boolean,
+  state: DrawerTagState,
+): Pick<DrawerTagState, 'favoriteOrder' | 'favoriteCustomOrder'> {
+  return {
+    favoriteOrder: toggle(state.favoriteOrder, key, on),
     favoriteCustomOrder: on
       ? state.favoriteCustomOrder
       : state.favoriteCustomOrder.filter((k) => k !== key),
   };
-  return subject.kind === 'patch'
-    ? { favoritePatches: toggle(state.favoritePatches, subject.patch.id), ...order }
-    : { favoritePlugins: toggle(state.favoritePlugins, pluginTagKey(subject.plugin)), ...order };
+}
+
+/** The TONE3000 browse card's name among the favourites' keys. */
+export const TONE3000_FAVORITE_KEY = 'tone3000:browse';
+
+/** Star or unstar the TONE3000 browse card. It carries no tags (it is not
+    something one files), only the star. */
+export function setTone3000Favorite(on: boolean, state: DrawerTagState): Partial<DrawerTagState> {
+  return { favoriteTone3000: on, ...favoriteOrderChange(TONE3000_FAVORITE_KEY, on, state) };
 }
 
 /** Favourites in the chosen order. `keys` are the items' `favoriteKey`s and

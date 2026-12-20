@@ -9,6 +9,7 @@
   import Card from '../../lib/components/Card.svelte';
   import CardRow from '../../lib/components/CardRow.svelte';
   import SegmentedControl from '../../lib/components/SegmentedControl.svelte';
+  import ToggleSwitch from '../../lib/components/ToggleSwitch.svelte';
   import TextField from '../../lib/components/TextField.svelte';
   import { onEnterEscape } from '../../lib/components/textInputBehaviors';
   import MidiLearn, { type MidiLearnApi } from '../../lib/components/MidiLearn.svelte';
@@ -444,14 +445,13 @@
             <!-- Auto-arm: whether Record waits for the first note. Off restores the
                classic press-and-it-rolls pedal behaviour. -->
             <CardRow label="Auto-arm" class={[large && 'text-[.85rem]']}>
-              <SegmentedControl
+              <ToggleSwitch
                 label="Auto-arm"
-                value={status.looperArmEnabled}
-                options={[
-                  { value: false, label: 'Off', tip: 'Record starts the moment you press' },
-                  { value: true, label: 'On', tip: 'Record waits for your first note' },
-                ]}
-                onSelect={(looperArmEnabled) => engine.setStatus({ looperArmEnabled })}
+                checked={status.looperArmEnabled}
+                tip={status.looperArmEnabled
+                  ? 'Record waits for your first note'
+                  : 'Record starts the moment you press'}
+                onChange={(looperArmEnabled) => engine.setStatus({ looperArmEnabled })}
               />
             </CardRow>
 

@@ -7,6 +7,7 @@
   import type { DrawerFormatFilter } from './drawerTree';
   import { tooltip } from '../../lib/components/tooltip.svelte';
   import DrawerViewMenu from './DrawerViewMenu.svelte';
+  import Tone3000Logo from '../tone3000/Tone3000Logo.svelte';
 
   /**
    * The drawer's lid: the grab bar and the header row, the part that stays
@@ -167,8 +168,21 @@
             {#if key === 'favorites'}
               <StarIcon size={13} weight="fill" class="-mr-0.5 text-hot" aria-hidden="true" />
             {/if}
-            {label}
-            <span class="tab-count tabular-nums">{tabs.counts[key]}</span>
+            {#if key === 'tone3000'}
+              <!-- Their wordmark rather than the name in our type: the tab is an
+                   entry point, where the full logo (not the T3K mark) belongs. -->
+              <!-- One text line tall, so this tab is as tall as its neighbours
+                   (the strip aligns tabs at the bottom) and the logo centres on
+                   their cap height rather than sitting low. -->
+              <span class="flex h-[1lh] items-center"><Tone3000Logo height={15} /></span>
+            {:else}
+              {label}
+            {/if}
+            {#if key === 'plugins'}
+              <!-- Only the plugin count says something on its own (how much the
+                   scan found); the other tabs' totals were noise beside it. -->
+              <span class="tab-count tabular-nums">{tabs.counts[key]}</span>
+            {/if}
             {#if hits}
               <!-- The other tab's matches for the search being typed: a search
                    reads one tab at a time, and this is what says it is worth

@@ -231,6 +231,18 @@ describe('buildDrawerTree — tags and favourites', () => {
     expect(searched.favorites.keys).toEqual(['patch:crunch', 'plugin:vst3/Comp', 'patch:lead']);
   });
 
+  it('puts the starred TONE3000 card among the favourites, and keeps it for its own search', () => {
+    const tags = { favoritePatches: ['lead'], favoriteTone3000: true };
+    const tree = build({ patches: [patch({ id: 'lead', name: 'Lead' })], tags });
+    expect(tree.favorites.items.map((i) => i.kind)).toEqual(['patch', 'tone3000']);
+    expect(tree.favorites.total).toBe(2);
+    const searched = build({ patches: [], tags, filter: { query: 'captures' } });
+    expect(searched.favorites.items.map((i) => i.kind)).toEqual(['tone3000']);
+    const other = build({ patches: [], tags, filter: { query: 'fuzz' } });
+    expect(other.favorites.items).toEqual([]);
+    expect(build({ patches: [] }).favorites.total).toBe(0);
+  });
+
   it('lists two copies of one plugin once', () => {
     const tree = build({
       plugins: [

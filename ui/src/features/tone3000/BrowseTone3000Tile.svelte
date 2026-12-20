@@ -4,6 +4,7 @@
   import { tooltip } from '../../lib/components/tooltip.svelte';
   import type { DrawerPluginSize } from '../../lib/engine/types';
   import { patchCoverBox } from '../drawer/drawerPicture';
+  import TileCorner from '../drawer/TileCorner.svelte';
 
   /**
    * The drawer's way into TONE3000.
@@ -42,6 +43,10 @@
         beside it (`patchCoverBox`); at small, where tiles are names only, it
         is a one-line strip. */
     size?: DrawerPluginSize;
+    /** Starred: the card is on the Favourites tab as well. */
+    favorite?: boolean;
+    /** Absent: no star is offered. */
+    onToggleFavorite?: () => void;
   }
 
   let {
@@ -51,6 +56,8 @@
     onDragEnd,
     revealed = false,
     size = 'medium',
+    favorite = false,
+    onToggleFavorite,
   }: Props = $props();
 
   const box = $derived(patchCoverBox(size));
@@ -71,52 +78,64 @@
   }
 </script>
 
-<button
-  type="button"
+<!-- The star sits beside the card's button, not inside it: a button cannot
+     hold another, and the press of the star is not the press of the card. -->
+<div
   class={[
-    't3k-tile group relative flex min-w-0 flex-none border border-dashed border-ink/25 bg-transparent text-left transition-colors hover:border-solid hover:border-accent/60 hover:bg-control-hover',
-    compact
-      ? 'h-8 w-full items-center gap-2 rounded-lg pr-3 pl-1.5'
-      : 'flex-col items-center justify-center gap-2 rounded-xl px-3 py-4 text-center',
-    draggable ? 'cursor-grab' : 'cursor-pointer',
-    revealed && 'animate-reveal-pulse',
+    'drawer-tile relative flex-none',
+    compact && ['compact-tile w-full', favorite && 'is-favorite'],
   ]}
-  style:width={box && `${box.width}px`}
-  style:height={box && `${box.height}px`}
-  {draggable}
-  ondragstart={startDrag}
-  ondragend={onDragEnd}
-  onclick={onOpen}
-  {@attach tooltip(
-    draggable
-      ? 'Drag onto a gap to place a tone, onto an amp capture to swap its tone, or click to browse'
-      : 'Browse amp captures and IRs on TONE3000',
-  )}
 >
-  <!-- The grip is the tile's one claim that it is dragged rather than merely
+  <button
+    type="button"
+    class={[
+      't3k-tile group relative flex min-w-0 flex-none border border-dashed border-ink/25 bg-transparent text-left transition-colors hover:border-solid hover:border-accent/60 hover:bg-control-hover',
+      compact
+        ? 'h-8 w-full items-center gap-2 rounded-lg pr-[calc(var(--corner-room)+0.25rem)] pl-1.5'
+        : 'flex-col items-center justify-center gap-2 rounded-xl px-3 py-4 text-center',
+      draggable ? 'cursor-grab' : 'cursor-pointer',
+      revealed && 'animate-reveal-pulse',
+    ]}
+    style:width={box && `${box.width}px`}
+    style:height={box && `${box.height}px`}
+    {draggable}
+    ondragstart={startDrag}
+    ondragend={onDragEnd}
+    onclick={onOpen}
+    {@attach tooltip(
+      draggable
+        ? 'Drag onto a gap to place a tone, onto an amp capture to swap its tone, or click to browse'
+        : 'Browse amp captures and IRs on TONE3000',
+    )}
+  >
+    <!-- The grip is the tile's one claim that it is dragged rather than merely
        pressed — the same language the drawer's hint and the module card's
        grab strip use — and it is the part that disappears when there is no
        plugin to build a module from, leaving an ordinary button. -->
-  {#if draggable}
-    <DotsSixVerticalIcon
-      size={15}
-      weight="bold"
-      class={[
-        'flex-none text-muted opacity-60 transition-opacity group-hover:opacity-100',
-        !compact && 'absolute top-1.5 left-1.5',
-      ]}
-      aria-hidden="true"
-    />
-  {:else if compact}
-    <span class="w-1 flex-none" aria-hidden="true"></span>
+    {#if draggable}
+      <DotsSixVerticalIcon
+        size={15}
+        weight="bold"
+        class={[
+          'flex-none text-muted opacity-60 transition-opacity group-hover:opacity-100',
+          !compact && 'absolute top-1.5 left-1.5',
+        ]}
+        aria-hidden="true"
+      />
+    {:else if compact}
+      <span class="w-1 flex-none" aria-hidden="true"></span>
+    {/if}
+    <Tone3000Logo height={compact ? 14 : 18} />
+    <span
+      class="t3k-label min-w-0 truncate text-[length:var(--drawer-font-title,.8rem)] text-ink/75 group-hover:text-ink"
+    >
+      {compact ? 'Amp captures & IRs' : 'Browse amp captures & IRs'}
+    </span>
+  </button>
+  {#if onToggleFavorite || favorite}
+    <TileCorner name="TONE3000" {favorite} {onToggleFavorite} {compact} />
   {/if}
-  <Tone3000Logo height={compact ? 14 : 18} />
-  <span
-    class="t3k-label min-w-0 truncate text-[length:var(--drawer-font-title,.8rem)] text-ink/75 group-hover:text-ink"
-  >
-    {compact ? 'Amp captures & IRs' : 'Browse amp captures & IRs'}
-  </span>
-</button>
+</div>
 
 <style>
   /* Drag-ghost fix, same as PatchTile: Chromium snapshots a dragged element

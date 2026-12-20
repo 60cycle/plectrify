@@ -41,8 +41,9 @@
     /** A panel the menu opened is showing: the ⋯ stays lit with it. */
     active?: boolean;
     /** The menu's rows. `close` wraps a row's action so the menu closes
-        before it runs. */
-    menu: Snippet<[(action: () => void) => () => void]>;
+        before it runs. Absent: the star alone (the TONE3000 card, which has
+        nothing to edit). */
+    menu?: Snippet<[(action: () => void) => () => void]>;
   }
 
   let {
@@ -77,26 +78,28 @@
     compact ? 'compact inset-y-0 right-1' : 'top-1.5 right-1.5',
   ]}
 >
-  <Popover bind:open maxHeight={240} gap={6} align="end" ariaHasPopup="menu">
-    {#snippet trigger(props, isOpen)}
-      <button
-        {...props}
-        bind:this={moreEl}
-        class={['tile-action', (isOpen || active) && 'active']}
-        aria-label="More for {name}"
-        {@attach tooltip('More')}
-      >
-        <DotsThreeIcon size={16} weight="bold" />
-      </button>
-    {/snippet}
-    <!-- The rows take the drawer's menu size (DrawerViewMenu's): a row button
+  {#if menu}
+    <Popover bind:open maxHeight={240} gap={6} align="end" ariaHasPopup="menu">
+      {#snippet trigger(props, isOpen)}
+        <button
+          {...props}
+          bind:this={moreEl}
+          class={['tile-action', (isOpen || active) && 'active']}
+          aria-label="More for {name}"
+          {@attach tooltip('More')}
+        >
+          <DotsThreeIcon size={16} weight="bold" />
+        </button>
+      {/snippet}
+      <!-- The rows take the drawer's menu size (DrawerViewMenu's): a row button
          sets no size of its own, and the panel is portaled to <body>. As wide
          as its longest row and no wider; the cap only keeps a long name from
          stretching it across the drawer. -->
-    <div class="flex w-max max-w-64 flex-col p-1 text-[.8rem]" role="menu" aria-label={name}>
-      {@render menu(close)}
-    </div>
-  </Popover>
+      <div class="flex w-max max-w-64 flex-col p-1 text-[.8rem]" role="menu" aria-label={name}>
+        {@render menu(close)}
+      </div>
+    </Popover>
+  {/if}
   {#if onToggleFavorite}
     <button
       type="button"

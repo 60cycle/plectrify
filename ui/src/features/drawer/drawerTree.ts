@@ -5,6 +5,7 @@ import {
   type PatchHeadingKind,
 } from '../../lib/engine/drawerGroups';
 import {
+  TONE3000_FAVORITE_KEY,
   favoriteKey,
   isFavoritePatch,
   isFavoritePlugin,
@@ -96,9 +97,12 @@ export interface DrawerBar<T> {
   chips: TagChip[];
 }
 
-/** One card on the Favourites tab: a patch or a plugin, mixed. */
+/** One card on the Favourites tab: a patch or a plugin, mixed — or the
+    TONE3000 browse card, once starred. */
 export type FavoriteItem = { key: string } & (
-  { kind: 'patch'; id: string; patch: Patch } | { kind: 'plugin'; id: string; plugin: PluginInfo }
+  | { kind: 'patch'; id: string; patch: Patch }
+  | { kind: 'plugin'; id: string; plugin: PluginInfo }
+  | { kind: 'tone3000'; id: 'tone3000' }
 );
 
 /** The Favourites tab: everything starred, patches and plugins in one grid
@@ -338,6 +342,8 @@ export function buildDrawerTree(input: {
       { items: input.plugins.filter((p) => isFavoritePlugin(p, tagState)), base: pluginBase },
       input.favoritesSort ?? 'name',
       tagState,
+      // The browse card answers a search for what it offers, as its label reads.
+      !q || 'tone3000 browse amp captures & irs'.includes(q),
     ),
     tone3000,
     patches,
@@ -355,6 +361,7 @@ function buildFavorites(
   plugins: Matching<PluginInfo>,
   sort: FavoritesSort,
   tagState: DrawerTagState,
+  tone3000Shown: boolean,
 ): FavoritesBar {
   type Entry = { item: FavoriteItem; title: string; shown: boolean };
   const listed: Entry[] = [
@@ -373,6 +380,15 @@ function buildFavorites(
       title: plugin.name,
       shown: plugins.base(plugin),
     })),
+    ...(tagState.favoriteTone3000
+      ? [
+          {
+            item: { kind: 'tone3000', id: 'tone3000', key: TONE3000_FAVORITE_KEY },
+            title: 'TONE3000',
+            shown: tone3000Shown,
+          } satisfies Entry,
+        ]
+      : []),
   ];
   // Two copies of one plugin (same name and format, different folders) are
   // one favourite: the star is on the identity, so the first copy stands in.

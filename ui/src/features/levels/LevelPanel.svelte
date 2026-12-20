@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SegmentedControl from '../../lib/components/SegmentedControl.svelte';
+  import ToggleSwitch from '../../lib/components/ToggleSwitch.svelte';
   import StatusSlideout from '../status/StatusSlideout.svelte';
 
   /**
@@ -21,10 +21,6 @@
 
   let { autoLevel, onAutoLevel, showAll, onShowAll, limiter }: Props = $props();
 
-  const onOff = [
-    { value: false, label: 'Off' },
-    { value: true, label: 'On' },
-  ];
   const row = 'flex items-center justify-between gap-3 py-[.1rem] pr-[.1rem] pl-[.35rem]';
   const name = 'text-[color:color-mix(in_srgb,var(--color-ink)_80%,transparent)]';
   const divider =
@@ -49,7 +45,7 @@
 
   <div class={row}>
     <span class={name}>Auto level</span>
-    <SegmentedControl label="Auto level" value={autoLevel} options={onOff} onSelect={onAutoLevel} />
+    <ToggleSwitch label="Auto level" checked={autoLevel} onChange={onAutoLevel} />
   </div>
   <p class={hint}>
     When you add, remove or move a module, it listens the next time you play and turns down any
@@ -58,12 +54,7 @@
 
   <div class={row}>
     <span class={name}>Show all levels</span>
-    <SegmentedControl
-      label="Show all levels"
-      value={showAll}
-      options={onOff}
-      onSelect={onShowAll}
-    />
+    <ToggleSwitch label="Show all levels" checked={showAll} onChange={onShowAll} />
   </div>
   <p class={hint}>A level bar above every module, not only the one you point at.</p>
 

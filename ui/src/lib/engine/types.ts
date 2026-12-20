@@ -560,6 +560,9 @@ export interface AppSettings {
   /** Starred plugins, by `pluginTagKey`. Hiding a plugin wins over starring
       it: a hidden plugin is out of the drawer, Favourites included. */
   favoritePlugins: string[];
+  /** The TONE3000 browse card is starred, so it is on the Favourites tab too
+      — it is no patch or plugin, so it has no list of its own to be in. */
+  favoriteTone3000: boolean;
   /** Every favourite, patches and plugins in one list (`favoriteKey`), in
       the order starred: what "Recently starred" reads, since the two lists
       above cannot say which of a patch and a plugin came first. */

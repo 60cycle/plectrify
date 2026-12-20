@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { DEV_SERVER_PORT } from '../scripts/devServer.ts';
+import { remToPxPlugin } from './src/lib/remToPx.ts';
 
 /** Short commit of the tree this bundle was built from, or '' outside a repo.
     The About dialog reports it beside the exe's own commit: the C++ app serves
@@ -21,6 +22,9 @@ function uiCommit(): string {
 
 export default defineConfig({
   plugins: [svelte(), tailwindcss()],
+  // Every rem in the CSS becomes px, so the rack's and the chrome's CSS zoom
+  // scale it on WebKit too (WebKitGTK, WKWebView). See src/lib/remToPx.ts.
+  css: { postcss: { plugins: [remToPxPlugin()] } },
   // Plectrify's own port, declared once in scripts/devServer.ts and shared with
   // the dev loop that goes looking for this server. Vite's default 5173 is a
   // port every project on the machine competes for: whoever starts first wins

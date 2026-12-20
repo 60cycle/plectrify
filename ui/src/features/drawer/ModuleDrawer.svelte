@@ -704,7 +704,7 @@
         ? (part.height / part.count) * all
         : estimateSectionHeight(heights, groupKey, all);
     // The section's bottom padding is outside what is measured.
-    return `calc(${Math.round(height)}px + 0.75rem)`;
+    return `${Math.round(height) + 12}px`;
   }
 
   /** The same for the sections a tab has not begun to draw: the height of the

@@ -17,7 +17,10 @@ export interface ToolDef {
   icon: typeof RepeatIcon;
   /** Docked panel width (a CSS length). Each panel declares the width its
       content needs, kept as tight as its widest row allows — the panel eats
-      the rack, which is the thing the player is actually looking at. */
+      the rack, which is the thing the player is actually looking at. In px,
+      never rem: it is set as an inline style, which the build's rem rewrite
+      cannot reach, and WebKit leaves a rem out of the interface zoom
+      (`lib/remToPx.ts`). */
   width: string;
   /** Whether the panel offers the maximize (stage view) button. Performance
       looper earns it — its state must be readable from standing distance;
@@ -27,12 +30,12 @@ export interface ToolDef {
 
 /** Performance tools, pinned to the rail's top. */
 export const TOOLS: readonly ToolDef[] = [
-  { id: 'looper', label: 'Looper', icon: RepeatIcon, width: '20rem', canMaximize: true },
-  { id: 'metronome', label: 'Metronome', icon: MetronomeIcon, width: '20rem', canMaximize: true },
+  { id: 'looper', label: 'Looper', icon: RepeatIcon, width: '320px', canMaximize: true },
+  { id: 'metronome', label: 'Metronome', icon: MetronomeIcon, width: '320px', canMaximize: true },
   // Labelled for the library, not the setlists: a set is optional, the book of
   // songs is not, and that is the surface the panel opens on. Wider than the
   // other two by the length of a song title.
-  { id: 'setlist', label: 'Songs', icon: ListNumbersIcon, width: '22rem', canMaximize: true },
+  { id: 'setlist', label: 'Songs', icon: ListNumbersIcon, width: '352px', canMaximize: true },
 ];
 
 /** Set-once panels, pinned to the rail's bottom (array order is render
@@ -54,10 +57,10 @@ export const UTILITY_TOOLS: readonly ToolDef[] = [
   // as the active tool, so renaming it would drop everyone's open panel. A box
   // rather than a plug for the same reason: a plug is a plugin, and half of
   // what this panel downloads is not one.
-  { id: 'plugins', label: 'Packages', icon: PackageIcon, width: '26rem', canMaximize: false },
+  { id: 'plugins', label: 'Packages', icon: PackageIcon, width: '416px', canMaximize: false },
   // The one panel that stays wide: the diagnostics report is a two-column
   // monospace table, and wrapping a device name mid-path makes it unreadable
   // in the exact situation someone opens it.
-  { id: 'info', label: 'Info & stats', icon: InfoIcon, width: '30rem', canMaximize: false },
-  { id: 'settings', label: 'Settings', icon: GearIcon, width: '18rem', canMaximize: false },
+  { id: 'info', label: 'Info & stats', icon: InfoIcon, width: '480px', canMaximize: false },
+  { id: 'settings', label: 'Settings', icon: GearIcon, width: '288px', canMaximize: false },
 ];

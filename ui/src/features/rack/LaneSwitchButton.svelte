@@ -15,9 +15,7 @@
 
   // Match the lane tag in the edit-mode mixer: long names step the type down
   // rather than spilling out of the button.
-  const fontSize = $derived(
-    label.length <= 2 ? '0.9375rem' : label.length <= 5 ? '0.78rem' : '0.68rem',
-  );
+  const fontSize = $derived(label.length <= 2 ? '15px' : label.length <= 5 ? '12.48px' : '10.88px');
 </script>
 
 <IconButton

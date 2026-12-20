@@ -523,7 +523,7 @@
 {#snippet subsectionHeader(title: string, depth: number)}
   <div
     class="mt-[.15rem] border-t border-ink/10 pt-[.3rem] pr-[.6rem] pb-[.05rem]"
-    style:padding-left="calc(.6rem + {(depth - 1) * 0.55}rem)"
+    style:padding-left="{9.6 + (depth - 1) * 8.8}px"
   >
     <span class="text-[.6rem] font-semibold tracking-[.12em] text-muted/65 uppercase">
       {title}

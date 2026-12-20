@@ -18,8 +18,15 @@
 
   const active = $derived(activeTooltip());
 
-  /** The largest box a picture is shown in. */
-  const IMAGE_MAX = { width: 240, height: 160 };
+  /** The largest box a picture is shown in: large enough to tell one
+      editor's controls from another's, which is what the preview is for. */
+  const IMAGE_MAX = { width: 320, height: 213 };
+
+  /** The panel's own width limit suits a line of text and is narrower than
+      that box, so a panel with a picture is given room for it: the box plus
+      the panel's padding and border. In px, as every length set from script
+      is (see remToPx.ts). */
+  const IMAGE_PANEL_MAX_WIDTH = IMAGE_MAX.width + 24;
 
   /** The picture's box: its own shape scaled into `IMAGE_MAX` when its size
       is known, so a wide editor is not floated in empty bands above and
@@ -102,6 +109,7 @@
   <div
     role="tooltip"
     class="tooltip pointer-events-none fixed z-[100] max-w-72 scale-[.96] rounded-control-sm border border-accent bg-menu px-[.6rem] py-[.3rem] text-center text-[length:var(--ctl-text)] leading-[1.35] font-semibold tracking-[.01em] text-balance text-ink opacity-0 shadow-[0_6px_18px_color-mix(in_srgb,var(--color-void)_70%,transparent)] [--arrow-x:50%] [--arrow-y:50%] [transition:opacity_110ms_ease,scale_110ms_ease] motion-reduce:scale-100 motion-reduce:transition-none [&.ready]:scale-100 [&.ready]:opacity-100"
+    style:max-width={active.image ? `${IMAGE_PANEL_MAX_WIDTH}px` : undefined}
     {@attach place(active)}
   >
     {#if active.image}

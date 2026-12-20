@@ -7,11 +7,14 @@
 
   /* The status bar's readouts, in a strip under the hero: four facts a
      guitarist checks before reading on, set the way the app sets its own
-     numbers. 64 samples at 48 kHz is 1.3 ms, so the first number is
-     arithmetic rather than a benchmark, and the label says it is one buffer,
-     not a round trip. */
+     numbers. The first is what the engine itself adds to the round trip:
+     nothing, since the gate, the level stages and the limiter have no
+     lookahead and the graph adds no buffer of its own. Deliberately not a
+     latency figure: a buffer's length (64 samples is 1.3 ms at 48 kHz) is the
+     same in every host, and the round trip belongs to the interface and the
+     plugins in the chain, so neither is ours to promise. */
   const readouts = [
-    { value: '1.3', unit: 'ms', label: 'At a 64-sample buffer' },
+    { value: '+0', unit: 'ms', label: 'Added by the engine' },
     { value: 'VST3', unit: '', label: 'And older plugins' },
     { value: '1000s', unit: '', label: 'Amp captures on TONE3000' },
     { value: 'Free', unit: '', label: 'Every release, no paid tier' },
@@ -256,10 +259,10 @@
 {#snippet latency()}
   <div class="flex items-baseline gap-3">
     <span class="text-accent font-mono text-2xl font-semibold tabular-nums">
-      1.3<span class="ml-1 text-sm">ms</span>
+      +0<span class="ml-1 text-sm">ms</span>
     </span>
     <span class="text-control-quiet font-mono text-[0.62rem] tracking-[0.08em] uppercase">
-      64 samples
+      Added by the engine
     </span>
   </div>
 {/snippet}

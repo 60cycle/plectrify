@@ -39,7 +39,7 @@ public:
     void parentHierarchyChanged() override; // navigate once we have a window peer
 
     /** Called on the message thread whenever the UI switches theme (dark or
-        light, classic or modern), so the window can repaint its native chrome
+        light), so the window can repaint its native chrome
         to match. The window sets this; the UI pushes the theme on every
         settings write and once its settings file has loaded. */
     std::function<void (const WindowLookAndFeel::Theme&)> onWindowThemeChanged;

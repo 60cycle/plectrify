@@ -1725,17 +1725,13 @@
   .module-panel {
     /* Shared radius for every docked control on this card. */
     --dock-radius: 8px;
-    /* Three layers, always, in this order: the drop shadow, the coloured glow,
-       the inner highlight. box-shadow only interpolates between lists of equal
-       length, so a hover state that adds a glow to a two-layer base doesn't
-       animate at all — it snaps. The middle layer is therefore carried here as
-       a fully transparent placeholder at the hover geometry, and every hover
-       rule below (plain, tinted, missing) restates all three. Adding a fourth
-       layer anywhere means adding it everywhere, or that rule goes back to
-       snapping. */
+    /* Two layers, always, in this order: the drop shadow, the inner
+       highlight. box-shadow only interpolates between lists of equal length,
+       so every hover and off rule below (plain, tinted, missing, bypassed)
+       restates both. Adding a third layer anywhere means adding it everywhere,
+       or that rule goes back to snapping. */
     box-shadow:
       var(--shadow-panel),
-      0 0 24px transparent,
       inset 0 1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent);
     transition:
       background 0.3s ease,
@@ -1746,7 +1742,6 @@
     border-color: color-mix(in srgb, var(--color-ink) 30%, transparent);
     box-shadow:
       0 30px 60px color-mix(in srgb, var(--color-void) 70%, transparent),
-      0 0 24px transparent,
       inset 0 1px 0 color-mix(in srgb, var(--color-ink) 15%, transparent);
   }
 
@@ -1764,7 +1759,6 @@
        off the instant the module is switched off instead of fading with it. */
     box-shadow:
       0 25px 50px transparent,
-      0 0 24px transparent,
       inset 0 1px 0 transparent;
   }
   /* Hover must not repaint the border — the tint/lift rules below would
@@ -1773,7 +1767,6 @@
     border-color: color-mix(in srgb, var(--color-ink) 10%, transparent);
     box-shadow:
       0 25px 50px transparent,
-      0 0 24px transparent,
       inset 0 1px 0 transparent;
   }
   .module-panel.module-bypassed .module-header {
@@ -1945,8 +1938,6 @@
     font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.03em;
-    box-shadow: 0 0 7px
-      color-mix(in srgb, var(--color-danger) calc(45% * var(--glow-k)), transparent);
   }
   .module-clip-badge:hover {
     background: color-mix(in srgb, var(--color-danger) 80%, var(--color-ink));
@@ -2320,22 +2311,9 @@
        without it a near-black pick would tint the card invisibly. */
     --module-tint: oklch(from var(--module-color) max(l, 0.55) c h);
     /* Re-point the accent to the module colour so every accent-driven element
-       inside the card (knob indicators, meters, LEDs, glows) adopts it. Custom
+       inside the card (knob indicators, meters, LEDs) adopts it. Custom
        properties cascade, so this reaches all descendants. */
     --color-accent: var(--module-tint);
-    /* The shared glow tokens bake in whichever accent was in scope where they
-       were declared (:root), so re-pointing the accent alone leaves them the
-       default teal. Re-declare them here so they resolve against the module
-       colour and inherit that way down. */
-    --shadow-glow-accent:
-      0 0 12px color-mix(in srgb, var(--color-accent) calc(50% * var(--glow-k)), transparent),
-      0 0 24px color-mix(in srgb, var(--color-accent) calc(20% * var(--glow-k)), transparent);
-    --shadow-glow-accent-sm: 0 4px 15px color-mix(in srgb, var(--color-accent) 20%, transparent);
-    --text-shadow-glow-accent:
-      0 0 12px color-mix(in srgb, var(--color-accent) calc(50% * var(--glow-k)), transparent),
-      0 0 24px color-mix(in srgb, var(--color-accent) calc(20% * var(--glow-k)), transparent);
-    --text-shadow-glow-accent-sm: 0 0 5px
-      color-mix(in srgb, var(--color-accent) calc(40% * var(--glow-k)), transparent);
     border-color: color-mix(in srgb, var(--module-tint) 55%, transparent);
     /* background-color, not the shorthand: textures live in background-image
        on the same element, and the shorthand would wipe them. */
@@ -2345,7 +2323,6 @@
     border-color: color-mix(in srgb, var(--module-tint) 80%, transparent);
     box-shadow:
       0 30px 60px color-mix(in srgb, var(--color-void) 70%, transparent),
-      0 0 24px color-mix(in srgb, var(--module-tint) calc(22% * var(--glow-k)), transparent),
       inset 0 1px 0 color-mix(in srgb, var(--color-ink) 15%, transparent);
   }
   .module-tinted .module-header {
@@ -2381,32 +2358,13 @@
   /* Textures (.texture-metal, -tolex, -carbon) are global, in app.css: the
      look picker's chips wear the same classes, so the two share one copy. */
 
-  /* Light theme. Two things have to be restated here rather than inherited:
-
-     1. The palette is tuned for dark panels — Amber and Green land near 2:1 on
-        a white card. Clamping every entry to one OKLCH lightness keeps its hue
-        (so the swatch still names the colour) while making the eight read as
-        one family at a legible weight, instead of eight different loudnesses.
-     2. The glow tokens above hardcode the dark theme's *shape*, because they
-        have to be re-derived from the module's accent and CSS gives no way to
-        inherit a shadow's geometry separately from its colour. Same trade as
-        the root-level light block in app.css — keep the two in sync. */
+  /* Light theme. The palette is tuned for dark panels — Amber and Green land
+     near 2:1 on a white card. Clamping every entry to one OKLCH lightness
+     keeps its hue (so the swatch still names the colour) while making the
+     eight read as one family at a legible weight, instead of eight different
+     loudnesses. */
   :global(:root[data-theme='light']) .module-tinted {
     --module-tint: oklch(from var(--module-color) 0.52 c h);
-    --shadow-glow-accent:
-      0 1px 3px color-mix(in srgb, var(--color-accent) 45%, transparent),
-      0 3px 10px color-mix(in srgb, var(--color-accent) 22%, transparent);
-    --shadow-glow-accent-sm: 0 2px 8px color-mix(in srgb, var(--color-accent) 18%, transparent);
-    --text-shadow-glow-accent: none;
-    --text-shadow-glow-accent-sm: none;
-  }
-  /* Modern: the module's tint re-derives no glow tokens, in either theme —
-     its colour is a fill and an edge, never a halo. Neutral shadows stay. */
-  :global(:root[data-style='modern']) .module-tinted {
-    --shadow-glow-accent: 0 0 0 transparent;
-    --shadow-glow-accent-sm: 0 0 0 transparent;
-    --text-shadow-glow-accent: none;
-    --text-shadow-glow-accent-sm: none;
   }
 
   /* Relative colour syntax needs Chromium 119+. WebView2 is far newer, but the
@@ -2451,8 +2409,6 @@
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 15%, var(--color-panel));
     color: var(--color-accent);
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(25% * var(--glow-k)), transparent);
   }
 
   /* Destructive knob action's danger treatment. (Removing the module itself
@@ -2478,8 +2434,6 @@
     border-color: var(--color-danger);
     background: color-mix(in srgb, var(--color-danger) 30%, var(--color-panel));
     color: var(--color-ink);
-    box-shadow: 0 0 14px
-      color-mix(in srgb, var(--color-danger) calc(35% * var(--glow-k)), transparent);
   }
 
   .knob-option-btn {
@@ -2565,8 +2519,6 @@
   .module-more-btn[aria-expanded='true'] {
     border-color: var(--color-accent);
     background-color: color-mix(in srgb, var(--color-accent) 15%, var(--color-panel));
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(25% * var(--glow-k)), transparent);
     color: var(--color-accent);
   }
   /* A bound on/off trigger is the one piece of state the menu hides, so the
@@ -2600,8 +2552,6 @@
   .module-t3k-btn:focus-visible {
     border-color: var(--color-accent);
     background-color: color-mix(in srgb, var(--color-accent) 15%, var(--color-panel));
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(25% * var(--glow-k)), transparent);
     color: var(--color-accent);
   }
 
@@ -2911,8 +2861,6 @@
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 8%, transparent);
     color: var(--color-accent);
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(18% * var(--glow-k)), transparent);
   }
   .knob-add-plus {
     font-size: 1.4rem;
@@ -2926,8 +2874,6 @@
   .knob-slot-over {
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(20% * var(--glow-k)), transparent);
   }
 
   /* Compact power control: state is carried by contrast, not a bright LED.
@@ -3013,7 +2959,7 @@
     border-color: color-mix(in srgb, var(--color-ink) 16%, transparent);
   }
   /* Direct hover on the toggle itself lifts it further — brighter fill, a lit
-     ring, and a soft glow — so the control is unmistakable. Also on keyboard
+     ring — so the control is unmistakable. Also on keyboard
      focus. Prefixed with the module hover/focus so it out-specifies the
      revealed backing rule above. */
   .module-panel:hover .bypass-wrap:hover input[type='checkbox'],
@@ -3023,8 +2969,6 @@
   .module-panel:has(:focus-visible) .bypass-wrap input[type='checkbox']:focus-visible {
     background-color: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel-solid));
     border-color: var(--color-accent);
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(30% * var(--glow-k)), transparent);
   }
   .module-panel:hover .bypass-wrap:hover .bypass-icon,
   .module-panel:has(.cover-power:enabled:hover) .bypass-icon,
@@ -3085,7 +3029,6 @@
     border-color: color-mix(in srgb, var(--missing) 75%, transparent);
     box-shadow:
       0 30px 60px color-mix(in srgb, var(--color-void) 70%, transparent),
-      0 0 24px color-mix(in srgb, var(--missing) calc(18% * var(--glow-k)), transparent),
       inset 0 1px 0 color-mix(in srgb, var(--color-ink) 15%, transparent);
   }
   .module-panel.module-missing .module-header {

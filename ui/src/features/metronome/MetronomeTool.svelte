@@ -284,7 +284,7 @@
                 transform="rotate(135 60 60)"
               />
               <circle
-                class="fill-(--metronome-color) [filter:drop-shadow(0_0_3px_color-mix(in_srgb,var(--metronome-color)_calc(70%*var(--glow-k)),transparent))]"
+                class="fill-(--metronome-color)"
                 cx="60"
                 cy="15"
                 r="2.7"
@@ -515,9 +515,7 @@
                   ]}
                   style:--pad-fill={lit ? 'var(--metronome-color)' : null}
                   style:border-color={lit ? 'var(--metronome-color)' : null}
-                  style:box-shadow={lit
-                    ? '0 0 0 1px var(--metronome-color), 0 0 12px color-mix(in srgb, var(--metronome-color) calc(55% * var(--glow-k)), transparent)'
-                    : null}
+                  style:box-shadow={lit ? '0 0 0 1px var(--metronome-color)' : null}
                   onclick={() => setBeatLevel(index, cycleLevel)}
                   {@attach wheelAdjust((direction) =>
                     setBeatLevel(index, (level) => stepLevel(level, direction)),

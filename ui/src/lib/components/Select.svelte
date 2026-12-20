@@ -188,7 +188,7 @@
 
   const triggerVariantClass: Record<NonNullable<Props['variant']>, string> = {
     plain: '',
-    glow: 'rounded-[.375rem] [transition:all_200ms] enabled:hover:border-accent enabled:hover:bg-accent/10 enabled:hover:text-accent enabled:hover:shadow-glow-accent-sm',
+    glow: 'rounded-[.375rem] [transition:all_200ms] enabled:hover:border-accent enabled:hover:bg-accent/10 enabled:hover:text-accent',
   };
 </script>
 

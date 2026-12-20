@@ -27,35 +27,37 @@
    "whatever shadows and recesses are made of"; they are white and black only by
    coincidence of this theme. */
 @theme {
-  /* Surfaces, from furthest back to nearest. */
-  --color-space: #020305; /* page */
-  --color-chrome: rgb(
-    23 28 40 / 0.92
-  ); /* toolbar / status bar / tool rail — a
-     clear step above the page so the frame reads as a raised surface, not as
-     the rack continuing under a hairline */
-  --color-chrome-solid: #171c28; /* chrome, where translucency would leak */
-  --color-panel: rgba(15, 18, 25, 0.85); /* module card */
-  --color-panel-solid: rgb(15 18 25); /* card, where translucency would leak */
-  --color-menu: #0a0d14; /* popover / tooltip surface */
-  --color-knob: #0a0c10; /* knob face */
-  --color-well: #000000; /* recessed control face (switch, meter body) */
-  --color-field: rgb(0 0 0 / 0.4); /* text input / select well */
-  --color-scrim: rgb(2 3 5 / 0.8); /* modal backdrop */
+  /* Surfaces, from furthest back to nearest. Flat colour and no glows, so
+     lightness is the only thing that tells a card from the drawer it sits in,
+     or a menu from the card under it: the surfaces are one ladder in OKLCH, a
+     single cool grey (hue 258, chroma rising slightly with lightness) stepped
+     by even lightness — page 14.5, chrome 19, card 23, menu 27, knob face 33,
+     and wells 12.5, below the page. Uneven steps made the card read as the
+     chrome and the menu read as the card, so re-derive the set rather than
+     nudging one value. Every surface is opaque. */
+  --color-space: #090a0d; /* page */
+  --color-chrome: #111418; /* toolbar / status bar / tool rail */
+  --color-chrome-solid: #111418; /* chrome, where translucency would leak */
+  --color-panel: #1a1d22; /* module card */
+  --color-panel-solid: #1a1d22; /* card, where translucency would leak */
+  --color-menu: #23272c; /* popover / tooltip surface */
+  --color-knob: #31363d; /* knob face */
+  --color-well: #050709; /* recessed control face (switch, meter body) */
+  --color-field: #050709; /* text input / select well */
+  --color-scrim: rgb(4 5 6 / 0.78); /* modal backdrop */
 
   /* Neutrals. */
   --color-ink: #ffffff; /* text, icons, hairlines, raised veils */
   --color-void: #000000; /* shadows and insets */
   --color-lit: #ffffff; /* genuinely white in *both* themes (see §light) */
-  --color-muted: #9ba6b5; /* secondary text */
+  --color-muted: #a5abb5; /* secondary text: 7.3:1 on a card, 6.5:1 on a menu */
 
-  /* Hues. */
+  /* Hues. The logo's mint is the one accent, exactly. */
   --color-accent: #00ffcc;
   --color-accent-ink: #000000; /* text sitting *on* an accent fill */
-  --color-danger: #ff2a55; /* clipping, destructive confirm */
+  --color-danger: #ff3b5c; /* clipping, destructive confirm */
   --color-warn: oklch(70.4% 0.191 22.216); /* destructive hover (Tailwind red-400) */
   --color-hot: #ffb000; /* meter: hot but not yet clipping */
-  --color-purple: #7700ff; /* ambient background gradient */
 
   /* Ink-veil strength multiplier, for both hairlines and low-alpha secondary
      text. Dark lays light veils over near-black, which sits on the steep part
@@ -65,23 +67,10 @@
      read correctly at the same alpha in both themes. */
   --ink-k: 1;
 
-  /* Shared glows, all derived from the palette above. Tailwind emits these as
-     live var() references (guarded by @supports), so re-pointing --color-accent
-     at :root level re-derives them for free. */
-  --shadow-glow-accent:
-    0 0 12px color-mix(in srgb, var(--color-accent) 50%, transparent),
-    0 0 24px color-mix(in srgb, var(--color-accent) 20%, transparent);
-  --shadow-glow-accent-sm: 0 4px 15px color-mix(in srgb, var(--color-accent) 20%, transparent);
-  --shadow-glow-accent-lg: 0 0 35px color-mix(in srgb, var(--color-accent) 12%, transparent);
-  --shadow-glow-accent-bar: 0 0 12px color-mix(in srgb, var(--color-accent) 65%, transparent);
+  /* Neutral elevation. Colour is never a halo: accents and module colours are
+     solid fills and solid edges, and depth is light and shade alone. */
   --shadow-panel: 0 25px 50px color-mix(in srgb, var(--color-void) 60%, transparent);
   --shadow-dialog: 0 30px 90px color-mix(in srgb, var(--color-void) 75%, transparent);
-
-  --text-shadow-glow-accent:
-    0 0 12px color-mix(in srgb, var(--color-accent) 50%, transparent),
-    0 0 24px color-mix(in srgb, var(--color-accent) 20%, transparent);
-  --text-shadow-glow-accent-sm: 0 0 5px color-mix(in srgb, var(--color-accent) 40%, transparent);
-  --text-shadow-glow-ink: 0 0 15px color-mix(in srgb, var(--color-ink) 30%, transparent);
 
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
@@ -94,13 +83,6 @@
 :root {
   --tool-rail-w: 3rem;
   --tool-panel-w: 15.5rem;
-
-  /* Coloured-halo strength multiplier, the --ink-k idiom for light instead of
-     lines. Every decorative glow — a blurred, zero-offset shadow in a hue —
-     scales its colour by this, so the modern style can set it to 0 and turn
-     every halo in the app off without restating a single shadow. Rings drawn
-     with spread and no blur are borders, not glows, and do not use it. */
-  --glow-k: 1;
 }
 
 /* ── Control design tokens ────────────────────────────────────────────────
@@ -195,27 +177,25 @@
     var(--color-ink) 30%,
     var(--chrome-control-bg)
   );
-  --chrome-control-active-bg: color-mix(in srgb, var(--color-accent) 19%, var(--chrome-control-bg));
-  --chrome-control-active-border: color-mix(
-    in srgb,
-    var(--color-accent) 24%,
-    var(--chrome-control-bg)
-  );
-  /* Text on an active (accent) segment. Classic keeps the well and rings it,
-     so the label is the accent; modern fills the segment solid instead. */
-  --chrome-control-active-text: var(--color-accent);
-  /* The rig and scene switchers in edit mode (SwitcherGroup). Classic wears
-     the active skin there too, so the whole toolbar says "editing"; modern
-     re-points these at the neutral selected skin, leaving the Edit segment
-     the one mint fill on the bar. --switcher-edit-mark is the switcher's
-     edit-mode text colour: the ellipsis on hover, and the active item in
-     the overflow list. */
-  --switcher-edit-bg: var(--chrome-control-active-bg);
-  --switcher-edit-border: var(--chrome-control-active-border);
-  --switcher-edit-text: var(--chrome-control-active-text);
-  --switcher-edit-caret: var(--color-accent);
-  --switcher-edit-caret-hover-bg: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  --switcher-edit-mark: var(--color-accent);
+  /* The active segment (Edit) is the logo itself: solid mint, dark label. */
+  --chrome-control-active-bg: var(--color-accent);
+  --chrome-control-active-border: var(--color-accent);
+  --chrome-control-active-text: var(--color-accent-ink);
+  /* The rig and scene switchers in edit mode (SwitcherGroup) select neutrally:
+     three mint fills in a row read as one loud block, and the mode is already
+     said once, by the Edit segment. --switcher-edit-mark is the switcher's
+     edit-mode text colour: the ellipsis on hover, and the active item in the
+     overflow list. */
+  --switcher-edit-bg: var(--chrome-control-selected-bg);
+  --switcher-edit-border: var(--chrome-control-selected-border);
+  --switcher-edit-text: var(--color-ink);
+  --switcher-edit-caret: var(--chrome-control-text);
+  --switcher-edit-caret-hover-bg: var(--chrome-control-hover-bg);
+  --switcher-edit-mark: var(--color-ink);
+  /* The title band on dialogs (DialogShell): the logo's own two colours in
+     both themes, mint and near-black. */
+  --band-bg: #00ffcc;
+  --band-ink: #08090b;
   --chrome-control-text: color-mix(in srgb, var(--color-muted) 82%, var(--color-ink));
   --chrome-control-tag-text: color-mix(in srgb, var(--color-muted) 72%, var(--chrome-control-bg));
   --chrome-control-shadow:
@@ -283,12 +263,8 @@
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent);
   }
 
-  /* The ring carries the pulse on its own once --glow-k has taken the halo
-     away, so learn mode still blinks in the modern style. */
   50% {
-    box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--color-accent) calc(70% * (1 - var(--glow-k))), transparent),
-      0 0 8px 2px color-mix(in srgb, var(--color-accent) calc(30% * var(--glow-k)), transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
 }
 
@@ -302,9 +278,7 @@
   }
 
   50% {
-    box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent),
-      0 0 12px 3px color-mix(in srgb, var(--color-accent) calc(35% * var(--glow-k)), transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
 }
 
@@ -318,18 +292,16 @@
   }
 
   50% {
-    box-shadow:
-      inset 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent),
-      inset 0 0 12px 3px
-        color-mix(in srgb, var(--color-accent) calc(35% * var(--glow-k)), transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
 }
 
-/* Light theme. Not an inversion: dark lifts surfaces *out of* the void with
-   white veils and coloured glows, light floats white cards *above* a cool grey
-   page and separates them with real elevation shadows. The page/card lightness
-   step does the work the veils do in dark, which is why the veil alphas mostly
-   carry over unchanged.
+/* Light theme. Not an inversion: white surfaces on a pale page, separated by
+   real elevation shadows, with ink near-black and the mint taken down to a teal
+   dark enough to be text — the logo's colour itself is 1.1:1 on white and can
+   only ever be a fill there. The page/card lightness step does the work the
+   surface ladder does in dark, which is why the veil alphas mostly carry over
+   unchanged.
 
    Unlayered on purpose — :root[data-theme='light'] (0,2,0) outranks the
    :root,:host (0,1,0) that @theme compiles to, so this wins wherever it sets a
@@ -337,32 +309,24 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* The page carries the whole separation in this theme. It was #eceff4, a few
-     percent off the white chrome sitting on it — and chrome that is also
-     translucent then melts into it wherever the two meet, worst along the
-     drawer's long edge. A real step darker and cooler is what makes the frame
-     read as one bright shell around a recessed workspace. */
-  --color-space: #d6dbe4;
-  /* Light inverts the lift: frosted white chrome floating above the grey page,
-     same idiom as the cards. Near-opaque rather than 88%, so the drawer keeps
-     its own colour over whatever it overlaps instead of washing out. */
-  --color-chrome: rgb(250 251 253 / 0.97);
-  --color-chrome-solid: #fafbfd;
-  /* Cards stay the whitest thing on screen — a step above the chrome, two above
-     the page — so a module reads as nearest the eye. The one exception is the
-     drawer, which re-points these for its tiles (see ModuleDrawer.svelte):
-     white-on-white there had every tile melting into the chrome. */
-  --color-panel: rgb(255 255 255 / 0.94);
+  --color-space: #eef0f3;
+  --color-chrome: #f8f9fa;
+  --color-chrome-solid: #f8f9fa;
+  /* Cards stay the whitest thing on screen, a step above the chrome, so a
+     module reads as nearest the eye. The one exception is the drawer, which
+     re-points these for its tiles (see ModuleDrawer.svelte): white-on-white
+     there had every tile melting into the chrome. */
+  --color-panel: #ffffff;
   --color-panel-solid: #ffffff;
   --color-menu: #ffffff;
-  --color-knob: #e2e7ee;
-  --color-well: #dfe4ec;
+  --color-knob: #e4e7ec;
+  --color-well: #e9ecf0;
   --color-field: #ffffff;
   /* Deliberately still dark: a light scrim over light content would leave the
      dialog with nothing to stand out against. */
   --color-scrim: rgb(9 16 30 / 0.45);
 
-  --color-ink: #0d1626; /* 15.7:1 on the page, 18.1:1 on a card */
+  --color-ink: #0b0d10;
   /* Carries its own alpha so that every `color-mix(… var(--color-void) N%,
      transparent)` in the codebase scales down to a light-appropriate shadow
      without a single call site changing. Dark's alpha is 1, so dark is
@@ -370,150 +334,32 @@
      no lightness headroom below its surfaces, whereas here the same weight
      reads as grime. */
   --color-void: rgb(9 16 30 / 0.5);
-  --color-muted: #4a5566; /* 6.5:1 — same ink:muted ratio as dark */
+  --color-muted: #59606b; /* 6.3:1 on a card */
 
-  /* Same teal family as #00ffcc (hue 171° vs 168°), dropped in lightness
-     because the original is 1.1:1 on a light page. 6.0:1 on a card. */
-  --color-accent: #00705f;
-  --color-accent-ink: #ffffff; /* black on #00705f is only 3.5:1 */
+  --color-accent: #007a66; /* 5.3:1 on a card */
+  --color-accent-ink: #ffffff;
   --color-danger: #c31435;
   --color-warn: #b3261e;
   --color-hot: #b06a00; /* 4.3:1 — a meter fill, so the 3:1 bar applies */
-  --color-purple: #6d4bff;
 
-  /* 1.25 was enough while chrome and page were near the same lightness — the
-     surfaces did some of the separating. Now that both are bright but distinct,
-     the hairline *between* two bright surfaces is where the edge would still be
-     lost, so the veils go up a step. */
   /* A chrome control is a well one step deeper than the surface it sits on, and
-     the dark theme reaches for the page to get that step. Light cannot: the two
-     are now far apart, so the same recipe sinks the rig and scene switchers to
-     nearly the page's own colour and the toolbar reads as a row of grey slabs.
-     Here the step is a light veil of ink into the chrome itself — measured from
-     what is actually behind the control, which is what the dark recipe is doing
-     too when its page and chrome sit close together. */
+     the dark theme reaches for the page to get that step. Light cannot: the
+     same recipe sinks the rig and scene switchers to nearly the page's own
+     colour and the toolbar reads as a row of grey slabs. Here the step is a
+     light veil of ink into the chrome itself — measured from what is actually
+     behind the control, which is what the dark recipe is doing too when its
+     page and chrome sit close together. */
   --chrome-control-bg: color-mix(in srgb, var(--color-ink) 5%, var(--color-chrome-solid));
-
-  --ink-k: 1.5;
-
-  /* Glow → elevation. A 24px coloured halo on a white page reads as dirt, not
-     as light, so the accent shadows become tight drop shadows and the text
-     halos go away entirely (there is no light-mode idiom for a coloured glow on
-     11px mono type — it only ever blurs it).
-     Keep in sync with the .module-tinted light block in ModuleCard.svelte,
-     which has to restate these against the module's own accent. */
-  --shadow-glow-accent:
-    0 1px 3px color-mix(in srgb, var(--color-accent) 45%, transparent),
-    0 3px 10px color-mix(in srgb, var(--color-accent) 22%, transparent);
-  --shadow-glow-accent-sm: 0 2px 8px color-mix(in srgb, var(--color-accent) 18%, transparent);
-  --shadow-glow-accent-lg: 0 8px 28px color-mix(in srgb, var(--color-accent) 16%, transparent);
-  --shadow-glow-accent-bar: 0 1px 4px color-mix(in srgb, var(--color-accent) 45%, transparent);
-  --text-shadow-glow-accent: none;
-  --text-shadow-glow-accent-sm: none;
-  --text-shadow-glow-ink: none;
-}
-
-/* ── Modern ──────────────────────────────────────────────────────────────
-   The second design, after the flat pick logo: colour is flat. No accent
-   glows, no coloured halos or washes, no gradient in a hue — the mint and the
-   module colours are solid fills and solid edges. Neutral depth stays exactly
-   as classic has it (drop shadows, the knob's dish, recessed wells, grey
-   fades), because that is light and shade, not colour.
-
-   Layered on top of whichever of dark and light is active, so each block
-   below sets only what differs: this one the shared flatness, the two after
-   it the palettes. data-style is stamped beside data-theme by the boot script
-   and by applyTheme (src/lib/theme.ts). Components restate their own modern
-   rules under :root[data-style='modern'], exactly as they do for light. */
-:root[data-style='modern'] {
-  --glow-k: 0;
-
-  /* A zero shadow rather than `none`: several call sites put these tokens in
-     a shadow list, where `none` would invalidate the whole declaration. */
-  --shadow-glow-accent: 0 0 0 transparent;
-  --shadow-glow-accent-sm: 0 0 0 transparent;
-  --shadow-glow-accent-lg: 0 0 0 transparent;
-  --shadow-glow-accent-bar: 0 0 0 transparent;
-  --text-shadow-glow-accent: none;
-  --text-shadow-glow-accent-sm: none;
-  --text-shadow-glow-ink: none;
-
-  /* The active segment (Edit, and the rig and scene beside it in edit mode) is
-     the logo itself: solid mint, dark label. */
-  --chrome-control-active-bg: var(--color-accent);
-  --chrome-control-active-border: var(--color-accent);
-  --chrome-control-active-text: var(--color-accent-ink);
-
-  /* ...and only Edit. The rig and scene beside it select neutrally in both
-     modes: three mint fills in a row read as one loud block, and the mode is
-     already said once, by the toggle. */
-  --switcher-edit-bg: var(--chrome-control-selected-bg);
-  --switcher-edit-border: var(--chrome-control-selected-border);
-  --switcher-edit-text: var(--color-ink);
-  --switcher-edit-caret: var(--chrome-control-text);
-  --switcher-edit-caret-hover-bg: var(--chrome-control-hover-bg);
-  --switcher-edit-mark: var(--color-ink);
-
-  /* The title band on dialogs (DialogShell): the logo's own two colours in
-     both themes, mint and near-black. */
-  --band-bg: #00ffcc;
-  --band-ink: #08090b;
-}
-
-/* Modern dark: neutral near-black rather than classic's blue-black, every
-   surface opaque, and the logo's mint as the one hue.
-
-   The surfaces are one ladder in OKLCH, a single cool grey (hue 258, chroma
-   rising slightly with lightness) stepped by even lightness: page 14.5,
-   chrome 19, card 23, menu 27, knob face 33, and wells 12.5, below the page.
-   The steps are even on purpose. With flat colour and no glows, lightness is
-   the only thing that tells a card from the drawer it sits in, or a menu from
-   the card under it, and the earlier values (+4.7, then +2.6, +2.6) made the
-   card read as the chrome and the menu read as the card. Re-derive the set
-   rather than nudging one value. */
-:root[data-style='modern'][data-theme='dark'] {
-  --color-space: #090a0d;
-  --color-chrome: #111418;
-  --color-chrome-solid: #111418;
-  --color-panel: #1a1d22;
-  --color-panel-solid: #1a1d22;
-  --color-menu: #23272c;
-  --color-knob: #31363d;
-  --color-well: #050709;
-  --color-field: #050709;
-  --color-scrim: rgb(4 5 6 / 0.78);
-
-  --color-muted: #a5abb5; /* 7.3:1 on a card, 6.5:1 on a menu */
-
-  --color-accent: #00ffcc; /* the logo's mint, exactly */
-  --color-danger: #ff3b5c;
-}
-
-/* Modern light: white surfaces on a pale page, ink near-black, and the mint
-   taken down to a teal dark enough to be text (5.3:1 on a card) — the logo's
-   colour itself is 1.1:1 on white and can only ever be a fill there. */
-:root[data-style='modern'][data-theme='light'] {
-  --color-space: #eef0f3;
-  --color-chrome: #f8f9fa;
-  --color-chrome-solid: #f8f9fa;
-  --color-panel: #ffffff;
-  --color-panel-solid: #ffffff;
-  --color-menu: #ffffff;
-  --color-knob: #e4e7ec;
-  --color-well: #e9ecf0;
-  --color-field: #ffffff;
-
-  --color-ink: #0b0d10;
-  --color-muted: #59606b; /* 6.3:1 on a card */
-
-  --color-accent: #007a66;
-  --color-accent-ink: #ffffff;
 
   /* A fill can still be the logo's own mint, with a dark label on it (15:1);
      only accent-coloured text needs the darker teal above. */
   --chrome-control-active-bg: #00ffcc;
   --chrome-control-active-border: #00ffcc;
   --chrome-control-active-text: var(--color-ink);
+
+  /* The hairline *between* two bright surfaces is where an edge is most easily
+     lost, so the veils go up a step. */
+  --ink-k: 1.5;
 }
 
 @layer base {
@@ -546,42 +392,10 @@
     user-select: text;
   }
 
+  /* The page is flat in both themes: no ambient wash. */
   body {
     background-color: var(--color-space);
-    background-image:
-      radial-gradient(
-        at 0% 0%,
-        color-mix(in srgb, var(--color-accent) 5%, transparent) 0px,
-        transparent 50%
-      ),
-      radial-gradient(
-        at 100% 100%,
-        color-mix(in srgb, var(--color-purple) 5%, transparent) 0px,
-        transparent 50%
-      );
     color: var(--color-ink);
-  }
-
-  /* Softer than dark's 5%/5%: a dark tint over a light page carries much
-     further, and the page is the one surface where the ambient wash must read
-     as light in the room rather than as a stain. */
-  :root[data-theme='light'] body {
-    background-image:
-      radial-gradient(
-        at 0% 0%,
-        color-mix(in srgb, var(--color-accent) 4%, transparent) 0px,
-        transparent 50%
-      ),
-      radial-gradient(
-        at 100% 100%,
-        color-mix(in srgb, var(--color-purple) 3%, transparent) 0px,
-        transparent 50%
-      );
-  }
-
-  /* Modern paints the page flat: no ambient wash in either theme. */
-  :root[data-style='modern'] body {
-    background-image: none;
   }
 
   ::-webkit-scrollbar {

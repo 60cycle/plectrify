@@ -259,7 +259,7 @@
   const tileClass = (active: boolean) => [
     'relative block w-full overflow-hidden rounded-[.3rem] border text-left outline-none focus-visible:ring-2 focus-visible:ring-accent',
     active
-      ? 'border-accent shadow-glow-accent-sm'
+      ? 'border-accent'
       : 'border-[color-mix(in_srgb,var(--color-ink)_12%,transparent)] hover:border-[color-mix(in_srgb,var(--color-ink)_35%,transparent)]',
   ];
   const captionClass =

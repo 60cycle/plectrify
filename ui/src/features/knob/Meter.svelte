@@ -40,7 +40,7 @@
     aria-valuemax="1"
   >
     <span
-      class="max-w-full overflow-hidden text-[10px] leading-none font-bold tracking-[.02em] text-ellipsis whitespace-nowrap text-accent [text-shadow:var(--shadow-glow-accent)]"
+      class="max-w-full overflow-hidden text-[10px] leading-none font-bold tracking-[.02em] text-ellipsis whitespace-nowrap text-accent"
       >{readout}</span
     >
     <span
@@ -51,7 +51,7 @@
       ]}
     >
       <span
-        class="absolute inset-y-0 bg-accent shadow-(--shadow-glow-accent) transition-[left,width] duration-80 ease-linear"
+        class="absolute inset-y-0 bg-accent transition-[left,width] duration-80 ease-linear"
         style="left: {bar.left}%; width: {bar.width}%"
       ></span>
     </span>

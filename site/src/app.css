@@ -51,7 +51,7 @@
   src: url('./lib/fonts/chakra-petch-latin-600-normal.woff2') format('woff2');
 }
 
-/* The palette is the app's Modern dark theme, token for token, and the names are kept
+/* The palette is the app's dark theme, token for token, and the names are kept
    identical on purpose: a component lifted from ui/ in either direction should
    need no renaming. Semantic, never named for the colour it happens to be:
    --color-ink is "whatever text and raised veils are made of".

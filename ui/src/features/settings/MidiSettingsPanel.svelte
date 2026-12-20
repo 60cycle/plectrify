@@ -237,7 +237,7 @@
       class={[
         'inline-flex h-[1.6rem] min-w-[7.5rem] cursor-pointer items-center justify-center rounded-[.35rem] border px-2 text-center font-medium transition-[color,border-color,background-color] duration-140 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
         armed
-          ? 'border-accent bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)] text-[.75rem] text-accent shadow-(--shadow-glow-accent-sm)'
+          ? 'border-accent bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)] text-[.75rem] text-accent'
           : bound
             ? 'border-[color-mix(in_srgb,var(--color-accent)_28%,transparent)] bg-[color-mix(in_srgb,var(--color-accent)_8%,transparent)] font-mono text-[.6875rem] text-accent group-hover:border-[color-mix(in_srgb,var(--color-danger)_55%,transparent)] group-hover:bg-[color-mix(in_srgb,var(--color-danger)_10%,transparent)] group-hover:text-danger'
             : 'border-transparent bg-transparent text-[.75rem] text-muted group-hover:border-[color-mix(in_srgb,var(--color-ink)_calc(18%*var(--ink-k)),transparent)] group-hover:text-ink',
@@ -329,10 +329,7 @@
   {#if !midiDevicesAvailable}
     <span class="truncate">From your DAW</span>
   {:else if devices.length > 0}
-    <span
-      class="size-[.4rem] flex-none rounded-full bg-accent shadow-[0_0_6px_color-mix(in_srgb,var(--color-accent)_calc(60%*var(--glow-k)),transparent)]"
-      aria-hidden="true"
-    ></span>
+    <span class="size-[.4rem] flex-none rounded-full bg-accent" aria-hidden="true"></span>
     <span class="truncate">{devices[0]}</span>
     {#if devices.length > 1}
       <span class="flex-none tabular-nums">+{devices.length - 1}</span>
@@ -374,9 +371,7 @@
         <div role="status" aria-label="Connected MIDI inputs">
           {#each devices as device (device)}
             <div class="flex items-start gap-2 px-[.6rem] py-[.3rem] text-[.8rem] text-ink/85">
-              <span
-                class="mt-[.4rem] size-1.5 flex-none rounded-full bg-accent shadow-[0_0_6px_color-mix(in_srgb,var(--color-accent)_calc(60%*var(--glow-k)),transparent)]"
-                aria-hidden="true"
+              <span class="mt-[.4rem] size-1.5 flex-none rounded-full bg-accent" aria-hidden="true"
               ></span>
               <span class="min-w-0 break-words">{device}</span>
             </div>

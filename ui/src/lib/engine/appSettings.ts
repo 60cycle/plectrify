@@ -6,7 +6,6 @@ import type {
   NeedlePrecision,
   StrobePrecision,
   ThemeName,
-  ThemeStyle,
   Tone3000Architecture,
   ToolId,
   TunerDisplayMode,
@@ -119,7 +118,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   activeRigId: '',
   lastSceneByRig: {},
   theme: 'dark',
-  themeStyle: 'modern',
   tunerDisplay: 'needle',
   tunerStrobePrecision: 2,
   tunerNeedlePrecision: 2,
@@ -167,11 +165,6 @@ export const TOOL_IDS: readonly ToolId[] = Object.keys(TOOL_ID_SET) as ToolId[];
     leaving the UI unstyled. */
 function themeName(value: unknown): ThemeName {
   return value === 'light' || value === 'dark' ? value : DEFAULT_APP_SETTINGS.theme;
-}
-
-/** Guard the style union, same shape as themeName. */
-function themeStyle(value: unknown, fallback: ThemeStyle): ThemeStyle {
-  return value === 'classic' || value === 'modern' ? value : fallback;
 }
 
 /** Guard the tuner-readout union, same shape as themeName. Falls back to the
@@ -450,13 +443,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     activeRigId: typeof candidate?.activeRigId === 'string' ? candidate.activeRigId : '',
     lastSceneByRig: sceneMap(candidate?.lastSceneByRig),
     theme: themeName(candidate?.theme),
-    // Modern is what a fresh installation starts in, but a settings object
-    // without a style was written before styles existed, and keeps classic,
-    // the look it was using — the starterInstallAttempted reading below.
-    themeStyle: themeStyle(
-      candidate?.themeStyle,
-      isSettingsObject(value) ? 'classic' : DEFAULT_APP_SETTINGS.themeStyle,
-    ),
     tunerDisplay: tunerDisplayMode(candidate?.tunerDisplay),
     tunerStrobePrecision: strobePrecision(candidate?.tunerStrobePrecision),
     tunerNeedlePrecision: needlePrecision(candidate?.tunerNeedlePrecision),

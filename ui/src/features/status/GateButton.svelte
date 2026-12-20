@@ -43,7 +43,7 @@
       'bg-[color-mix(in_srgb,var(--color-ink)_calc(12%*var(--ink-k)),transparent)] text-[color-mix(in_srgb,var(--color-ink)_55%,transparent)] hover:bg-[color-mix(in_srgb,var(--color-ink)_calc(18%*var(--ink-k)),transparent)]',
     enabled &&
       !closed &&
-      'bg-accent text-accent-ink shadow-(--shadow-glow-accent-bar) hover:bg-[color:color-mix(in_srgb,var(--color-accent)_85%,var(--color-ink))]',
+      'bg-accent text-accent-ink hover:bg-[color:color-mix(in_srgb,var(--color-accent)_85%,var(--color-ink))]',
     closed &&
       'bg-[color:color-mix(in_srgb,var(--color-accent)_22%,transparent)] text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-accent)_45%,transparent)] hover:bg-[color:color-mix(in_srgb,var(--color-accent)_30%,transparent)]',
   )}

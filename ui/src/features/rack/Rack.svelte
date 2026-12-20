@@ -2687,27 +2687,12 @@
      push the start of the chain outside the scrollable range. */
   .rack-flow {
     --route-color: var(--color-accent);
-    --route-glow-color: color-mix(
-      in srgb,
-      var(--color-accent) calc(30% * var(--glow-k)),
-      transparent
-    );
-    /* One radius for every route. `box-shadow` and `drop-shadow` share the same
-       blur convention, so the CSS lines and the SVG fans previously spreading
-       the same colour over 9px and 4px made the fans read as the brighter of
-       the two where they meet — the halo differed, not the line. */
-    --route-glow-blur: 9px;
     /* A muted route is dimmed by colour, never by `opacity`. Routes overlap in
        several places — the two fans meet at a lane's line, and the add-lane stem
        laps over the last lane on purpose — and translucent strokes visibly
        double up wherever they do. Mixing toward the page they sit on looks the
        same on screen without the seams. */
     --route-muted-color: color-mix(in srgb, var(--color-accent) 22%, var(--color-space));
-    --route-muted-glow-color: color-mix(
-      in srgb,
-      var(--color-accent) calc(7% * var(--glow-k)),
-      transparent
-    );
     /* One spacing for the whole chain — the serial row, the lane rows, and
        the module-entry wrappers reproduce it, and moduleReveal collapses it. */
     --rack-gap: 1.5rem;
@@ -2737,7 +2722,6 @@
     top: var(--route-trunk-top, calc(50% - var(--route-thickness) / 2));
     height: var(--route-thickness);
     background: var(--route-color);
-    box-shadow: 0 0 var(--route-glow-blur) var(--route-glow-color);
     /* Measured in the script: one transparent stop per split group, cutting the
        trunk out where that group's lanes take over. */
     mask-image: var(--trunk-mask, none);
@@ -2795,7 +2779,6 @@
     top: var(--lane-line-top, calc(50% - var(--route-thickness) / 2));
     height: var(--route-thickness);
     background: var(--route-color);
-    box-shadow: 0 0 var(--route-glow-blur) var(--route-glow-color);
     pointer-events: none;
     transition:
       background 0.2s ease,
@@ -2842,18 +2825,13 @@
        device pixel. Joins stay round for the elbows. */
     stroke-linecap: butt;
     stroke-linejoin: round;
-    filter: drop-shadow(0 0 var(--route-glow-blur) var(--route-glow-color));
-    transition:
-      stroke 0.2s ease,
-      filter 0.2s ease;
+    transition: stroke 0.2s ease;
   }
   .lane-row.route-inactive::before {
     background: var(--route-muted-color);
-    box-shadow: 0 0 var(--route-glow-blur) var(--route-muted-glow-color);
   }
   .route-fan path.route-inactive {
     stroke: var(--route-muted-color);
-    filter: drop-shadow(0 0 var(--route-glow-blur) var(--route-muted-glow-color));
   }
   /* An insert gap's standing drop target. Mounted whenever edit mode is on,
      but *painted* only while a drag is in flight (`.drop-zone-idle` hides the
@@ -2904,8 +2882,6 @@
     border-radius: 0.6rem;
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 22%, var(--color-menu));
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(25% * var(--glow-k)), transparent);
   }
   /* Unpainted in two cases: no drag in flight, and a zone this drag cannot
      land on (a moved module's own two gaps, where the drop would be a no-op).
@@ -3025,17 +3001,15 @@
     pointer-events: none;
   }
   /* One plug: a length of cable and the head. The cable is the trunk carried on
-     — same colour, thickness and glow — and the head is stroked at the same
-     thickness, so the line never changes weight on its way into the plug. The
-     glow is a drop-shadow over both, the convention the trunk's box-shadow
-     shares (see --route-glow-blur). Animated by width, not transform: the
-     cable's outer end stays pinned to where the trunk was cut. */
+     — same colour and thickness — and the head is stroked at the same
+     thickness, so the line never changes weight on its way into the plug.
+     Animated by width, not transform: the cable's outer end stays pinned to
+     where the trunk was cut. */
   .jack {
     display: flex;
     align-items: center;
     width: calc(50% - var(--jack-gap) / 2);
     height: 100%;
-    filter: drop-shadow(0 0 var(--route-glow-blur) var(--route-glow-color));
     transition: width 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
   }
   .jack-out {
@@ -3082,8 +3056,6 @@
     margin: -3px;
     border-radius: 50%;
     background: var(--color-accent);
-    box-shadow: 0 0 14px 5px
-      color-mix(in srgb, var(--color-accent) calc(45% * var(--glow-k)), transparent);
     opacity: 0;
     transition: opacity 0.15s ease;
   }
@@ -3148,8 +3120,6 @@
     background: color-mix(in srgb, var(--color-space) 62%, transparent);
     -webkit-backdrop-filter: saturate(0);
     backdrop-filter: saturate(0);
-    box-shadow: 0 -8px 22px
-      color-mix(in srgb, var(--color-danger) calc(35% * var(--glow-k)), transparent);
   }
   /* Straddles the top edge. `top: -1px` centres it on the 2px border, which
      sits outside the padding box `top` is measured from. */
@@ -3201,7 +3171,6 @@
     border-left: var(--route-thickness) solid var(--route-muted-color);
     border-bottom: var(--route-thickness) solid var(--route-muted-color);
     border-bottom-left-radius: 10px;
-    box-shadow: -3px 3px 7px var(--route-muted-glow-color);
     pointer-events: none;
   }
 </style>

@@ -10,7 +10,7 @@
    * it is open.
    *
    * The summary is the point. Closed, the panel reads as a list of answers
-   * ("Modern dark", "3 hidden", "1 min ago"), so most visits end at the list,
+   * ("Dark", "3 hidden", "1 min ago"), so most visits end at the list,
    * and the one group someone came to change opens in place without the rest
    * of the panel moving away from them. Which group is open is the panel's
    * business (one at a time), so this only reports the click.

@@ -38,11 +38,12 @@
     bundlePendingIds,
     describeInstallError,
     groupByCategory,
-    isInstallable,
-    isUpdatable,
+    pendingDownloadBytes,
+    pendingInstallIds,
     queueInstallRows,
     reduceInstallProgress,
     resolveInstallIds,
+    runProgress,
     settleInstallRun,
     type CatalogueBundle,
     type CatalogueLink,
@@ -241,19 +242,18 @@
     engine.uninstallPackages(unitInstalledIds(unit));
   }
 
-  /** Everything a row would offer a button for on this platform: missing
-      packages and outdated ones. Never an unlisted one, which the catalogue no
-      longer carries. */
-  const installAllIds = $derived(
-    catalogue.items
-      .filter((item) => !item.unlisted && (isInstallable(item) || isUpdatable(item)))
-      .map((item) => item.id),
-  );
-  const installAllBytes = $derived(
-    catalogue.items
-      .filter((item) => installAllIds.includes(item.id))
-      .reduce((sum, item) => sum + item.downloadBytes, 0),
-  );
+  /** Everything a row would offer a button for on this platform. */
+  const installAllIds = $derived(pendingInstallIds(catalogue, run));
+  const installAllBytes = $derived(pendingDownloadBytes(catalogue, run));
+  /** What the last Install all covers, dependencies included, so the button's
+      own place can say how it is going: the rows it marks may all be in
+      closed sections. */
+  let installAllRun = $state<string[]>([]);
+  const installAllProgress = $derived(runProgress(installAllRun, run));
+  function installAll(): void {
+    installAllRun = resolveInstallIds(installAllIds, catalogue.items);
+    install(installAllIds);
+  }
 
   let confirmingRemoveAll = $state(false);
   function removeAll(): void {
@@ -907,7 +907,42 @@
         </p>
       {/if}
 
-      {#if installAllIds.length > 0 || installedCount > 0}
+      {#if installAllProgress.active}
+        <!-- Install all's progress, where it was clicked: the rows it is
+             working through may all be in closed sections. -->
+        {@const p = installAllProgress}
+        {@const current = catalogue.items.find((item) => item.id === p.current)}
+        <div class="flex flex-col gap-[.3rem] px-[.6rem] pt-[.2rem]" role="status">
+          <div class="flex items-center gap-2">
+            <span class="min-w-0 flex-1 truncate text-[.7rem] text-muted">
+              Installing {Math.min(p.done + 1, p.total)} of {p.total}{current
+                ? ` · ${current.name}`
+                : ''}
+            </span>
+            <IconButton
+              label="Cancel the install"
+              tip="Cancel"
+              tipPlacement="left"
+              tone="warn"
+              onclick={() => engine.cancelInstall()}
+            >
+              <XIcon size={13} />
+            </IconButton>
+          </div>
+          <div class="h-0.75 overflow-hidden rounded-full bg-control-on">
+            <div
+              class="h-full bg-accent transition-[width] duration-200"
+              style:width="{Math.round(p.fraction * 100)}%"
+            ></div>
+          </div>
+        </div>
+      {:else if installAllIds.length > 0 || installedCount > 0}
+        {#if installAllProgress.failed > 0}
+          <p class="m-0 px-[.6rem] pt-[.2rem] text-[.7rem] leading-[1.35] text-warn">
+            {installAllProgress.failed} of {installAllProgress.total} could not be installed — their rows
+            say why.
+          </p>
+        {/if}
         <div class="flex flex-wrap items-center gap-1 px-[.6rem] pt-[.2rem]">
           {#if confirmingRemoveAll}
             <InlineConfirmRow
@@ -928,7 +963,7 @@
                 disabled={catalogue.busy}
                 tip={installAllBytes > 0 ? `~${formatBytes(installAllBytes)}` : undefined}
                 tipPlacement="top"
-                onclick={() => install(installAllIds)}
+                onclick={installAll}
               >
                 <DownloadSimpleIcon size={13} aria-hidden="true" />
                 Install all

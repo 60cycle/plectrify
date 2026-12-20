@@ -15,12 +15,14 @@ import {
   reduceInstallProgress,
   resolveInstallIds,
   settleInstallRun,
+  runProgress,
   stageForItem,
   type CataloguePackage,
   type CatalogueLink,
   type CatalogueBundle,
   type InstallProgress,
   type InstallRunState,
+  type InstallStage,
   type CatalogueState,
 } from './catalogue';
 
@@ -655,5 +657,40 @@ describe('bundlePendingBytes over the unified list', () => {
     };
 
     expect(bundlePendingBytes(bundle, s, {})).toBe(350);
+  });
+});
+
+describe('runProgress', () => {
+  const row = (stage: InstallStage, received = 0, total = 0) => ({ stage, received, total });
+
+  it('counts a run from queued to settled', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    expect(
+      runProgress(ids, { a: row('queued'), b: row('queued'), c: row('queued'), d: row('queued') }),
+    ).toEqual({
+      total: 4,
+      done: 0,
+      failed: 0,
+      current: undefined,
+      fraction: 0,
+      active: true,
+    });
+    const mid = runProgress(ids, {
+      a: row('installed'),
+      b: row('downloading', 50, 100),
+      c: row('queued'),
+      d: row('queued'),
+    });
+    expect(mid).toMatchObject({ done: 1, current: 'b', active: true });
+    expect(mid.fraction).toBeCloseTo(1.5 / 4);
+  });
+
+  it('treats a settled row as done and keeps failures counted', () => {
+    expect(runProgress(['a', 'b'], { b: row('failed') })).toMatchObject({
+      done: 2,
+      failed: 1,
+      fraction: 1,
+      active: false,
+    });
   });
 });

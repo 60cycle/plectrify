@@ -376,6 +376,59 @@ export function settleInstallRun(state: InstallRunState): InstallRunState {
   return next;
 }
 
+/** Where a run over several packages stands, for one line of feedback beside
+ *  the button that started it (Install all): the rows themselves may all sit
+ *  in closed sections. `ids` is what the run covers, dependencies included.
+ *  A package no longer in `run` has finished: settling drops finished rows. */
+export interface RunProgress {
+  total: number;
+  /** Finished, failed or not. */
+  done: number;
+  failed: number;
+  /** The package being worked on now, if any is past the queue. */
+  current?: string;
+  /** 0..1 over the whole run, counting the current download's share. */
+  fraction: number;
+  /** Something is still queued or working. */
+  active: boolean;
+}
+
+const WORKING: readonly InstallStage[] = [
+  'queued',
+  'downloading',
+  'verifying',
+  'extracting',
+  'installing',
+];
+
+export function runProgress(ids: readonly string[], run: InstallRunState): RunProgress {
+  let done = 0;
+  let failed = 0;
+  let current: string | undefined;
+  let partial = 0;
+  for (const id of ids) {
+    const row = run[id];
+    if (!row || !WORKING.includes(row.stage)) {
+      done++;
+      if (row?.stage === 'failed') failed++;
+      continue;
+    }
+    if (row.stage === 'queued') continue;
+    current ??= id;
+    partial +=
+      row.stage === 'downloading' ? (row.total > 0 ? Math.min(1, row.received / row.total) : 0) : 1;
+  }
+  const total = ids.length;
+  return {
+    total,
+    done,
+    failed,
+    current,
+    fraction: total === 0 ? 1 : Math.min(1, (done + partial) / total),
+    active: done < total,
+  };
+}
+
 /** The stage to render for a package: the live one while a run is in flight,
  *  otherwise what disk says. */
 export function stageForItem(item: CataloguePackage, run: InstallRunState): InstallStage {

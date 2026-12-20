@@ -1854,7 +1854,8 @@
                 levelPeak={autoLevel.levels[m.id]?.peak ?? 0}
                 clipped={autoLevel.clipped.has(m.id)}
                 trimAuto={autoLevel.autoTrimmed.has(m.id)}
-                levelBarAlways={appSettings.moduleLevelBars}
+                levelBarAlways={appSettings.moduleLevelBars || autoLevel.levelsShown}
+                levelChange={autoLevel.changes[m.id] ?? null}
                 onSetTrim={(db) => autoLevel.setTrim(m.id, db)}
                 onClearClip={() => autoLevel.clearClip(m.id)}
                 patchSections={patchSectionsByPlugin.get(pluginIdentityKey(m.name, m.format)) ?? []}

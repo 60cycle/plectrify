@@ -42,6 +42,9 @@ export interface AutoLevelResult {
 
 /** How long the toast stays up on its own. */
 const RESULT_SHOWN_MS = 8000;
+/** How long the cards keep their level bars up after a levelling, with the
+    modules it changed highlighted: long enough to see what moved. */
+const CHANGES_SHOWN_MS = 3000;
 /** How long the LIMIT pill holds after the limiter last acted: a pill that
     flickered at the status rate could not be read. */
 const LIMIT_HOLD_MS = 1000;
@@ -82,6 +85,18 @@ export class AutoLevelController {
   readonly autoTrimmed = new SvelteSet<string>();
   /** The limiter's deepest reduction in the last hold window, or 0. */
   limitingDb = $state(0);
+  /** What the last levelling (or its Undo) did to each module it changed, in
+      dB, for a few seconds after — the cards highlight those modules. */
+  changes = $state.raw<Record<string, number>>({});
+  /** Set for the same few seconds, changes or not. */
+  private holding = $state(false);
+
+  /** Whether every card shows its level bar right now: while a capture
+      listens, so the player sees what is being measured, and for a moment
+      after one is applied, so they see what changed. */
+  get levelsShown(): boolean {
+    return this.phase === 'listening' || this.holding;
+  }
 
   private key: string | null = null;
   private reason: Reason = 'auto';
@@ -89,6 +104,7 @@ export class AutoLevelController {
   private armedAt = 0;
   private lastLimitAt = 0;
   private resultTimer: ReturnType<typeof setTimeout> | undefined;
+  private changesTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly engine: EngineBridge,
@@ -105,6 +121,7 @@ export class AutoLevelController {
     return () => {
       off();
       clearTimeout(this.resultTimer);
+      clearTimeout(this.changesTimer);
       if (this.phase === 'listening') this.engine.stopLevelCapture();
     };
   }
@@ -190,6 +207,7 @@ export class AutoLevelController {
     this.dismiss();
     if (result.key !== this.key) return;
     this.engine.setModuleTrims(result.trims.map((t) => ({ id: t.id, trimDb: t.fromDb })));
+    this.showChanges(result.trims.map((t) => ({ id: t.id, fromDb: t.toDb, toDb: t.fromDb })));
     for (const t of result.trims) this.autoTrimmed.delete(t.id);
     if (result.output) this.engine.setStatus({ outputGainDb: result.output.fromDb });
   }
@@ -208,6 +226,19 @@ export class AutoLevelController {
 
   clearClip(id: string): void {
     this.clipped.delete(id);
+  }
+
+  /** Highlights the modules a levelling moved, then lets the bars go. A pass
+      that moved nothing still holds the bars up for the moment, so a LEVEL
+      press always ends on something to look at. */
+  private showChanges(trims: readonly AutoLevelChange[]): void {
+    clearTimeout(this.changesTimer);
+    this.changes = Object.fromEntries(trims.map((t) => [t.id, t.toDb - t.fromDb]));
+    this.holding = true;
+    this.changesTimer = setTimeout(() => {
+      this.changes = {};
+      this.holding = false;
+    }, CHANGES_SHOWN_MS);
   }
 
   private listen(reason: Reason): void {
@@ -249,6 +280,7 @@ export class AutoLevelController {
       this.autoTrimmed.add(t.id);
       this.clipped.delete(t.id);
     }
+    this.showChanges(plan.trims);
     if (plan.outputGainDb !== null) this.engine.setStatus({ outputGainDb: plan.outputGainDb });
 
     const changed = plan.trims.length > 0 || plan.outputGainDb !== null;

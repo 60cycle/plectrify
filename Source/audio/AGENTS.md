@@ -104,7 +104,10 @@ Both then aim the output gain at one fixed playing level (−23 dBFS RMS)
 without pushing the loudest peak more than 2 dB into the limiter, apply
 everything in one `setModuleTrims` and offer one Undo. A module's level bar
 shows on hover, held open by its CLIP badge or a drag, or on every card at
-once (`AppSettings.moduleLevelBars`, off by default).
+once (`AppSettings.moduleLevelBars`, off by default). Every card shows its bar
+while a capture listens and for 3 s after one is applied (`levelsShown`), and
+each module it moved is highlighted with the change in a chip while the
+marker glides to its new place (`changes`); Undo does the same in reverse.
 
 Those two switches are auto level's only preferences, and they live in the
 LEVEL pill's hover slideout (`LevelPanel`, built like the mute's), not in

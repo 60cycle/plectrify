@@ -19,6 +19,10 @@
     trimDb: number;
     /** The trim was set by auto level, not by hand. */
     auto: boolean;
+    /** Slide the trim marker to a new value rather than jump: auto level just
+        moved it, and the movement is what shows the change. Never during a
+        drag, which must follow the pointer exactly. */
+    glide?: boolean;
     /** The module is off: its trim waits, and the meter shows what passes. */
     bypassed: boolean;
     onSetTrim: (db: number) => void;
@@ -27,7 +31,15 @@
     onDraggingChange?: (dragging: boolean) => void;
   }
 
-  let { peak, trimDb, auto, bypassed, onSetTrim, onDraggingChange }: Props = $props();
+  let {
+    peak,
+    trimDb,
+    auto,
+    glide = false,
+    bypassed,
+    onSetTrim,
+    onDraggingChange,
+  }: Props = $props();
 
   const STEP_DB = 0.5;
   const span = MAX_TRIM_DB - MIN_TRIM_DB;
@@ -128,6 +140,7 @@
     <span
       class={cn(
         'pointer-events-none absolute top-1/2 left-(--trim) z-[1] h-[.75rem] w-[.14rem] -translate-1/2 rounded-full bg-ink',
+        glide && 'bg-accent [transition:left_450ms_ease-out] motion-reduce:[transition:none]',
         bypassed && 'opacity-40',
       )}
       aria-hidden="true"

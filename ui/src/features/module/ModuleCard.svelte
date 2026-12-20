@@ -42,6 +42,7 @@
   import LookPicker from './LookPicker.svelte';
   import ModuleGlyph from '../../lib/components/icons/ModuleGlyph.svelte';
   import { describeTrigger } from '../../lib/engine/midi';
+  import { formatTrimDb } from '../../lib/engine/autoLevel';
   import Knob from '../knob/Knob.svelte';
   import Switch from '../knob/Switch.svelte';
   import Meter from '../knob/Meter.svelte';
@@ -117,6 +118,9 @@
     trimAuto?: boolean;
     /** Show the level bar at all times, not only on hover (the LEVEL pill’s slideout). */
     levelBarAlways?: boolean;
+    /** How far auto level just moved this module's trim, in dB, while the
+        change is being shown; null otherwise. Highlights the bar. */
+    levelChange?: number | null;
     onSetTrim?: (db: number) => void;
     onClearClip?: () => void;
     /** Saved patches available for this module's plugin, grouped and ordered
@@ -222,6 +226,7 @@
     clipped = false,
     trimAuto = false,
     levelBarAlways = false,
+    levelChange = null,
     onSetTrim,
     onClearClip,
     patchSections,
@@ -1355,12 +1360,18 @@
       class={[
         'module-level',
         (levelBarAlways || levelPinned || levelDragging) && 'module-level-shown',
+        levelChange !== null && 'module-level-changed',
       ]}
     >
+      {#if levelChange !== null}
+        <!-- What auto level just did here, for as long as it is being shown. -->
+        <span class="module-level-delta">{formatTrimDb(levelChange)} dB</span>
+      {/if}
       <ModuleLevelBar
         peak={levelPeak}
         trimDb={module.trimDb ?? 0}
         auto={trimAuto}
+        glide={levelChange !== null}
         bypassed={module.bypassed}
         onSetTrim={(db) => onSetTrim?.(db)}
         onDraggingChange={(dragging) => (levelDragging = dragging)}
@@ -1880,6 +1891,43 @@
      card or the route beside it. */
   .module-panel:hover {
     z-index: 40;
+  }
+  /* A trim auto level just moved: an accent outline that fades, and the change
+     in a chip on the bar's top edge. Reduced motion keeps the outline still. */
+  .module-level-changed {
+    border-color: var(--color-accent);
+    animation: module-level-flash 3s ease-out forwards;
+  }
+  @keyframes module-level-flash {
+    0%,
+    40% {
+      box-shadow:
+        0 0 0 1px var(--color-accent),
+        0 0 14px color-mix(in srgb, var(--color-accent) 45%, transparent);
+    }
+    100% {
+      box-shadow: 0 8px 20px color-mix(in srgb, var(--color-void) 55%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .module-level-changed {
+      animation: none;
+      box-shadow: 0 0 0 1px var(--color-accent);
+    }
+  }
+  .module-level-delta {
+    position: absolute;
+    top: 0;
+    right: 0.55rem;
+    transform: translateY(-55%);
+    padding: 0.05rem 0.3rem;
+    border-radius: 0.2rem;
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    white-space: nowrap;
   }
   :global(.module-resizing) .module-level {
     opacity: 0;

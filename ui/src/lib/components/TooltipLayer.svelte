@@ -101,7 +101,7 @@
 {#if active !== null}
   <div
     role="tooltip"
-    class="tooltip pointer-events-none fixed z-[100] max-w-72 scale-[.96] rounded-control-sm border border-accent bg-menu px-[.6rem] py-[.3rem] text-center text-[length:var(--ctl-text)] leading-[1.35] font-semibold tracking-[.01em] text-balance text-ink opacity-0 shadow-[0_6px_18px_color-mix(in_srgb,var(--color-void)_70%,transparent),var(--shadow-glow-accent-sm)] [--arrow-x:50%] [--arrow-y:50%] [transition:opacity_110ms_ease,scale_110ms_ease] motion-reduce:scale-100 motion-reduce:transition-none [&.ready]:scale-100 [&.ready]:opacity-100"
+    class="tooltip pointer-events-none fixed z-[100] max-w-72 scale-[.96] rounded-control-sm border border-accent bg-menu px-[.6rem] py-[.3rem] text-center text-[length:var(--ctl-text)] leading-[1.35] font-semibold tracking-[.01em] text-balance text-ink opacity-0 shadow-[0_6px_18px_color-mix(in_srgb,var(--color-void)_70%,transparent)] [--arrow-x:50%] [--arrow-y:50%] [transition:opacity_110ms_ease,scale_110ms_ease] motion-reduce:scale-100 motion-reduce:transition-none [&.ready]:scale-100 [&.ready]:opacity-100"
     {@attach place(active)}
   >
     {#if active.image}

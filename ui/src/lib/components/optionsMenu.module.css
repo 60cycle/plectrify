@@ -101,22 +101,16 @@ button.setting:not([aria-disabled='true']):hover {
   width: 24px;
   padding: 0;
 }
-/* Listening for a MIDI press: the learn button pulses in accent, as every
-   other armed learn in the rack does. */
+/* Listening for a MIDI press: the learn button pulses in accent, with the
+   shared learn-pulse ring (app.css) every other armed learn in the rack uses. */
 .settingBtnArmed {
   border-color: var(--color-accent);
   color: var(--color-accent);
-  animation: settings-learn-pulse 1.2s ease-in-out infinite;
+  animation: learn-pulse 1.2s ease-in-out infinite;
 }
 .settingBtnArmed:enabled:hover {
   border-color: var(--color-accent);
   color: var(--color-accent);
-}
-@keyframes settings-learn-pulse {
-  50% {
-    box-shadow: 0 0 10px
-      color-mix(in srgb, var(--color-accent) calc(50% * var(--glow-k)), transparent);
-  }
 }
 
 /* The on/off switch, drawn inside a row whose button carries role="switch". */

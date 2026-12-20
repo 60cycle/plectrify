@@ -17,7 +17,6 @@ describe('normalizeAppSettings', () => {
       ...DEFAULT_APP_SETTINGS,
       starterInstallAttempted: true,
       setupCompleted: true,
-      themeStyle: 'classic',
     };
     expect(normalizeAppSettings(null)).toEqual(DEFAULT_APP_SETTINGS);
     expect(normalizeAppSettings({})).toEqual(settled);
@@ -275,17 +274,6 @@ describe('normalizeAppSettings', () => {
     expect(normalizeAppSettings({ tone3000Architecture: '' }).tone3000Architecture).toBe('2');
     expect(normalizeAppSettings({ tone3000Architecture: 'legacy' }).tone3000Architecture).toBe('2');
     expect(normalizeAppSettings({ tone3000Architecture: 1 }).tone3000Architecture).toBe('2');
-  });
-
-  it('keeps a known theme style and reads anything else as classic', () => {
-    expect(normalizeAppSettings({ themeStyle: 'modern' }).themeStyle).toBe('modern');
-    expect(normalizeAppSettings({ themeStyle: 'classic' }).themeStyle).toBe('classic');
-    expect(normalizeAppSettings({ themeStyle: 'flat' }).themeStyle).toBe('classic');
-    // A settings file from before styles existed keeps the look it had.
-    expect(normalizeAppSettings({ theme: 'light' }).themeStyle).toBe('classic');
-    // A fresh installation starts modern.
-    expect(DEFAULT_APP_SETTINGS.themeStyle).toBe('modern');
-    expect(normalizeAppSettings(null).themeStyle).toBe('modern');
   });
 
   it('keeps a known theme and falls back to dark for anything else', () => {

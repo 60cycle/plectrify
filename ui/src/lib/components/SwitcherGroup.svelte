@@ -16,9 +16,9 @@
    * management menu (the `menu` snippet) in edit mode — where the caret is
    * always present, because the menu is the only home of rename/delete/new.
    * That difference is visible on the button itself: edit mode swaps the
-   * caret for the "more actions" ellipsis (accent-coloured in classic, see
-   * --switcher-edit-caret), so a caret that was already on screen for
-   * overflow still announces that it now holds the management actions too.
+   * caret for the "more actions" ellipsis (see --switcher-edit-caret), so a
+   * caret that was already on screen for overflow still announces that it now
+   * holds the management actions too.
    *
    * The group sizes itself to its fitted content so neighbouring toolbar
    * controls pack tightly against it. It cannot measure the space it may
@@ -222,9 +222,8 @@
   const segmentClass =
     'inline-flex h-full cursor-pointer items-center justify-center rounded-control-sm border-0 bg-transparent px-[.85rem] text-[.8rem] font-semibold text-[color:var(--chrome-control-text)] [transition:background-color_140ms_ease,color_140ms_ease,box-shadow_140ms_ease] hover:bg-[var(--chrome-control-hover-bg)] hover:text-ink focus-visible:[outline:var(--focus-ring)] focus-visible:[outline-offset:var(--focus-out)]';
   // The selected segment is neutral in perform mode. In edit mode it wears
-  // the --switcher-edit-* skin (app.css): accent in classic, so "what mode am
-  // I in" reads the same across the toolbar, and still neutral in modern,
-  // where the Edit segment is the one mint fill on the bar.
+  // the --switcher-edit-* skin (app.css), still neutral, since the Edit
+  // segment is the one mint fill on the bar.
   const selectedClass = $derived(
     editMode
       ? 'aria-pressed:bg-[var(--switcher-edit-bg)] aria-pressed:text-[color:var(--switcher-edit-text)] aria-pressed:shadow-[inset_0_0_0_1px_var(--switcher-edit-border)]'
@@ -280,7 +279,7 @@
         {/if}
         {#if isActive && dirty}
           <span
-            class="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-accent shadow-glow-accent-sm"
+            class="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-accent"
             aria-hidden="true"
           ></span>
         {/if}

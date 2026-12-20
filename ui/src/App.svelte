@@ -384,7 +384,7 @@
   // later change. <html> rather than the app's own root div because <body>
   // paints the page and the resize handles and tooltips render outside it.
   // Effect: writes the document root and localStorage, outside this tree.
-  $effect(() => applyTheme(appSettings.theme, appSettings.themeStyle));
+  $effect(() => applyTheme(appSettings.theme));
 
   // Auto Standby's activity ping. The engine can only see the guitar input, so
   // silent interaction — editing a rig, reading the manual with the window

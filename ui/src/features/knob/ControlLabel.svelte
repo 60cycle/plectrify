@@ -41,9 +41,8 @@
      wraps only between words — breaking a word only when it is longer than
      that whole line. With 1px tracking, padding and `overflow-wrap: anywhere`,
      "THRESHOLD" and "PRESENCE" broke mid-word ("THRESHO / LD") on every card
-     that had one (#102). That fitted a word up to "RESONANCE" in the cell the
-     classic theme draws, but not in a narrower one, where "THRESHOLD" broke
-     again. So the size also shrinks, below its usual .65rem and only as far
+     that had one (#102). That fitted a word up to "RESONANCE" in a wide
+     cell, but not in a narrower one, where "THRESHOLD" broke again. So the size also shrinks, below its usual .65rem and only as far
      as it must, until the longest word fits the line: the wrapper is a size
      container, and a bold uppercase character is taken as 0.78em wide with
      its tracking. Breaking inside a word stays only as the last resort. -->
@@ -51,7 +50,7 @@
   <!-- Focus + select the text as soon as the input mounts. -->
   <textarea
     {@attach (el) => el.select()}
-    class="-mx-1 block field-sizing-content w-[calc(100%+0.5rem)] resize-none overflow-hidden rounded-sm border border-accent bg-[color-mix(in_srgb,var(--color-void)_90%,transparent)] px-0 py-px text-center font-[inherit] text-[.65rem] leading-[1.4] font-bold tracking-[0.4px] [overflow-wrap:break-word] text-ink uppercase shadow-[0_0_8px_color-mix(in_srgb,var(--color-accent)_calc(30%*var(--glow-k)),transparent)] outline-none [html[data-theme='light']_&]:bg-menu"
+    class="-mx-1 block field-sizing-content w-[calc(100%+0.5rem)] resize-none overflow-hidden rounded-sm border border-accent bg-[color-mix(in_srgb,var(--color-void)_90%,transparent)] px-0 py-px text-center font-[inherit] text-[.65rem] leading-[1.4] font-bold tracking-[0.4px] [overflow-wrap:break-word] text-ink uppercase outline-none [html[data-theme='light']_&]:bg-menu"
     rows="1"
     value={draft}
     oninput={(e) => (draft = e.currentTarget.value)}

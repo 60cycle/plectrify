@@ -11,34 +11,28 @@
     below is called there except getWindowBackgroundColour(), which still paints
     the frame behind the web view.
 
-    The chrome follows the web UI's theme, both of its settings: dark or light,
-    and the classic or modern style. The UI pushes `setWindowTheme` over the
-    bridge whenever the user switches, and the window forwards it to setTheme().
-    All four palettes mirror the CSS tokens in ui/src/app.css.
+    The chrome follows the web UI's theme, dark or light. The UI pushes
+    `setWindowTheme` over the bridge whenever the user switches, and the window
+    forwards it to setTheme(). Both palettes mirror the CSS tokens in
+    ui/src/app.css.
 */
 class WindowLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    /** The page's two theme settings, as the chrome needs them. */
+    /** The page's theme setting, as the chrome needs it. */
     struct Theme
     {
         bool light = false;
-        bool modern = true;
 
-        bool operator== (const Theme& other) const noexcept
-        {
-            return light == other.light && modern == other.modern;
-        }
+        bool operator== (const Theme& other) const noexcept { return light == other.light; }
         bool operator!= (const Theme& other) const noexcept { return ! operator== (other); }
 
-        /** Reads a `setWindowTheme` payload: `{ theme, style }`. A payload with
-            no style keeps classic, the only look the chrome had before. */
+        /** Reads a `setWindowTheme` payload: `{ theme }`. */
         static Theme fromPayload (const juce::var& payload);
 
         /** The theme the page will paint, read from its settings.json before
             the page has loaded, so the first frame of chrome is already right.
-            Same reading as normalizeAppSettings: no file is a fresh install
-            (modern), a file with no style predates styles (classic). */
+            Same reading as normalizeAppSettings: anything but light is dark. */
         static Theme fromSettingsFile (const juce::File& settingsFile);
     };
 

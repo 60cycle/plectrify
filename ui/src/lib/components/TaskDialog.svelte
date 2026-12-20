@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CheckCircleIcon, CheckIcon } from 'phosphor-svelte';
+  import { CheckIcon } from 'phosphor-svelte';
   import DialogShell from './DialogShell.svelte';
 
   interface Props {
@@ -50,21 +50,9 @@
          is running, and two things animating for one fact is one too many. The
          finished state keeps its mark, which the bar cannot express. -->
     {#if state === 'complete'}
-      <!-- Classic: a lit ring around a filled check. Modern: the title band's
-           idiom, a solid mint disc with a plain dark check and no ring. -->
-      <div
-        class="mx-auto grid size-16 place-items-center rounded-full border border-accent/25 bg-accent/8 shadow-(--shadow-glow-accent-lg) [html[data-style=modern]_&]:size-14 [html[data-style=modern]_&]:border-0 [html[data-style=modern]_&]:bg-(--band-bg)"
-      >
-        <CheckCircleIcon
-          class="text-accent [html[data-style=modern]_&]:hidden"
-          size={34}
-          weight="fill"
-        />
-        <CheckIcon
-          class="hidden text-(--band-ink) [html[data-style=modern]_&]:block"
-          size={28}
-          weight="bold"
-        />
+      <!-- The title band's idiom: a solid mint disc with a plain dark check. -->
+      <div class="mx-auto grid size-14 place-items-center rounded-full bg-(--band-bg)">
+        <CheckIcon class="text-(--band-ink)" size={28} weight="bold" />
       </div>
     {/if}
 
@@ -86,12 +74,10 @@
     {#if state === 'working'}
       <div class="mt-6 h-1 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
         {#if progressPercent === undefined}
-          <div
-            class="task-progress h-full w-1/3 rounded-full bg-accent shadow-(--shadow-glow-accent-bar)"
-          ></div>
+          <div class="task-progress h-full w-1/3 rounded-full bg-accent"></div>
         {:else}
           <div
-            class="h-full rounded-full bg-accent shadow-(--shadow-glow-accent-bar) transition-[width] duration-300"
+            class="h-full rounded-full bg-accent transition-[width] duration-300"
             style:width={`${progressPercent}%`}
           ></div>
         {/if}
@@ -108,7 +94,7 @@
     {:else if onClose}
       <button
         type="button"
-        class="mt-7 min-w-28 cursor-pointer rounded-[6px] border border-[color:color-mix(in_srgb,var(--color-ink)_calc(25%_*_var(--ink-k)),transparent)] bg-ink/5 px-4 py-2 text-[.85rem] font-medium text-ink backdrop-blur-[10px] outline-none [transition:all_.25s_cubic-bezier(.25,.8,.25,1)] hover:border-accent hover:bg-accent/10 hover:text-accent hover:shadow-[var(--shadow-glow-accent-sm),inset_0_0_8px_color-mix(in_srgb,var(--color-accent)_calc(10%*var(--glow-k)),transparent)] focus-visible:[outline:var(--focus-ring)] focus-visible:[outline-offset:var(--focus-out)] active:scale-[.98] active:shadow-[0_0_5px_color-mix(in_srgb,var(--color-accent)_calc(20%*var(--glow-k)),transparent)]"
+        class="mt-7 min-w-28 cursor-pointer rounded-[6px] border border-[color:color-mix(in_srgb,var(--color-ink)_calc(25%_*_var(--ink-k)),transparent)] bg-ink/5 px-4 py-2 text-[.85rem] font-medium text-ink backdrop-blur-[10px] outline-none [transition:all_.25s_cubic-bezier(.25,.8,.25,1)] hover:border-accent hover:bg-accent/10 hover:text-accent focus-visible:[outline:var(--focus-ring)] focus-visible:[outline-offset:var(--focus-out)] active:scale-[.98]"
         onclick={close}>{actionLabel}</button
       >
     {/if}

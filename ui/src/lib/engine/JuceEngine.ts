@@ -3069,15 +3069,12 @@ export class JuceEngine implements EngineBridge {
     });
   }
 
-  /** Mirror the theme — dark or light, classic or modern — onto the native
+  /** Mirror the theme — dark or light — onto the native
       window chrome (title bar, window controls, border), the one surface the
       page's CSS cannot reach. Sent on every settings write and once the file
       has loaded; the host reads settings.json itself for its first frame. */
   private pushWindowTheme(): void {
-    backend()?.emitEvent('setWindowTheme', {
-      theme: this.appSettings.theme,
-      style: this.appSettings.themeStyle,
-    });
+    backend()?.emitEvent('setWindowTheme', { theme: this.appSettings.theme });
   }
 
   standbyCommand(action: 'wake' | 'sleep' | 'activity'): void {

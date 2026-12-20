@@ -415,8 +415,6 @@
   .mix-live {
     border-color: var(--color-accent);
     background: color-mix(in srgb, var(--color-accent) 18%, var(--color-menu));
-    box-shadow: 0 0 12px
-      color-mix(in srgb, var(--color-accent) calc(32% * var(--glow-k)), transparent);
   }
   .mix-muted .lane-tag {
     opacity: 0.58;
@@ -523,13 +521,8 @@
   .lane-menu-armed {
     border-color: var(--color-accent);
     color: var(--color-accent);
-    animation: lane-learn-pulse 1.2s ease-in-out infinite;
-  }
-  @keyframes lane-learn-pulse {
-    50% {
-      box-shadow: 0 0 10px
-        color-mix(in srgb, var(--color-accent) calc(55% * var(--glow-k)), transparent);
-    }
+    /* The shared ring (app.css), as every other armed learn wears. */
+    animation: learn-pulse 1.2s ease-in-out infinite;
   }
   @media (prefers-reduced-motion: reduce) {
     .lane-menu-armed {

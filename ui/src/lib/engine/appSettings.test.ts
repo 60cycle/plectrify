@@ -397,12 +397,6 @@ describe('normalizeAppSettings', () => {
     expect(normalizeAppSettings({ metronomeViewMode: false }).metronomeViewMode).toBe('simple');
   });
 
-  it('keeps a known packages view and defaults malformed values to Simple', () => {
-    expect(normalizeAppSettings({}).packagesViewMode).toBe('simple');
-    expect(normalizeAppSettings({ packagesViewMode: 'expert' }).packagesViewMode).toBe('expert');
-    expect(normalizeAppSettings({ packagesViewMode: 'full' }).packagesViewMode).toBe('simple');
-  });
-
   it('keeps the song tool mode and defaults malformed values to Perform', () => {
     expect(normalizeAppSettings({ songEditMode: true }).songEditMode).toBe(true);
     expect(normalizeAppSettings({ songEditMode: 'edit' }).songEditMode).toBe(false);

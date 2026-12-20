@@ -5,12 +5,12 @@
   import { createReveal } from '../../lib/components/reveal.svelte';
 
   /**
-   * One group of the Settings panel's accordion: a heading that names the
-   * group and says what it is set to, and the group's controls under it while
-   * it is open.
+   * One group of a panel's accordion (Settings, Packages): a heading that
+   * names the group and says where it stands, and the group's contents under
+   * it while it is open.
    *
    * The summary is the point. Closed, the panel reads as a list of answers
-   * ("Modern dark", "3 hidden", "1 min ago"), so most visits end at the list,
+   * ("Modern dark", "3 hidden", "2 of 4"), so most visits end at the list,
    * and the one group someone came to change opens in place without the rest
    * of the panel moving away from them. Which group is open is the panel's
    * business (one at a time), so this only reports the click.

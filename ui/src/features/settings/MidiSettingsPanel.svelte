@@ -23,7 +23,7 @@
   import Button from '../../lib/components/Button.svelte';
   import Card from '../../lib/components/Card.svelte';
   import RowButton from '../../lib/components/RowButton.svelte';
-  import SettingsSection from './SettingsSection.svelte';
+  import SettingsSection from '../../lib/components/AccordionSection.svelte';
   import { RIG_SHORTCUT_KEYS, SCENE_SHORTCUT_KEYS } from '../rack/shortcutKeys';
 
   interface Props {

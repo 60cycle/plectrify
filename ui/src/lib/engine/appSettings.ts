@@ -129,7 +129,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   standbyWakeThresholdDb: -50,
   looperViewMode: 'simple',
   metronomeViewMode: 'simple',
-  packagesViewMode: 'simple',
   noiseGateViewMode: 'simple',
   autoLevel: true,
   moduleLevelBars: false,
@@ -482,10 +481,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     metronomeViewMode: toolViewMode(
       candidate?.metronomeViewMode,
       DEFAULT_APP_SETTINGS.metronomeViewMode,
-    ),
-    packagesViewMode: toolViewMode(
-      candidate?.packagesViewMode,
-      DEFAULT_APP_SETTINGS.packagesViewMode,
     ),
     noiseGateViewMode: toolViewMode(
       candidate?.noiseGateViewMode,

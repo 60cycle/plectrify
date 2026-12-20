@@ -7,8 +7,13 @@
  * navigate the app itself away.
  */
 
-const REPO_SLUG = '60cycle/plectrify';
+const ORG = '60cycle';
+const REPO_SLUG = `${ORG}/plectrify`;
 const REPO = `https://github.com/${REPO_SLUG}`;
+
+/** 60 Cycle, who make Plectrify — and the free plugins beside it, some of
+    which the Packages panel offers. */
+export const ORG_URL = `https://github.com/${ORG}`;
 
 export const REPO_URL = REPO;
 

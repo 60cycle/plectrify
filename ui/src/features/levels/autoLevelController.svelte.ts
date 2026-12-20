@@ -8,7 +8,6 @@ import {
   type AutoLevelChange,
 } from '../../lib/engine/autoLevel';
 import type {
-  AppSettings,
   EngineBusyState,
   ModuleLevels,
   RackModule,
@@ -21,12 +20,11 @@ export interface AutoLevelContext {
   rack: RackModule[];
   routing: RoutingState;
   status: StatusState;
-  settings: AppSettings;
   busy: EngineBusyState;
 }
 
-/** Why a capture is running: the chain changed with auto level on, or the
-    user pressed LEVEL, which works with it off too and gain-stages every
+/** Why a capture is running: the chain changed (the automatic pass, which only
+    fixes what clips), or the user pressed LEVEL, which gain-stages every
     module of the rig (see `levelModeFor`). */
 type Reason = 'auto' | 'manual';
 
@@ -110,7 +108,7 @@ export class AutoLevelController {
 
   /** After a rack or routing push. */
   chainChanged(): void {
-    const { rack, routing, settings, busy } = this.ctx();
+    const { rack, routing, busy } = this.ctx();
     const key = chainKey(rack, routing);
     if (key === this.key) return;
     const first = this.key === null;
@@ -125,11 +123,9 @@ export class AutoLevelController {
       this.cancel();
       return;
     }
-    // A capture the user asked for starts over on the new chain; otherwise
-    // the setting decides.
-    if (this.phase === 'listening' && this.reason === 'manual') this.listen('manual');
-    else if (settings.autoLevel) this.listen('auto');
-    else this.cancel();
+    // A capture the user asked for starts over on the new chain as one;
+    // otherwise this is the automatic pass, which is always on.
+    this.listen(this.phase === 'listening' && this.reason === 'manual' ? 'manual' : 'auto');
   }
 
   /** After a busy push: a load that just finished leaves its rack as the
@@ -142,7 +138,7 @@ export class AutoLevelController {
 
   /** After a status push. */
   statusTick(): void {
-    const { status, settings } = this.ctx();
+    const { status } = this.ctx();
     const now = performance.now();
     if (status.limiterReductionDb < LIMIT_SHOWN_DB) {
       this.limitingDb =
@@ -155,10 +151,6 @@ export class AutoLevelController {
     }
 
     if (this.phase !== 'listening') return;
-    if (this.reason === 'auto' && !settings.autoLevel) {
-      this.cancel();
-      return;
-    }
     const seconds = status.levelCaptureSeconds;
     if (seconds < 0) {
       if (now - this.armedAt > REARM_AFTER_MS) this.arm();
@@ -169,7 +161,7 @@ export class AutoLevelController {
   }
 
   /** The global LEVEL: measure and set every module of the rig and the
-      output, whatever the auto-level settings say. */
+      output (gain staging, see `levelModeFor`). */
   levelNow(): void {
     this.listen('manual');
   }
@@ -224,7 +216,7 @@ export class AutoLevelController {
     const key = this.key;
     const capture = await this.engine.readLevelCapture();
     this.reading = false;
-    const { rack, routing, status, settings, busy } = this.ctx();
+    const { rack, routing, status, busy } = this.ctx();
     // The chain changed while the reply was on its way: that change has
     // already re-armed, and this reading describes a chain that is gone.
     if (this.phase !== 'listening' || key !== this.key || busy.isBusy) return;
@@ -237,8 +229,7 @@ export class AutoLevelController {
       rack,
       routing,
       capture,
-      modules: levelModeFor(reason, settings.autoLevelModules),
-      loudness: settings.autoLevelLoudness,
+      modules: levelModeFor(reason),
       outputGainDb: status.outputGainDb,
     });
     if (plan.trims.length > 0)

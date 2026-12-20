@@ -123,7 +123,6 @@
     rack,
     routing,
     status,
-    settings: appSettings,
     busy,
   }));
   let pluginScan = $state<PluginScanState>({ status: 'idle', pluginCount: 0 });

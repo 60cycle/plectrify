@@ -9,8 +9,8 @@
    * the range of a trim rather than a master fader (−24 to +12 dB, 0 at two
    * thirds) and a chip saying who set it.
    *
-   * Shown on hover by default and always when Settings → Levels asks for it;
-   * the card decides which (it is the card that knows it is hovered).
+   * Shown on hover; the card decides when (it is the card that knows it is
+   * hovered, or held open by its CLIP badge or a drag).
    */
   interface Props {
     /** Linear post-trim peak from the engine. */

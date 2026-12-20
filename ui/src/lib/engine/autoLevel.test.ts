@@ -5,7 +5,7 @@ import {
   HOT_TARGET_PEAK_DB,
   levelModeFor,
   STAGE_PEAK_DB,
-  LOUDNESS_TARGET_RMS_DB,
+  TARGET_RMS_DB,
   planAutoLevel,
   type AutoLevelInput,
   type LevelStats,
@@ -33,7 +33,6 @@ function input(
       modules: modules.map((m) => ({ id: m.id, ...at(m.peak, m.rms) })),
     },
     modules: 'hot',
-    loudness: 'normal',
     outputGainDb: 0,
     ...overrides,
   };
@@ -189,7 +188,6 @@ describe('planAutoLevel — splits', () => {
         ],
       },
       modules: 'hot',
-      loudness: 'normal',
       outputGainDb: 0,
     });
     expect(plan.trims.map((t) => t.id)).toEqual(['a']);
@@ -197,21 +195,21 @@ describe('planAutoLevel — splits', () => {
 });
 
 describe('planAutoLevel — output', () => {
-  it('aims the chain at the chosen loudness', () => {
-    const plan = planAutoLevel(input([{ id: 'amp', peak: -10, rms: -30 }], { loudness: 'normal' }));
-    expect(plan.outputGainDb).toBe(LOUDNESS_TARGET_RMS_DB.normal - -30);
+  it('aims the chain at one fixed playing level', () => {
+    const plan = planAutoLevel(input([{ id: 'amp', peak: -10, rms: -30 }]));
+    expect(plan.outputGainDb).toBe(TARGET_RMS_DB - -30);
   });
 
   it('takes the new module trims into account', () => {
     // The amp is turned down 7 dB, so the output must make up for it.
-    const plan = planAutoLevel(input([{ id: 'amp', peak: 4, rms: -14 }], { loudness: 'quiet' }));
+    const plan = planAutoLevel(input([{ id: 'amp', peak: 4, rms: -14 }]));
     expect(plan.trims[0].toDb).toBe(-7);
-    expect(plan.outputGainDb).toBe(LOUDNESS_TARGET_RMS_DB.quiet - (-14 - 7));
+    expect(plan.outputGainDb).toBe(TARGET_RMS_DB - (-14 - 7));
   });
 
   it('holds back when the loudest peak would be far over the ceiling', () => {
-    // A very peaky signal: loudness alone would add 13 dB to a -2 dBFS peak.
-    const plan = planAutoLevel(input([{ id: 'clean', peak: -2, rms: -36 }], { loudness: 'loud' }));
+    // A very peaky signal: the playing level alone would add 13 dB to a -2 dBFS peak.
+    const plan = planAutoLevel(input([{ id: 'clean', peak: -2, rms: -36 }]));
     expect(plan.outputGainDb).toBe(-1 + 2 - -2);
   });
 
@@ -226,14 +224,12 @@ describe('planAutoLevel — output', () => {
 });
 
 describe('levelModeFor', () => {
-  it('follows the setting after a chain change', () => {
-    expect(levelModeFor('auto', 'hot')).toBe('hot');
-    expect(levelModeFor('auto', 'stage')).toBe('stage');
+  it('only fixes what clips after a chain change', () => {
+    expect(levelModeFor('auto')).toBe('hot');
   });
 
   it('gain-stages every module when the player presses LEVEL', () => {
-    expect(levelModeFor('manual', 'hot')).toBe('stage');
-    expect(levelModeFor('manual', 'stage')).toBe('stage');
+    expect(levelModeFor('manual')).toBe('stage');
   });
 });
 

@@ -12,7 +12,6 @@ import type {
   TunerDisplayMode,
 } from './types';
 import { TONE3000_ARCHITECTURES } from './types';
-import { AUTO_LEVEL_LOUDNESS, AUTO_LEVEL_MODULES } from './autoLevel';
 import { isMidiTrigger } from './midi';
 import { normalizePositions } from './knobLayout';
 import { isLegacyNamDefault, namDefaultKnobs } from './tone3000';
@@ -132,10 +131,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   metronomeViewMode: 'simple',
   packagesViewMode: 'simple',
   noiseGateViewMode: 'simple',
-  autoLevel: true,
-  autoLevelModules: 'hot',
-  autoLevelLoudness: 'normal',
-  moduleLevelBars: false,
   songEditMode: false,
   looperSessionAutoCleanup: true,
   looperSessionAutoCleanupLimit: 20,
@@ -494,14 +489,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
       candidate?.noiseGateViewMode,
       DEFAULT_APP_SETTINGS.noiseGateViewMode,
     ),
-    autoLevel: bool(candidate?.autoLevel, DEFAULT_APP_SETTINGS.autoLevel),
-    autoLevelModules:
-      AUTO_LEVEL_MODULES.find((mode) => mode === candidate?.autoLevelModules) ??
-      DEFAULT_APP_SETTINGS.autoLevelModules,
-    autoLevelLoudness:
-      AUTO_LEVEL_LOUDNESS.find((level) => level === candidate?.autoLevelLoudness) ??
-      DEFAULT_APP_SETTINGS.autoLevelLoudness,
-    moduleLevelBars: bool(candidate?.moduleLevelBars, DEFAULT_APP_SETTINGS.moduleLevelBars),
     songEditMode: bool(candidate?.songEditMode, DEFAULT_APP_SETTINGS.songEditMode),
     looperSessionAutoCleanup: bool(
       candidate?.looperSessionAutoCleanup,

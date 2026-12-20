@@ -2,14 +2,7 @@
   /** The groups of the Settings accordion that open in place. MIDI is not one:
       it is a link to a view of its own. */
   export type SettingsSectionId =
-    | 'audio'
-    | 'levels'
-    | 'standby'
-    | 'plugins'
-    | 'appearance'
-    | 'background'
-    | 'tone3000'
-    | 'backup';
+    'audio' | 'standby' | 'plugins' | 'appearance' | 'background' | 'tone3000' | 'backup';
 
   /** Which group was open when the panel last closed, so Settings reopens
       where it was left for the rest of the session. Module state, not a
@@ -38,7 +31,6 @@
     PlusIcon,
     PuzzlePieceIcon,
     SlidersHorizontalIcon,
-    SpeakerHighIcon,
     XIcon,
   } from 'phosphor-svelte';
   import { onDestroy, onMount, tick } from 'svelte';
@@ -243,17 +235,6 @@
   }));
   const uid = $props.id();
   const standbyHintId = `${uid}-standby-hint`;
-  const autoLevelHintId = `${uid}-auto-level-hint`;
-  const levelBarsHintId = `${uid}-level-bars-hint`;
-  const autoLevelModuleOptions = [
-    { value: 'hot', label: 'Only when too hot' },
-    { value: 'stage', label: 'Gain-stage every module' },
-  ];
-  const autoLevelLoudnessOptions = [
-    { value: 'quiet', label: 'Quiet' },
-    { value: 'normal', label: 'Normal' },
-    { value: 'loud', label: 'Loud' },
-  ];
   const deepEnabled = $derived(appSettings.standbyDeepAfterMinutes > 0);
   const lightDelayLabel = $derived(
     lightDelayOptions.find((o) => o.value === String(appSettings.standbyLightAfterMinutes))
@@ -566,17 +547,6 @@
         </ToolbarButtonGroup>
       </CardRow>
     {/snippet}
-    {#snippet levelsSummary()}
-      {#if appSettings.autoLevel}
-        <span
-          class="size-[.4rem] flex-none rounded-full bg-accent shadow-[0_0_6px_var(--color-accent)]"
-          aria-hidden="true"
-        ></span>
-        <span class="truncate">Auto</span>
-      {:else}
-        <span class="truncate">Manual</span>
-      {/if}
-    {/snippet}
     <Card>
       <!-- First, and named for the question rather than for the dialog: this
            is the one every player has to answer. In a DAW it does not exist —
@@ -612,93 +582,6 @@
         summary={midiSummary}
         onToggle={onShowMidi}
       />
-      <!-- Levels: auto level and the module level bars (features/levels). On
-           both hosts — the trims are part of the rig wherever it runs; only
-           the output limiter is the standalone's, and its line says so. -->
-      <SettingsSection
-        label="Levels"
-        icon={SpeakerHighIcon}
-        summary={levelsSummary}
-        open={openSection === 'levels'}
-        onToggle={() => toggleSection('levels')}
-      >
-        <button
-          type="button"
-          role="switch"
-          aria-checked={appSettings.autoLevel}
-          aria-label="Auto level"
-          aria-describedby={autoLevelHintId}
-          class="flex w-full cursor-pointer items-center gap-3 px-[.6rem] py-[.4rem] text-left outline-none [transition:var(--ctl-transition)] hover:bg-control-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
-          onclick={() => onSetAppSettings({ autoLevel: !appSettings.autoLevel })}
-        >
-          <span class="flex min-w-0 flex-1 flex-col gap-[.1rem]">
-            <span class="text-[.8rem] font-medium text-control-body">Auto level</span>
-            <span
-              id={autoLevelHintId}
-              class="text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-            >
-              After every change to the chain, play for a few seconds and the whole chain is
-              levelled at once.
-            </span>
-          </span>
-          <span class={menu.switch} aria-hidden="true"></span>
-        </button>
-        <CardRow label="After a change" class="font-sans text-[.8rem] font-medium">
-          <Select
-            options={autoLevelModuleOptions}
-            value={appSettings.autoLevelModules}
-            filterable={false}
-            size="sm"
-            variant="plain"
-            class="h-[1.65rem] min-w-[9.5rem]"
-            aria-label="How auto level sets the modules after a change to the chain"
-            onSelect={(value) =>
-              onSetAppSettings({ autoLevelModules: value === 'stage' ? 'stage' : 'hot' })}
-          />
-        </CardRow>
-        <CardRow label="Loudness" class="font-sans text-[.8rem] font-medium">
-          <Select
-            options={autoLevelLoudnessOptions}
-            value={appSettings.autoLevelLoudness}
-            filterable={false}
-            size="sm"
-            variant="plain"
-            class="h-[1.65rem] min-w-[5.5rem]"
-            aria-label="Output loudness auto level aims at"
-            onSelect={(value) =>
-              onSetAppSettings({
-                autoLevelLoudness: value === 'quiet' || value === 'loud' ? value : 'normal',
-              })}
-          />
-        </CardRow>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={appSettings.moduleLevelBars}
-          aria-label="Level bars on cards"
-          aria-describedby={levelBarsHintId}
-          class="flex w-full cursor-pointer items-center gap-3 px-[.6rem] py-[.4rem] text-left outline-none [transition:var(--ctl-transition)] hover:bg-control-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
-          onclick={() => onSetAppSettings({ moduleLevelBars: !appSettings.moduleLevelBars })}
-        >
-          <span class="flex min-w-0 flex-1 flex-col gap-[.1rem]">
-            <span class="text-[.8rem] font-medium text-control-body">Level bars on cards</span>
-            <span
-              id={levelBarsHintId}
-              class="text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-            >
-              Off: a card shows its level on hover, and a CLIP badge when it clips.
-            </span>
-          </span>
-          <span class={menu.switch} aria-hidden="true"></span>
-        </button>
-        <p class={hintClass}>
-          LEVEL on the status bar gain-stages every module of the rig at once: quiet ones up to
-          unity, boosts kept until their peaks reach −6 dBFS.
-        </p>
-        {#if capabilities.outputLimiter}
-          <p class={hintClass}>The output limiter holds every peak under −1 dBFS. Always on.</p>
-        {/if}
-      </SettingsSection>
       <!-- Auto Standby. Named after the amp switch it behaves like, and off by
            default: nothing may silence or unload a rig on stage unless the user
            asked for it.

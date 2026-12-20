@@ -115,8 +115,6 @@
     clipped?: boolean;
     /** Its trim was set by auto level rather than by hand. */
     trimAuto?: boolean;
-    /** Show the level bar at all times, not only on hover (Settings → Levels). */
-    levelBarAlways?: boolean;
     onSetTrim?: (db: number) => void;
     onClearClip?: () => void;
     /** Saved patches available for this module's plugin, grouped and ordered
@@ -221,7 +219,6 @@
     levelPeak = 0,
     clipped = false,
     trimAuto = false,
-    levelBarAlways = false,
     onSetTrim,
     onClearClip,
     patchSections,
@@ -1349,13 +1346,8 @@
   {#if levelBarShown}
     <!-- The module's level and trim, floating above the card like a dock: the
          same width over every card, wide or folded, so levels read alike along
-         the chain. On hover, or always (Settings → Levels). -->
-    <div
-      class={[
-        'module-level',
-        (levelBarAlways || levelPinned || levelDragging) && 'module-level-shown',
-      ]}
-    >
+         the chain. On hover, and held open by a CLIP badge or a drag. -->
+    <div class={['module-level', (levelPinned || levelDragging) && 'module-level-shown']}>
       <ModuleLevelBar
         peak={levelPeak}
         trimDb={module.trimDb ?? 0}

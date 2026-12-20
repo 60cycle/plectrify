@@ -53,25 +53,16 @@ export interface LevelCaptureResult {
  * front of an amp: levelled, the rig sounded different, not just even.
  */
 export type AutoLevelModules = 'hot' | 'stage';
-export const AUTO_LEVEL_MODULES: readonly AutoLevelModules[] = ['hot', 'stage'];
 
 /**
- * Which rule a levelling pass uses. The automatic pass after a chain change
- * follows the setting (`hot` by default: it only fixes what clips, so a change
- * never moves a sound the player already set). The global LEVEL button is the
- * player asking for the whole rig to be set, so it always gain-stages every
- * module.
+ * Which rule a levelling pass uses — fixed, with nothing to configure. The
+ * automatic pass after a chain change only fixes what clips (`hot`), so adding
+ * a pedal never moves a sound the player already set. The LEVEL button is the
+ * player asking for the whole rig to be set, so it gain-stages every module.
  */
-export function levelModeFor(
-  trigger: 'auto' | 'manual',
-  setting: AutoLevelModules,
-): AutoLevelModules {
-  return trigger === 'manual' ? 'stage' : setting;
+export function levelModeFor(trigger: 'auto' | 'manual'): AutoLevelModules {
+  return trigger === 'manual' ? 'stage' : 'hot';
 }
-
-/** The output level auto level aims the whole chain at. */
-export type AutoLevelLoudness = 'quiet' | 'normal' | 'loud';
-export const AUTO_LEVEL_LOUDNESS: readonly AutoLevelLoudness[] = ['quiet', 'normal', 'loud'];
 
 /** Seconds of playing a capture needs before it is acted on: long enough to
     hear a few notes and a chord, short enough not to notice the wait. */
@@ -93,14 +84,10 @@ export const HOT_TARGET_PEAK_DB = -3;
     to here and no further (unless unity already lies above it). */
 export const STAGE_PEAK_DB = -6;
 
-/** The chain's output RMS each loudness aims at. A guitar's peaks sit some
-    15–20 dB over its RMS, so "loud" still leaves its peaks near full scale
-    for the limiter to catch only the odd one. */
-export const LOUDNESS_TARGET_RMS_DB: Readonly<Record<AutoLevelLoudness, number>> = {
-  quiet: -28,
-  normal: -23,
-  loud: -18,
-};
+/** The chain's output RMS auto level aims at: a comfortable playing level
+    with a guitar's peaks (15–20 dB over its RMS) well under full scale. One
+    fixed level, not a setting — the OUT fader is the volume knob. */
+export const TARGET_RMS_DB = -23;
 /** The output limiter's ceiling (`OutputLimiter::ceiling`). */
 export const LIMITER_CEILING_DB = -1;
 /** How far over the ceiling the loudest peak of a capture may be set, leaving
@@ -155,7 +142,6 @@ export interface AutoLevelInput {
   routing: RoutingState;
   capture: LevelCaptureResult;
   modules: AutoLevelModules;
-  loudness: AutoLevelLoudness;
   outputGainDb: number;
 }
 
@@ -276,7 +262,7 @@ export function planAutoLevel(input: AutoLevelInput): AutoLevelPlan {
   };
 }
 
-/** The master gain that puts the chain at the chosen loudness, given how far
+/** The master gain that puts the chain at its playing level, given how far
     the new trims move what the chain puts out. Null when the output was not
     measured, or when the change would be too small to make. */
 function planOutputGain(input: AutoLevelInput, chainDeltaDb: number): number | null {
@@ -285,7 +271,7 @@ function planOutputGain(input: AutoLevelInput, chainDeltaDb: number): number | n
 
   const rms = output.rmsDb + chainDeltaDb;
   const peak = output.peakDb + chainDeltaDb;
-  const toLoudness = LOUDNESS_TARGET_RMS_DB[input.loudness] - rms;
+  const toLoudness = TARGET_RMS_DB - rms;
   const toCeiling = LIMITER_CEILING_DB + LIMITER_ALLOWANCE_DB - peak;
   const next = clamp(
     roundHalf(Math.min(toLoudness, toCeiling)),

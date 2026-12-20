@@ -119,24 +119,28 @@ drags an average down. A new generation resets every point lock-free.
 the figures with `readLevelCapture` → `levelCaptureRead`. The rules that turn
 them into trims and an output level are pure TypeScript
 (`ui/src/lib/engine/autoLevel.ts`, pinned by its tests): walk the chain in
-signal order, carry each change forward, and in the default mode **only turn
-down a module that goes over full scale** (`hot`, "Only when too hot") — a
-boost keeps driving the amp the way it was set. `stage` is **gain staging**:
-every module is set afresh from its plugin's own output, one that comes out
-quieter than it goes in is raised to unity, and one that adds level keeps its
-push until its peaks pass −6 dBFS, where it is brought down to that mark but
-never below unity. The status bar's **LEVEL** button is the global level: it
-always gain-stages every module of the current rig whatever the setting says
-(`levelModeFor`) — the setting governs only the automatic pass, which must not
-move a sound the player already set. There is deliberately no "every module
-at unity" rule: it was LEVEL's first version, and it took the push out of every
-boost in front of an amp, so a levelled rig sounded different rather than
-just even. The output gain then aims at the chosen loudness
-without pushing the loudest peak more than 2 dB into the limiter. The page's
-controller (`ui/src/features/levels/`) arms a capture after any change to the
-chain's modules or routing, never after a knob, a bypass or a rig load (a
-saved rig carries its own trims), applies everything in one
-`setModuleTrims` and offers one Undo.
+signal order and carry each change forward. **There is nothing to
+configure** — no on/off, no modes, no loudness choice, no settings section;
+each of the two passes has one fixed rule (`levelModeFor`):
+
+- The **automatic pass**, armed by the page's controller
+  (`ui/src/features/levels/`) after any change to the chain's modules or
+  routing — never after a knob, a bypass or a rig load (a saved rig carries
+  its own trims) — **only turns down a module that goes over full scale**
+  (`hot`). Adding a pedal must not move a sound the player already set.
+- The status bar's **LEVEL** button **gain-stages** the whole rig (`stage`):
+  every module is set afresh from its plugin's own output, one that comes out
+  quieter than it goes in is raised to unity, and one that adds level keeps
+  its push until its peaks pass −6 dBFS, where it is brought down to that
+  mark but never below unity. There is deliberately no "every module at
+  unity" rule: it was LEVEL's first version, and it took the push out of every
+  boost in front of an amp, so a levelled rig sounded different rather than
+  just even.
+
+Both then aim the output gain at one fixed playing level (−23 dBFS RMS)
+without pushing the loudest peak more than 2 dB into the limiter, apply
+everything in one `setModuleTrims` and offer one Undo. A module's level bar
+shows on hover, and is held open by its CLIP badge or a drag.
 
 The **output limiter** (`OutputLimiter`, in `OutputLevelProcessor` after the
 gain and mute ramp, before the meter) is a linked-stereo brickwall at −1 dBFS

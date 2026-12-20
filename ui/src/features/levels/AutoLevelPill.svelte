@@ -4,9 +4,8 @@
   /**
    * Auto level on the status bar, beside the mute: while a capture runs it says
    * so and fills as the playing adds up (a click cancels); otherwise it is a
-   * quiet "LEVEL" that sets every module of the current rig and the output
-   * now, whatever the auto-level mode — the global level, so it is on the bar
-   * whether auto level is on or off.
+   * quiet "LEVEL" that gain-stages every module of the current rig and sets
+   * the output now.
    */
   interface Props {
     listening: boolean;

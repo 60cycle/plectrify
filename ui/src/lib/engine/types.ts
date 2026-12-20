@@ -7,7 +7,6 @@ import type {
 } from './moduleAppearance';
 import type { PluginFormat } from './legacyPlugins';
 import type { BackgroundFilter } from './rackBackground';
-import type { AutoLevelLoudness, AutoLevelModules } from './autoLevel';
 
 /** One parameter the hosted plugin exposes — the raw material the user maps
     knobs onto. Mirrors AudioProcessorParameter (index + name). */
@@ -710,18 +709,6 @@ export interface AppSettings {
   /** Simple keeps the noise gate's slideout to on/off and the threshold;
       Expert reveals shape, attack, hold, release and range. */
   noiseGateViewMode: ToolViewMode;
-  /** Auto level (see autoLevel.ts): after any change to the chain it listens
-      while the guitar is played and then sets every module's trim and the
-      output level at once. On by default. */
-  autoLevel: boolean;
-  /** How auto level treats the modules: `hot` turns down only one that goes
-      over full scale, `match` sets each to put out what it is fed. */
-  autoLevelModules: AutoLevelModules;
-  /** The output level auto level aims the whole chain at. */
-  autoLevelLoudness: AutoLevelLoudness;
-  /** Whether every module card shows its level bar. Off by default: a card
-      then shows only a CLIP badge when it clips, and the bar on hover. */
-  moduleLevelBars: boolean;
   /** Whether the song tool exposes its editing controls. The same Perform/Edit
       split the rack has, kept separate from it: a player editing the rack is
       not necessarily editing the book, and mid-set the song panel must show

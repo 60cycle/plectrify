@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 
 #include "AppPaths.h"
+#include "CrashLastWords.h"
 
 #if JUCE_WINDOWS
  #include <windows.h>
@@ -24,6 +25,8 @@
     runs inside the crashing process, so it does the minimum: open file,
     MiniDumpWriteDump, one log line, and lets the process die. It never tries
     to continue — a heap that just faulted is not a heap to keep running on.
+    Off Windows it may not even allocate: see CrashLastWords.h, which is the
+    handler there.
 
     Message-thread only for install; the handler itself runs on whichever
     thread crashed.
@@ -98,20 +101,21 @@ namespace plectrify
         // process the moment this callback returns, so the kernel never dumps
         // one (and apport ignores binaries it did not install anyway). The
         // backtrace logged here is therefore the only evidence there will
-        // ever be. Neither backtrace_symbols nor the logger is
-        // async-signal-safe — acceptable for last words, which is all this is.
-        // Frames read "Plectrify(+0x…)": `addr2line -fCe <that binary> 0x…`
-        // names them, against the same build.
+        // ever be.
+        //
+        // The callback must not allocate or lock (issue #142): the signal is
+        // often glibc aborting inside malloc on a heap a plugin corrupted,
+        // with the arena lock held, and a handler that allocated there hung
+        // the app for good instead of ending it. So the log is opened now and
+        // the handler writes to its descriptor directly — past juce::Logger,
+        // which is why the line can land in the file out of step with a
+        // message another thread was logging.
+        if (auto* fileLogger = dynamic_cast<juce::FileLogger*> (juce::Logger::getCurrentLogger()))
+            lastwords::prepare (fileLogger->getLogFile().getFullPathName().toRawUTF8());
+
         juce::SystemStats::setApplicationCrashHandler ([] (void* signum)
         {
-           #if JUCE_MAC
-            juce::ignoreUnused (signum);
-            juce::Logger::writeToLog ("CRASH: fatal signal — see the macOS crash report");
-           #else
-            juce::Logger::writeToLog ("CRASH: fatal signal "
-                                      + juce::String ((int) (juce::pointer_sized_int) signum)
-                                      + "\n" + juce::SystemStats::getStackBacktrace());
-           #endif
+            lastwords::write ((int) (juce::pointer_sized_int) signum);
         });
        #endif
     }

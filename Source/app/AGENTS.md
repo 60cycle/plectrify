@@ -72,3 +72,23 @@ Windows resource, while on macOS `cmake/MakeMacAppIcon.cmake` rebuilds the whole
 explains why the generated one will not do; the short version is that JUCE
 writes only the sizes it was handed, and the art is full-bleed where Apple's
 grid expects margins.
+
+## The crash handler
+
+**Off Windows the crash handler may not allocate or take a lock**
+(`CrashLastWords.h`, installed by `CrashReporter.h`; issue #142). The fatal
+signal an audio host sees most is glibc aborting on a heap some plugin
+corrupted, raised from inside `malloc` with the arena lock held. The handler
+used to build its log line with `juce::SystemStats::getStackBacktrace()` and
+`juce::Logger`, both of which allocate, so it waited on a lock its own thread
+held: the app froze at 0% CPU with nothing logged instead of dying. Now the log
+is opened when the handler is installed, `backtrace()` is called once there
+(its first call loads libgcc, which allocates), and the handler uses only
+`write(2)`, `backtrace()` and `backtrace_symbols_fd()` after arming an
+`alarm()` that ends the process should even that get stuck. Keep it that way:
+no `juce::String`, no logger, no `printf` in that path. The header has no JUCE
+in it so `Plectrify.CrashLastWords` can pin the rule by really crashing a
+child; its control case shows a handler that allocates hanging on the same
+crash. The line is written past `juce::Logger`, straight to the log's
+descriptor. The scan worker installs no handler at all, by design
+(`Main.cpp`).

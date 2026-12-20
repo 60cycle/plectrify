@@ -1276,6 +1276,16 @@ if (BUILD_TESTING)
         juce::juce_recommended_warning_flags)
     add_test(NAME Plectrify.AudioSetupRules COMMAND PlectrifyAudioSetupTests)
 
+    # The crash handler's last words off Windows: a child process that really
+    # dies inside malloc must still log and end (issue #142). No JUCE in it —
+    # the handler may not allocate, so the header under test has none either.
+    add_executable(PlectrifyCrashLastWordsTests Tests/app/CrashLastWordsTests.cpp)
+    target_include_directories(PlectrifyCrashLastWordsTests PRIVATE Source/app)
+    target_compile_features(PlectrifyCrashLastWordsTests PRIVATE cxx_std_17)
+    find_package(Threads REQUIRED)
+    target_link_libraries(PlectrifyCrashLastWordsTests PRIVATE Threads::Threads)
+    add_test(NAME Plectrify.CrashLastWords COMMAND PlectrifyCrashLastWordsTests)
+
     # Why a plugin file the scan found produced no plugin: the PE/ELF/Mach-O
     # header sniffing behind the "Skipped plugins" reasons, on synthetic
     # headers — ctest stays free of third-party binaries.

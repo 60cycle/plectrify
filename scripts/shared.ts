@@ -296,6 +296,7 @@ export const TEST_TARGETS = [
   'PlectrifyRackTests',
   'PlectrifyLooperTests',
   'PlectrifyCatalogueTests',
+  'PlectrifyCataloguePictureTests',
   'PlectrifyBackupTests',
   'PlectrifyNamStateTests',
   'PlectrifyTone3000AuthTests',

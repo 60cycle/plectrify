@@ -199,10 +199,21 @@ namespace
             store.forgetCrashed ("Crashy", "legacy");
             check (store.crashedPlugins().empty(), "a plugin can be taken off the crash list");
 
+            // A catalogue picture is given once per plugin, and the record
+            // outlives the picture, so a removal sticks.
+            check (! store.wasSeeded ("Amp", "vst3"), "nobody is seeded at first");
+            store.markSeeded ("Amp", "vst3");
+            store.markSeeded ("Amp", "vst3");
+            check (store.wasSeeded ("Amp", "vst3"), "a seeded plugin is remembered");
+            check (! store.wasSeeded ("Amp", "legacy"), "the seeded list keeps formats apart");
+            check (! store.hasCrashed ("Amp", "vst3"), "seeding is not the crash list");
+            check (store.list().size() == 1, "the seeded list is not listed as a picture");
+
             check (store.remove ("Amp", "vst3"), "removing reports it was there");
             check (! store.has ("Amp", "vst3"), "the picture is gone");
             check (! dir.getChildFile (stem + ".h48.jpg").existsAsFile(), "its copies are gone too");
             check (! store.remove ("Amp", "vst3"), "removing twice reports nothing");
+            check (store.wasSeeded ("Amp", "vst3"), "removing the picture keeps the seeded record");
         }
         dir.deleteRecursively();
     }
@@ -219,6 +230,7 @@ namespace
         check (! S::isServedName ("../settings.json"), "nothing outside the folder is served");
         check (! S::isServedName ("vst3-zzzzzzzzzzzzzzzz.jpg"), "a stem that is not a hash is not served");
         check (! S::isServedName ("crashed.list"), "the crash list is not served");
+        check (! S::isServedName ("seeded.list"), "the seeded list is not served");
     }
 }
 

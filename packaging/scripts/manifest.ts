@@ -76,6 +76,48 @@ export interface PlatformAsset {
   selfHosted?: boolean;
 }
 
+/** Where the catalogue's pictures live in the bucket, one folder per package:
+ *  `<prefix>/<packageId>/<sha256>.jpg`. Named by hash, so a picture is
+ *  immutable at its url and a changed one is a new object — which is what lets
+ *  the app cache it forever under that same hash. */
+export const PICTURES_PREFIX = 'plugins/v1/pictures';
+
+/** The largest side a picture may have, and the most bytes. Must match
+ *  `CataloguePicture::maxSide` and `CataloguePictureCache::maxBytes`: the app
+ *  drops a picture past either, so publishing one would publish nothing. */
+export const PICTURE_MAX_SIDE = 2048;
+export const PICTURE_MAX_BYTES = 2 * 1024 * 1024;
+
+/** The url a picture is served at, from its package and hash alone. */
+export function pictureUrl(packageId: string, sha256: string): string {
+  return `${R2_PUBLIC_BASE}/${pictureKey(packageId, sha256)}`;
+}
+
+export function pictureKey(packageId: string, sha256: string): string {
+  return `${PICTURES_PREFIX}/${packageId}/${sha256}.jpg`;
+}
+
+/**
+ * A picture of one plugin a package installs: a capture of its editor, shown
+ * on the package's row in the Packages panel and given to the drawer for a
+ * plugin that has no picture of its own yet.
+ *
+ * Cosmetic, like `category` and `tags`, and the app reads it as leniently —
+ * a malformed picture is dropped, never the catalogue. So everything the app
+ * would silently drop is refused here instead, where it is still cheap. Built
+ * by `host-pictures` from `packaging/pictures/<id>/<plugin>.jpg`; never
+ * written by hand.
+ */
+export interface CataloguePicture {
+  /** The plugin's name exactly as a scan reports it — the drawer keys its
+   *  pictures by that name, so a near miss is a picture nobody sees. */
+  plugin: string;
+  url: string;
+  sha256: string;
+  width: number;
+  height: number;
+}
+
 /** Where Plectrify's own bucket serves from — the one definition, in pack.ts,
  *  which is also what the upload scripts print into a catalogue entry. A
  *  `selfHosted` asset's url is under it and a mirrored one's is not;
@@ -165,6 +207,9 @@ export interface CataloguePackage {
    */
   dependsOn?: string;
   minAppVersion?: string;
+  /** Pictures of the plugins this package installs, the row's own first.
+   *  Plugins only. See `CataloguePicture`. */
+  pictures?: CataloguePicture[];
 }
 
 export interface CatalogueNotices {
@@ -322,6 +367,48 @@ function validateTags(where: string, tags: string[] | undefined): void {
   }
 }
 
+/**
+ * Checks a package's pictures against everything the app would otherwise drop
+ * on sight, plus the one rule only the tooling can hold: every picture is
+ * served from our own bucket, at the url its hash names. They are captures
+ * Plectrify took, so there is no upstream to mirror, and a url that does not
+ * name its hash is one `host-pictures` did not write.
+ */
+function validatePictures(where: string, p: CataloguePackage): void {
+  if (p.pictures === undefined) return;
+
+  if (!Array.isArray(p.pictures) || p.pictures.length === 0) {
+    fail(`${where} has an empty 'pictures'; omit the field for a package with none.`);
+  }
+  // A picture is of a plugin; a patch pack folds into its plugin's row, which
+  // shows the plugin's picture.
+  if (p.kind !== 'plugin') fail(`${where} is not a plugin, so it has no plugin to picture.`);
+
+  const plugins = new Set<string>();
+  for (const picture of p.pictures) {
+    const pictureWhere = `${where} picture '${picture?.plugin ?? ''}'`;
+    if (typeof picture !== 'object' || picture === null) fail(`${where} has a picture that is not an object.`);
+    if (typeof picture.plugin !== 'string' || !picture.plugin.trim() || picture.plugin !== picture.plugin.trim()) {
+      fail(`${pictureWhere} must name its plugin exactly, with no surrounding spaces.`);
+    }
+    if (plugins.has(picture.plugin)) fail(`${where} has two pictures of '${picture.plugin}'.`);
+    plugins.add(picture.plugin);
+
+    if (!/^[0-9a-f]{64}$/.test(picture.sha256 ?? '')) {
+      fail(`${pictureWhere} sha256 is not 64 lowercase hex characters.`);
+    }
+    if (picture.url !== pictureUrl(p.id, picture.sha256)) {
+      fail(`${pictureWhere} url should be ${pictureUrl(p.id, picture.sha256)}. Run host-pictures rather than editing it.`);
+    }
+    for (const side of ['width', 'height'] as const) {
+      const value = picture[side];
+      if (!Number.isInteger(value) || value < 1 || value > PICTURE_MAX_SIDE) {
+        fail(`${pictureWhere} ${side} must be an integer from 1 to ${PICTURE_MAX_SIDE}.`);
+      }
+    }
+  }
+}
+
 export async function readManifest(path: string): Promise<CatalogueManifest> {
   let raw: string;
   try {
@@ -466,6 +553,7 @@ export function validateManifest(manifest: CatalogueManifest): void {
 
     validateCategory(where, p.category);
     validateTags(where, p.tags);
+    validatePictures(where, p);
 
     if (p.kind === 'content') {
       if (!p.installDir?.trim()) {
@@ -658,6 +746,15 @@ export async function verifyAssets(
       url: asset!.url,
       sha256: asset!.sha256,
     }));
+    // Its pictures too: a picture whose upload never happened is a row that
+    // shows an empty well on every machine.
+    for (const picture of p.pictures ?? []) {
+      targets.push({
+        label: `${p.id} picture of ${picture.plugin}`,
+        url: picture.url,
+        sha256: picture.sha256,
+      });
+    }
 
     for (const target of targets) {
       log(`  verifying ${target.label} ...`);

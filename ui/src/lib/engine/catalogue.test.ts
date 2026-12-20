@@ -15,12 +15,14 @@ import {
   reduceInstallProgress,
   resolveInstallIds,
   settleInstallRun,
+  runProgress,
   stageForItem,
   type CataloguePackage,
   type CatalogueLink,
   type CatalogueBundle,
   type InstallProgress,
   type InstallRunState,
+  type InstallStage,
   type CatalogueState,
 } from './catalogue';
 
@@ -49,6 +51,7 @@ function item(overrides: Partial<CataloguePackage> = {}): CataloguePackage {
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [],
     ...overrides,
   };
 }
@@ -393,6 +396,41 @@ describe('groupByCategory nesting', () => {
   });
 });
 
+describe('normalizeCatalogueState pictures', () => {
+  it('carries a row’s pictures in order, and drops one it could not lay out', () => {
+    const state = normalizeCatalogueState({
+      items: [
+        {
+          id: 'dragonfly',
+          pictures: [
+            { plugin: 'Hall', image: 'juce://x/catalogue-pictures/a.jpg', width: 600, height: 400 },
+            { plugin: 'Room', image: '', width: 600, height: 400 },
+            { plugin: 'Plate', image: 'juce://x/catalogue-pictures/b.jpg', width: 0, height: 400 },
+            'nonsense',
+            {
+              plugin: 'Early',
+              image: 'juce://x/catalogue-pictures/c.jpg',
+              width: 300,
+              height: 200,
+            },
+          ],
+        },
+        { id: 'older-engine' },
+      ],
+    });
+
+    expect(state.items[0].pictures.map((p) => p.plugin)).toEqual(['Hall', 'Early']);
+    expect(state.items[0].pictures[0]).toEqual({
+      plugin: 'Hall',
+      image: 'juce://x/catalogue-pictures/a.jpg',
+      width: 600,
+      height: 400,
+    });
+    // An engine that predates pictures sends none, which is an empty list.
+    expect(state.items[1].pictures).toEqual([]);
+  });
+});
+
 describe('normalizeCatalogueState links', () => {
   it('carries the category across the bridge', () => {
     const state = normalizeCatalogueState({
@@ -619,5 +657,40 @@ describe('bundlePendingBytes over the unified list', () => {
     };
 
     expect(bundlePendingBytes(bundle, s, {})).toBe(350);
+  });
+});
+
+describe('runProgress', () => {
+  const row = (stage: InstallStage, received = 0, total = 0) => ({ stage, received, total });
+
+  it('counts a run from queued to settled', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    expect(
+      runProgress(ids, { a: row('queued'), b: row('queued'), c: row('queued'), d: row('queued') }),
+    ).toEqual({
+      total: 4,
+      done: 0,
+      failed: 0,
+      current: undefined,
+      fraction: 0,
+      active: true,
+    });
+    const mid = runProgress(ids, {
+      a: row('installed'),
+      b: row('downloading', 50, 100),
+      c: row('queued'),
+      d: row('queued'),
+    });
+    expect(mid).toMatchObject({ done: 1, current: 'b', active: true });
+    expect(mid.fraction).toBeCloseTo(1.5 / 4);
+  });
+
+  it('treats a settled row as done and keeps failures counted', () => {
+    expect(runProgress(['a', 'b'], { b: row('failed') })).toMatchObject({
+      done: 2,
+      failed: 1,
+      fraction: 1,
+      active: false,
+    });
   });
 });

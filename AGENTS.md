@@ -243,7 +243,11 @@ tree, `PLECTRIFY_CATALOGUE_FILE`). Each entry's **`kind`** (`plugin` |
 `content`) is a trust decision acted on only in `CatalogueInstaller`;
 **`category`** and **`tags`** are cosmetic and must never be read as `kind`.
 Payloads live in per-platform `assets` keyed `linux-x64` / `macos-arm64` /
-`windows-x64`, with no default platform (`schemaVersion` 4). Neural Amp Modeler
+`windows-x64`, with no default platform (`schemaVersion` 4). A plugin package
+may carry **`pictures`** (captures of its editor, sources in
+`packaging/pictures/`, published by `host-pictures`): shown on its row, and
+given once to the drawer for a plugin that has no picture of its own. They are
+cosmetic, so a malformed one is dropped, not the catalogue. Neural Amp Modeler
 alone is *bundled* (`packaging/bundled-plugins.json`) rather than offered; a
 fresh installation installs the starter bundle once by itself; and a package
 run scans only the managed directory. The reasoning for each is in
@@ -685,6 +689,11 @@ OS.
   plugin (name + format) and the picture's size, no index, since
   every Plectrify on the machine writes here. Left out of backups (a capture can
   be taken again), removed by a reset. See *Module drawer and pictures*.
+- `catalogue-pictures/` — the Packages panel's pictures, `<sha256>.jpg` as
+  the signed catalogue pins them (`CataloguePictureCache`), served by address
+  like `plugin-thumbnails/`. A cache: pruned to what the catalogue names, left
+  out of backups, kept by a reset. See *Pictures* in
+  [`packaging/AGENTS.md`](packaging/AGENTS.md).
 - `backgrounds/` — the user's own rack background images (`<id>.jpg`, long
   edge 2560, plus `<id>.preview.jpg` for the picker), stored and served like
   `plugin-thumbnails/` (`BackgroundImageStore`). Work, so backed up and reset.
@@ -898,6 +907,9 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   - `Plectrify.StaleScanEntries` — which known entries a rescan of their file
     did not find again (the ghost a plugin rebuilt under a new ID leaves,
     issue #94).
+  - `Plectrify.CataloguePictures` — which picture names the web view may
+    serve, what fetched bytes must be to be kept, and a sync (fetch, repo
+    source, prune) over a temporary folder with the network replaced.
   - `Plectrify.BackgroundImages` — the rack background store's served names,
     scaling, preview crop and EXIF orientation, and `SpectrumTap`'s bands
     against synthetic tones.

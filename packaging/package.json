@@ -14,6 +14,8 @@
     "host-plugin": "tsx scripts/host-plugin.ts",
     "host-content": "tsx scripts/host-content.ts",
     "host": "tsx scripts/host.ts",
+    "import-pictures": "tsx scripts/import-pictures.ts",
+    "host-pictures": "tsx scripts/host-pictures.ts",
     "build-plugin": "tsx scripts/build-plugin.ts",
     "check-updates": "tsx scripts/check-updates.ts"
   },

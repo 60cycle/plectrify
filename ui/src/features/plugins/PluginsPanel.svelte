@@ -13,6 +13,7 @@
     ArrowSquareOutIcon,
     CheckIcon,
     CloudIcon,
+    DownloadSimpleIcon,
     FireIcon,
     FunnelIcon,
     GiftIcon,
@@ -37,9 +38,12 @@
     bundlePendingIds,
     describeInstallError,
     groupByCategory,
+    pendingDownloadBytes,
+    pendingInstallIds,
     queueInstallRows,
     reduceInstallProgress,
     resolveInstallIds,
+    runProgress,
     settleInstallRun,
     type CatalogueBundle,
     type CatalogueLink,
@@ -67,6 +71,7 @@
   import IconButton from '../../lib/components/IconButton.svelte';
   import InlineConfirmRow from '../../lib/components/InlineConfirmRow.svelte';
   import RowButton from '../../lib/components/RowButton.svelte';
+  import { tooltip } from '../../lib/components/tooltip.svelte';
   import { noteCatalogueArrived, refreshPhase } from './refreshState.svelte';
 
   interface Props {
@@ -85,6 +90,9 @@
   let patches = $state<Patch[]>([]);
   let plugins = $state<PluginInfo[]>([]);
   let rack = $state<RackModule[]>([]);
+  /** Whether any row has a picture yet — then the rows without one keep an
+      empty well of the same size, so names line up. */
+  const showPictures = $derived(catalogue.items.some((item) => item.pictures.length > 0));
 
   // The engine reference is stable for the panel's life, so these subscribe
   // once at mount rather than re-running on every state change.
@@ -234,6 +242,19 @@
     engine.uninstallPackages(unitInstalledIds(unit));
   }
 
+  /** Everything a row would offer a button for on this platform. */
+  const installAllIds = $derived(pendingInstallIds(catalogue, run));
+  const installAllBytes = $derived(pendingDownloadBytes(catalogue, run));
+  /** What the last Install all covers, dependencies included, so the button's
+      own place can say how it is going: the rows it marks may all be in
+      closed sections. */
+  let installAllRun = $state<string[]>([]);
+  const installAllProgress = $derived(runProgress(installAllRun, run));
+  function installAll(): void {
+    installAllRun = resolveInstallIds(installAllIds, catalogue.items);
+    install(installAllIds);
+  }
+
   let confirmingRemoveAll = $state(false);
   function removeAll(): void {
     confirmingRemoveAll = false;
@@ -370,133 +391,196 @@
   }
 </script>
 
-<!-- What a row says it is: its name, "+ patches" when a pack rides with it,
-     and one line under that. -->
-{#snippet rowIdentity(unit: PackageUnit, unavailable: boolean, detail: string)}
-  <div class="flex min-w-0 items-baseline gap-[.4rem]">
-    <span
-      class={[
-        'truncate text-[.8rem] font-medium transition-colors',
-        unavailable ? 'text-ink/45' : 'text-ink group-hover/id:text-accent',
-      ]}
-    >
-      {unit.lead.name}
-    </span>
-    {#if unit.extras.length > 0}
-      <span
-        class="flex-none rounded-full border border-control-edge-soft px-[.35rem] text-[.6rem] leading-[1.4] font-semibold tracking-[.04em] text-muted"
-      >
-        + patches
-      </span>
-    {/if}
-  </div>
-  <!-- Wrapped, never truncated: the sentence is the only thing telling four
-       reverbs apart. -->
-  <div class={['text-[.7rem] leading-[1.35]', unavailable ? 'text-muted/60' : 'text-muted']}>
-    {detail}
-  </div>
-{/snippet}
-
-<!-- One row: what it is called, what it is for, and the one thing it offers.
-     Removing an installed row is the hover action, quiet until it is aimed at. -->
+<!-- One row: what it looks like, what it is called, the one thing it offers,
+     and what it is for. A grid rather than a row of boxes, so the description
+     runs under the action as well and wraps to three lines rather than six:
+     picture | name … action
+             | description ……… -->
 {#snippet unitRow(unit: PackageUnit, detail: string)}
   {@const status = unitStatus(unit, run)}
   {@const unavailable = status.kind === 'unavailable'}
   {@const revealable = drawerTarget(unit) !== undefined}
   {@const removable = status.kind !== 'busy' && unitInstalledIds(unit).length > 0}
   {@const inUse = confirmingRemoveId === unit.lead.id ? modulesUsing(unit) : 0}
+  {@const picture = unit.lead.pictures[0]}
   <!-- The inset pulse, because a row fills its Card edge to edge and the Card
        clips: an outward ring would lose its sides. -->
   <div
     data-reveal-id={unit.lead.id}
     class={['group/row flex flex-col', revealedId === unit.lead.id && 'animate-reveal-pulse-inset']}
   >
-    <div class="flex items-center gap-1 pr-[.35rem]">
-      <!-- An installed row's name leads to the drawer, where it is used. -->
-      {#if revealable}
-        <button
-          type="button"
-          class="group/id min-w-0 flex-1 cursor-pointer rounded-md px-[.6rem] py-[.4rem] text-left hover:bg-control-hover focus-visible:[outline:var(--focus-ring)] focus-visible:outline-offset-(--focus-out)"
-          onclick={() => showInDrawer(unit.lead.id)}
-          aria-label="{unit.lead.name} — show in the module drawer"
+    <div
+      class={[
+        'relative grid items-start gap-x-[.6rem] rounded-md px-[.6rem] py-[.45rem]',
+        showPictures ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]',
+        revealable && 'hover:bg-control-hover',
+      ]}
+    >
+      <!-- What the plugin looks like, so a row is recognisable before it is
+           installed. Rows keep one well while any row has a picture, so names
+           line up down a section while the catalogue is only partly captured. -->
+      {#if picture}
+        <!-- Hovering shows it at the size it was captured. -->
+        <div
+          class="relative z-10 row-span-2 flex-none"
+          {@attach tooltip(unit.lead.name, {
+            image: picture.image,
+            imageSize: { width: picture.width, height: picture.height },
+            placement: 'left',
+          })}
         >
-          {@render rowIdentity(unit, unavailable, detail)}
-        </button>
-      {:else}
-        <div class="min-w-0 flex-1 px-[.6rem] py-[.4rem]">
-          {@render rowIdentity(unit, unavailable, detail)}
+          <img
+            src={picture.image}
+            alt=""
+            width={picture.width}
+            height={picture.height}
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+            class={[
+              'block h-[3rem] w-[4.5rem] rounded-md border border-control-edge-soft bg-control-on object-cover object-top',
+              unavailable && 'opacity-45',
+            ]}
+          />
         </div>
+      {:else if showPictures}
+        <div
+          class="row-span-2 h-[3rem] w-[4.5rem] rounded-md border border-control-edge-soft bg-control-on"
+          aria-hidden="true"
+        ></div>
       {/if}
 
-      {#if status.kind === 'busy'}
-        <IconButton
-          label="Cancel the install"
-          tip="Cancel"
-          tipPlacement="left"
-          tone="warn"
-          onclick={() => engine.cancelInstall()}
-        >
-          <XIcon size={13} />
-        </IconButton>
-      {:else if status.kind === 'failed'}
-        {#if status.item.available}
+      <!-- The name, and with it the whole row when an installed package leads
+           to the drawer: the button's ::after covers the row, under the
+           picture and the actions, which sit above it. -->
+      <div class="flex min-h-[1.6rem] min-w-0 items-center gap-[.4rem]">
+        {#if revealable}
+          <button
+            type="button"
+            class="peer/id min-w-0 cursor-pointer truncate text-left text-[.8rem] font-medium text-ink transition-colors group-hover/row:text-accent after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:[outline:var(--focus-ring)] focus-visible:after:outline-offset-(--focus-out)"
+            onclick={() => showInDrawer(unit.lead.id)}
+            aria-label="{unit.lead.name} — show in the module drawer"
+          >
+            {unit.lead.name}
+          </button>
+        {:else}
+          <span
+            class={[
+              'min-w-0 truncate text-[.8rem] font-medium',
+              unavailable ? 'text-ink/45' : 'text-ink',
+            ]}
+          >
+            {unit.lead.name}
+          </span>
+        {/if}
+        {#if unit.extras.length > 0}
+          <span
+            class="flex-none rounded-full border border-control-edge-soft px-[.35rem] text-[.6rem] leading-[1.4] font-semibold tracking-[.04em] text-muted"
+          >
+            + patches
+          </span>
+        {/if}
+      </div>
+
+      <div class="relative z-10 flex min-h-[1.6rem] items-center justify-end gap-1">
+        {#if status.kind === 'busy'}
+          <IconButton
+            label="Cancel the install"
+            tip="Cancel"
+            tipPlacement="left"
+            tone="warn"
+            onclick={() => engine.cancelInstall()}
+          >
+            <XIcon size={13} />
+          </IconButton>
+        {:else if status.kind === 'failed'}
+          {#if status.item.available}
+            <Button
+              size="sm"
+              disabled={catalogue.busy}
+              onclick={() => install(unitRetryIds(unit), { unitId: unit.lead.id })}
+            >
+              Retry
+            </Button>
+          {/if}
+        {:else if status.kind === 'update'}
           <Button
             size="sm"
+            tone="accent"
             disabled={catalogue.busy}
-            onclick={() => install(unitRetryIds(unit), { unitId: unit.lead.id })}
+            tip="Update to {unit.lead.version}"
+            tipPlacement="left"
+            onclick={() => install(status.ids, { unitId: unit.lead.id })}
           >
-            Retry
+            Update
           </Button>
+        {:else if status.kind === 'install'}
+          <Button
+            size="sm"
+            tone="accent"
+            disabled={catalogue.busy}
+            tip={installSize(unit, status.ids)}
+            tipPlacement="left"
+            onclick={() => install(status.ids, { unitId: unit.lead.id })}
+          >
+            Install
+          </Button>
+        {:else if status.kind === 'unavailable'}
+          <span class="text-[.65rem] whitespace-nowrap text-muted/70"
+            >Not available for this OS</span
+          >
         {/if}
-      {:else if status.kind === 'update'}
-        <Button
-          size="sm"
-          tone="accent"
-          disabled={catalogue.busy}
-          tip="Update to {unit.lead.version}"
-          tipPlacement="left"
-          onclick={() => install(status.ids, { unitId: unit.lead.id })}
-        >
-          Update
-        </Button>
-      {:else if status.kind === 'install'}
-        <Button
-          size="sm"
-          tone="accent"
-          disabled={catalogue.busy}
-          tip={installSize(unit, status.ids)}
-          tipPlacement="left"
-          onclick={() => install(status.ids, { unitId: unit.lead.id })}
-        >
-          Install
-        </Button>
-      {:else if status.kind === 'installed'}
-        <span
-          class="flex flex-none items-center gap-1 pr-1 text-[.68rem] text-muted group-focus-within/row:hidden group-hover/row:hidden"
-        >
-          <CheckIcon size={12} weight="bold" class="text-accent" aria-hidden="true" />
-          Installed
-        </span>
-      {:else}
-        <span class="shrink-0 pr-1 text-[.65rem] whitespace-nowrap text-muted/70">
-          Not available for this OS
-        </span>
-      {/if}
 
-      {#if removable}
-        <!-- Hidden until the row is pointed at or focused, but always in the
-             tab order, so the keyboard reaches it as the mouse does. -->
-        <IconButton
-          label="Remove {unit.lead.name}"
-          tip="Remove"
-          tipPlacement="left"
-          tone="warn"
-          class="opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
-          onclick={() => remove(unit)}
-        >
-          <TrashIcon size={13} />
-        </IconButton>
-      {/if}
+        {#if status.kind === 'installed'}
+          <!-- "Installed" and Remove share one cell, so the row never changes
+               width when the pointer arrives: the label goes invisible and the
+               button appears in its place. -->
+          <div class="grid items-center justify-items-end">
+            <span
+              class="col-start-1 row-start-1 flex items-center gap-1 text-[.68rem] whitespace-nowrap text-muted group-focus-within/row:invisible group-hover/row:invisible"
+            >
+              <CheckIcon size={12} weight="bold" class="text-accent" aria-hidden="true" />
+              Installed
+            </span>
+            {#if removable}
+              <IconButton
+                label="Remove {unit.lead.name}"
+                tip="Remove"
+                tipPlacement="left"
+                tone="warn"
+                class="col-start-1 row-start-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+                onclick={() => remove(unit)}
+              >
+                <TrashIcon size={13} />
+              </IconButton>
+            {/if}
+          </div>
+        {:else if removable}
+          <!-- Hidden until the row is pointed at or focused, but always in the
+               tab order, so the keyboard reaches it as the mouse does. -->
+          <IconButton
+            label="Remove {unit.lead.name}"
+            tip="Remove"
+            tipPlacement="left"
+            tone="warn"
+            class="opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100"
+            onclick={() => remove(unit)}
+          >
+            <TrashIcon size={13} />
+          </IconButton>
+        {/if}
+      </div>
+
+      <!-- Wrapped, never truncated: the sentence is the only thing telling four
+           reverbs apart. Under the action too, so it has the row's width. -->
+      <div
+        class={[
+          'col-span-2 text-[.7rem] leading-[1.35]',
+          unavailable ? 'text-muted/60' : 'text-muted',
+        ]}
+      >
+        {detail}
+      </div>
     </div>
 
     {#if status.kind === 'busy'}
@@ -823,8 +907,43 @@
         </p>
       {/if}
 
-      {#if installedCount > 0}
-        <div class="px-[.6rem] pt-[.2rem]">
+      {#if installAllProgress.active}
+        <!-- Install all's progress, where it was clicked: the rows it is
+             working through may all be in closed sections. -->
+        {@const p = installAllProgress}
+        {@const current = catalogue.items.find((item) => item.id === p.current)}
+        <div class="flex flex-col gap-[.3rem] px-[.6rem] pt-[.2rem]" role="status">
+          <div class="flex items-center gap-2">
+            <span class="min-w-0 flex-1 truncate text-[.7rem] text-muted">
+              Installing {Math.min(p.done + 1, p.total)} of {p.total}{current
+                ? ` · ${current.name}`
+                : ''}
+            </span>
+            <IconButton
+              label="Cancel the install"
+              tip="Cancel"
+              tipPlacement="left"
+              tone="warn"
+              onclick={() => engine.cancelInstall()}
+            >
+              <XIcon size={13} />
+            </IconButton>
+          </div>
+          <div class="h-0.75 overflow-hidden rounded-full bg-control-on">
+            <div
+              class="h-full bg-accent transition-[width] duration-200"
+              style:width="{Math.round(p.fraction * 100)}%"
+            ></div>
+          </div>
+        </div>
+      {:else if installAllIds.length > 0 || installedCount > 0}
+        {#if installAllProgress.failed > 0}
+          <p class="m-0 px-[.6rem] pt-[.2rem] text-[.7rem] leading-[1.35] text-warn">
+            {installAllProgress.failed} of {installAllProgress.total} could not be installed — their rows
+            say why.
+          </p>
+        {/if}
+        <div class="flex flex-wrap items-center gap-1 px-[.6rem] pt-[.2rem]">
           {#if confirmingRemoveAll}
             <InlineConfirmRow
               message={`Remove all ${installedCount} packages?`}
@@ -834,16 +953,34 @@
               onCancel={() => (confirmingRemoveAll = false)}
             />
           {:else}
-            <Button
-              variant="ghost"
-              size="sm"
-              tone="warn"
-              disabled={catalogue.busy}
-              onclick={() => (confirmingRemoveAll = true)}
-            >
-              <TrashIcon size={13} aria-hidden="true" />
-              Remove all
-            </Button>
+            {#if installAllIds.length > 0}
+              <!-- No confirmation: it only fetches what each row already
+                   offers, and every row can be removed again. -->
+              <Button
+                variant="ghost"
+                size="sm"
+                tone="accent"
+                disabled={catalogue.busy}
+                tip={installAllBytes > 0 ? `~${formatBytes(installAllBytes)}` : undefined}
+                tipPlacement="top"
+                onclick={installAll}
+              >
+                <DownloadSimpleIcon size={13} aria-hidden="true" />
+                Install all
+              </Button>
+            {/if}
+            {#if installedCount > 0}
+              <Button
+                variant="ghost"
+                size="sm"
+                tone="warn"
+                disabled={catalogue.busy}
+                onclick={() => (confirmingRemoveAll = true)}
+              >
+                <TrashIcon size={13} aria-hidden="true" />
+                Remove all
+              </Button>
+            {/if}
           {/if}
         </div>
       {/if}

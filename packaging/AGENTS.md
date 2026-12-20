@@ -165,8 +165,8 @@ some others". The slugs are `linux-x64`, `macos-arm64` and `windows-x64`
 (`ASSET_PLATFORMS`). A `linux-x64` asset is either pinned from an upstream
 zip that unzips to a `.vst3`, or — when upstream ships a tarball, as Surge XT
 and Dragonfly do — re-hosted by `host-plugin`'s Linux half; `build-plugin` has
-no Linux route yet, which is why OpenSpatialDelay (source-only for every
-release that has ever had Linux in view) is not offered there. A patch pack
+no Linux route yet, so a project that publishes Linux only as source is not
+offered there. A patch pack
 whose patches bake no path (QDelay, Lupex Chorus, Dragonfly) carries a
 `.linux-x64` folder identical to its Windows one; one that does bake a path
 must be authored against `/var/lib/Plectrify`. At least one is required — a package offered nowhere is not a
@@ -194,6 +194,53 @@ get a slightly worse answer — it finds no `assetUrl` at all — so this bump i
 real one: builds predating it reject the catalogue outright and keep their
 cached copy until updated. `Catalogue.cpp` says so by name rather than failing a
 field at a time.
+
+## Pictures
+
+A plugin package may carry **`pictures`**: one capture per plugin it installs,
+each `{ plugin, url, sha256, width, height }`, the row's own first. They do two
+things. The Packages panel shows the first one on the row, so a plugin can be
+recognised before it is installed. And once a scan knows a plugin by that name,
+the engine gives the drawer the picture, so it has a face before its editor has
+ever been opened (`PlectrifyEngine::seedCataloguePictures`).
+
+**Cosmetic, and read as such.** Like `category` and `tags`, a malformed
+picture is dropped and the catalogue stands (`parseCataloguePictures`). The
+field did not bump `schemaVersion`: an older build ignores it and offers every
+package as before. It still pins a SHA-256, because the bytes come over the
+network and are decoded in this process. `CataloguePictureCache` keeps only a
+JPEG that matches its pin and fits `maxSide`/`maxBytes`, as
+`<dataRoot>/catalogue-pictures/<sha256>.jpg`. The web view serves those names
+alone. The cache is synced after every catalogue refresh and pruned to what the
+catalogue names. It is a cache, so backups leave it out and a reset keeps it.
+
+**The drawer is given a picture once per plugin, ever.** `seeded.list` in
+`plugin-thumbnails/` records each plugin that was given one. A plugin that
+already has a picture of the user's own counts as given, so the user's own
+picture is never replaced, and removing it means no picture at all, not ours. A
+reset removes that folder, list included, which is what lets a fresh
+installation be seeded again. Matching is by name, VST3 only, like every drawer
+picture: the same plugin installed some other way gets the same face.
+
+**Sources live in the repo**, `packaging/pictures/<packageId>/<plugin>.jpg`.
+The file name is the plugin's name as a scan reports it, unescaped, because
+that is what the drawer matches. A name no OS can store as a file is refused
+rather than mangled into a picture nobody's drawer would match.
+`import-pictures` copies captures from the data root: the install markers say
+which files each package wrote, and `known_plugins.xml` says which plugin each
+file holds. `host-pictures` publishes what is in the folder, under
+`plugins/v1/pictures/<packageId>/<sha256>.jpg`. Objects are immutable and named
+by their hash, so a retake is a new object, and a catalogue still naming the old
+one keeps working. Whether to upload is asked of the public URL, not of the
+catalogue, so `--no-upload` (pin only) is caught up by the next real run. A
+Debug build reads this folder by hash before the network
+(`PLECTRIFY_PICTURES_SOURCE_DIR`), so a pinned picture shows before it is
+uploaded. `validate` holds each url to the one its hash names, and
+`--verify-assets` re-hashes the pictures with everything else.
+
+These are screenshots of other people's plugin interfaces, shown beside their
+name and project link to say what the row installs. Capture the plugin as it
+opens, at its defaults, with nothing of ours drawn over it.
 
 ## Installed patches
 
@@ -448,6 +495,8 @@ pnpm --dir packaging setup-r2                  # create/repair the bucket (idemp
 pnpm --dir packaging keygen                    # once, ever
 pnpm --dir packaging publish-catalogue         # key: ~/.plectrify/catalogue-signing.key
 pnpm --dir packaging check-updates             # are any pins behind upstream? (per platform)
+pnpm --dir packaging import-pictures           # captures of catalogue plugins -> packaging/pictures/
+pnpm --dir packaging host-pictures             # upload packaging/pictures/ and pin it
 pnpm --dir packaging verify-live               # does the shipped key accept what is live?
 # One command each, whichever machine you are at: it builds this platform and
 # writes this platform's assets[<slug>] entry. Run both machines per release.

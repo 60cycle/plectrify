@@ -84,6 +84,42 @@ juce::StringArray parseTagList (const juce::var& value)
     return tags;
 }
 
+/** A package's pictures, read as leniently as its labels and for the same
+    reason: they decide only what the panel and the drawer show, so a malformed
+    one costs a picture, while rejecting the catalogue over it would cost every
+    package in it. A second picture naming the same plugin is dropped (the
+    first wins), and so is anything past `maxPictures`, which no package needs
+    and which keeps a catalogue from queueing a download per entry. */
+std::vector<CataloguePicture> parseCataloguePictures (const juce::var& value)
+{
+    constexpr size_t maxPictures = 16;
+    std::vector<CataloguePicture> pictures;
+
+    const auto* entries = value.getArray();
+    if (entries == nullptr)
+        return pictures;
+
+    for (const auto& entry : *entries)
+    {
+        if (! entry.isObject() || pictures.size() >= maxPictures)
+            continue;
+
+        CataloguePicture picture;
+        picture.plugin = entry["plugin"].toString().trim();
+        picture.url    = entry["url"].toString();
+        picture.sha256 = entry["sha256"].toString();
+        picture.width  = static_cast<int> (entry["width"]);
+        picture.height = static_cast<int> (entry["height"]);
+
+        const auto repeat = std::any_of (pictures.begin(), pictures.end(),
+                                         [&] (const auto& p) { return p.plugin == picture.plugin; });
+        if (picture.isValid() && ! repeat)
+            pictures.push_back (std::move (picture));
+    }
+
+    return pictures;
+}
+
 /// Recursive wildcard match over forward-slash paths.
 ///
 /// `**` may cross separators, `*` may not — the distinction is what lets
@@ -170,6 +206,14 @@ juce::String toString (CatalogueSource source)
     }
 
     return "none";
+}
+
+bool CataloguePicture::isValid() const
+{
+    // Not lowercased on the way in: the hash names the cached file, and a
+    // mixed-case one is a hand edit worth losing a picture over.
+    return plugin.isNotEmpty() && isHttpsUrl (url) && isSha256Hex (sha256)
+        && width > 0 && height > 0 && width <= maxSide && height <= maxSide;
 }
 
 bool CatalogueAsset::isValid (const juce::String& what, juce::String& reasonOut) const
@@ -429,6 +473,7 @@ Catalogue parseCatalogueManifest (const juce::String& json, juce::String& errorO
         }
 
         p.dependsOn = dependency.toString();
+        p.pictures  = parseCataloguePictures (entry["pictures"]);
 
         juce::String reason;
         if (! p.isValid (reason))

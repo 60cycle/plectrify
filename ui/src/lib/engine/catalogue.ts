@@ -104,6 +104,23 @@ export interface CataloguePackage {
    *  what a click is about to fetch — installing a patch and silently pulling
    *  down a plugin as well would be the panel keeping something back. */
   dependsOn: string;
+  /** Pictures of the plugins this row installs, its own first — captures of
+   *  their editors that the catalogue publishes. Only the ones already on this
+   *  machine are listed (the engine fetches and checks them after each
+   *  refresh, and pushes again), so an empty list is normal: a package nobody
+   *  has captured, or a picture still on its way. */
+  pictures: CataloguePicture[];
+}
+
+/** One plugin's picture, as an address the web view serves — never a remote
+ *  URL; the engine has already fetched it and checked it against the signed
+ *  catalogue's hash. */
+export interface CataloguePicture {
+  /** The plugin's name as a scan reports it. */
+  plugin: string;
+  image: string;
+  width: number;
+  height: number;
 }
 
 /** Licence disclosure carried by the catalogue, so changing the offered
@@ -359,6 +376,59 @@ export function settleInstallRun(state: InstallRunState): InstallRunState {
   return next;
 }
 
+/** Where a run over several packages stands, for one line of feedback beside
+ *  the button that started it (Install all): the rows themselves may all sit
+ *  in closed sections. `ids` is what the run covers, dependencies included.
+ *  A package no longer in `run` has finished: settling drops finished rows. */
+export interface RunProgress {
+  total: number;
+  /** Finished, failed or not. */
+  done: number;
+  failed: number;
+  /** The package being worked on now, if any is past the queue. */
+  current?: string;
+  /** 0..1 over the whole run, counting the current download's share. */
+  fraction: number;
+  /** Something is still queued or working. */
+  active: boolean;
+}
+
+const WORKING: readonly InstallStage[] = [
+  'queued',
+  'downloading',
+  'verifying',
+  'extracting',
+  'installing',
+];
+
+export function runProgress(ids: readonly string[], run: InstallRunState): RunProgress {
+  let done = 0;
+  let failed = 0;
+  let current: string | undefined;
+  let partial = 0;
+  for (const id of ids) {
+    const row = run[id];
+    if (!row || !WORKING.includes(row.stage)) {
+      done++;
+      if (row?.stage === 'failed') failed++;
+      continue;
+    }
+    if (row.stage === 'queued') continue;
+    current ??= id;
+    partial +=
+      row.stage === 'downloading' ? (row.total > 0 ? Math.min(1, row.received / row.total) : 0) : 1;
+  }
+  const total = ids.length;
+  return {
+    total,
+    done,
+    failed,
+    current,
+    fraction: total === 0 ? 1 : Math.min(1, (done + partial) / total),
+    active: done < total,
+  };
+}
+
 /** The stage to render for a package: the live one while a run is in flight,
  *  otherwise what disk says. */
 export function stageForItem(item: CataloguePackage, run: InstallRunState): InstallStage {
@@ -520,6 +590,24 @@ function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
+/** A package's pictures off the wire. One with no address or no size is
+ *  dropped: the panel lays a picture out from its size before it loads. */
+function pictureList(value: unknown): CataloguePicture[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((entry) => {
+      const raw = (entry ?? {}) as Record<string, unknown>;
+      const picture = {
+        plugin: str(raw.plugin),
+        image: str(raw.image),
+        width: num(raw.width),
+        height: num(raw.height),
+      };
+      return picture.image && picture.width && picture.height ? picture : null;
+    })
+    .filter((picture): picture is CataloguePicture => picture !== null);
+}
+
 /** A category path off the wire. A bare string is read as a one-segment path,
  *  because the catalogue's own authoring format lets a single heading go
  *  without brackets and this normalizer must not be stricter than the format it
@@ -571,6 +659,7 @@ export function normalizeCatalogueState(data: unknown): CatalogueState {
         unlisted: item.unlisted === true,
         dir: str(item.dir),
         dependsOn: str(item.dependsOn),
+        pictures: pictureList(item.pictures),
       } satisfies CataloguePackage;
     })
     .filter((item): item is CataloguePackage => item !== null);

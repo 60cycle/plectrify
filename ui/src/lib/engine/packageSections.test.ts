@@ -32,6 +32,7 @@ function item(id: string, overrides: Partial<CataloguePackage> = {}): CatalogueP
     unlisted: false,
     dir: '',
     dependsOn: '',
+    pictures: [],
     ...overrides,
   };
 }

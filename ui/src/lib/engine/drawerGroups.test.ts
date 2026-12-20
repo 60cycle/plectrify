@@ -37,6 +37,7 @@ const pkg = (over: Partial<CataloguePackage> & { id: string }): CataloguePackage
   unlisted: false,
   dir: '',
   dependsOn: '',
+  pictures: [],
   ...over,
 });
 

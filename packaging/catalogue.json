@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 27,
+  "revision": 28,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -584,7 +584,7 @@
       ],
       "name": "Fire",
       "purpose": "Multiband distortion - 20 drive algorithms, per-band solo and mix",
-      "version": "1.5.0",
+      "version": "2.1.1",
       "licenseId": "AGPL-3.0-only",
       "licenseUrl": "https://raw.githubusercontent.com/jerryuhoo/Fire/master/LICENSE.md",
       "projectUrl": "https://github.com/jerryuhoo/Fire",
@@ -594,19 +594,19 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/jerryuhoo/Fire/releases/download/v1.5.0/Fire-1.5.0-Linux.zip",
-          "sha256": "774b75bc213ebb1728aebee2f51d7ee371f3cfd0eb103b4fc7faff8efc43ab8a",
-          "downloadBytes": 7121884
+          "url": "https://github.com/jerryuhoo/Fire/releases/download/v2.1.1/Fire-2.1.1-Linux.zip",
+          "sha256": "f03b6cfe40d839d56e1ea040116212f4722ba658b82480970cb5f49f3f0eab62",
+          "downloadBytes": 26635695
         },
         "macos-arm64": {
-          "url": "https://github.com/jerryuhoo/Fire/releases/download/v1.5.0/Fire-1.5.0-macOS.zip",
-          "sha256": "e4c63f6954ad89a4137d50de71dd9dd00486ad8afeca2f0ebaeb3b7c837e24b3",
-          "downloadBytes": 17985506
+          "url": "https://github.com/jerryuhoo/Fire/releases/download/v2.1.1/Fire-2.1.1-macOS.zip",
+          "sha256": "8a46e350c02722b84b56b381d9d087884511421ac29a07f7843f7fadb9fafb5d",
+          "downloadBytes": 75282191
         },
         "windows-x64": {
-          "url": "https://github.com/jerryuhoo/Fire/releases/download/v1.5.0/Fire-1.5.0-Windows.zip",
-          "sha256": "f47b578ff24684343966f36c3615357fbcca7c99e3c76116ea7dd4a494d46814",
-          "downloadBytes": 6992022
+          "url": "https://github.com/jerryuhoo/Fire/releases/download/v2.1.1/Fire-2.1.1-Windows.zip",
+          "sha256": "9f5570c77c00232016320eee0dd8974c842bf8c04d47d80f402f6677aad22453",
+          "downloadBytes": 25781534
         }
       },
       "_macNote": "BOTH PLATFORMS SHIP PLAIN ZIPS, which is why this entry needed no re-hosting on either. The mac zip lays out AU, CLAP and VST3 side by side and the include patterns select the VST3 alone; the bundle's binary is universal (x86_64 + arm64, checked in the Mach-O fat header), so it loads into the arm64-only Plectrify process, and the archive carries the project's _CodeSignature. That signature will not survive extraction through juce::ZipFile, which is the same position every other zip-shipped mac plugin here is in and why the build carries the disable-library-validation entitlement.",
@@ -865,9 +865,9 @@
       ],
       "name": "Prism Spiral",
       "purpose": "Pitch-shifting harmonizer with a magic feedback loop - harmonies, shimmer, detune and endless spirals",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/prism-spiral/v0.1.0/LICENSE",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/prism-spiral/v0.1.1/LICENSE",
       "projectUrl": "https://github.com/60cycle/prism-spiral",
       "include": [
         "**/*.vst3/**",
@@ -875,19 +875,19 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.0/PrismSpiral-0.1.0-Linux.zip",
-          "sha256": "d79631abe95b9e03ffe0b958356277cc18f39aca5511a67d57b44de5eb70d698",
-          "downloadBytes": 8906598
+          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.1/PrismSpiral-0.1.1-Linux.zip",
+          "sha256": "ae194f457f8b58c0fd1a23887780e0de24f0e04418b0e71051ca78239d9caeab",
+          "downloadBytes": 8906772
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.0/PrismSpiral-0.1.0-macOS.zip",
-          "sha256": "64660d81d160553788f85fa961fa7b2e8e760bab07756c215a9bc86f3fa68c50",
-          "downloadBytes": 15854027
+          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.1/PrismSpiral-0.1.1-macOS.zip",
+          "sha256": "f9d78a275160e8a8a49e9d96d9ee3e409fb3446fd7a3c2ec0a979703e163bfa8",
+          "downloadBytes": 15854351
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.0/PrismSpiral-0.1.0-Windows.zip",
-          "sha256": "2242ed302efcf956370426a5f844543b6d777a8e90f67c9f50f4d00a3656fa2c",
-          "downloadBytes": 6292660
+          "url": "https://github.com/60cycle/prism-spiral/releases/download/v0.1.1/PrismSpiral-0.1.1-Windows.zip",
+          "sha256": "04706ae847c915b356ee4b14170316fff1dc614449e19728304c44e8469643c1",
+          "downloadBytes": 6292911
         }
       },
       "_placementNote": "Filed under Modulation and tagged with it rather than given a 'Pitch' subsection or chip of its own: a heading or chip holding one entry narrows nothing (see the tags comment at the top). Detune and shimmer are what a player looks for under modulation anyway.",
@@ -1099,9 +1099,9 @@
       ],
       "name": "Echo Dock",
       "purpose": "A classic delay module's original DSP program on an emulated DSP - tape, digital and analog echoes, ping-pong, reverse. Bring your own firmware image",
-      "version": "0.3.2",
+      "version": "0.4.0",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/echodock/v0.3.2/LICENSE-AGPL-3.0",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/echodock/v0.4.0/LICENSE-AGPL-3.0",
       "projectUrl": "https://github.com/60cycle/echodock",
       "include": [
         "**/*.vst3/**",
@@ -1109,19 +1109,19 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.3.2/EchoDock-0.3.2-Linux.zip",
-          "sha256": "03c9a836744230972327db27551120d38d62f950e7343fd9c8d65772f6e5f893",
-          "downloadBytes": 6651774
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.4.0/EchoDock-0.4.0-Linux.zip",
+          "sha256": "3cdd91fd3e90d61cfa21482b9b901a406d5b1fa77d3dfd0c08eafc9dcf0ff024",
+          "downloadBytes": 6692394
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.3.2/EchoDock-0.3.2-macOS.zip",
-          "sha256": "ce489cd7f9a95c502bfe3ada44cb8014cac20d68af240ac9bb7da67d149b7a90",
-          "downloadBytes": 15064392
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.4.0/EchoDock-0.4.0-macOS.zip",
+          "sha256": "6e1258cb0de77a7955f7104ec102320ed872e68cfe39c9959a1815565322e4e7",
+          "downloadBytes": 15198600
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.3.2/EchoDock-0.3.2-Windows.zip",
-          "sha256": "7990962ad66dd888e96cf7de1ae2a3bf4957f485bd9431bbd58707788e5667bb",
-          "downloadBytes": 6669218
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.4.0/EchoDock-0.4.0-Windows.zip",
+          "sha256": "621a610c024e02b03316c08db2bf1bfa84f9bebe3ace2fabb253897268d3adc8",
+          "downloadBytes": 6685366
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",

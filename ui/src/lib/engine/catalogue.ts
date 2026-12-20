@@ -56,19 +56,16 @@ export interface CataloguePackage {
    *  read it. It stays as cosmetic as it ever was: nesting is display, not
    *  trust, and `kind` still decides everything about the payload. */
   category: string[];
-  /** Cross-cutting labels the panel offers as filter chips — what a package
-   *  *is*, as against the one place it is filed.
+  /** Cross-cutting labels — what a package *is*, as against the one place it
+   *  is filed: a multi-effect rack is a distortion and a delay and a reverb,
+   *  and it sits in exactly one section.
    *
-   *  A second cosmetic field rather than more `category`, because they answer
-   *  different questions and a package has one answer to the first and several
-   *  to the second: a multi-effect rack is a distortion and a delay and a
-   *  reverb, and it sits in exactly one section. Chips were built from the
-   *  top-level heading until that showed its limit — with everything on offer
-   *  filed under "Effects", the row read "Effects 22" and narrowed nothing.
-   *
-   *  Empty is a legitimate answer, not an oversight: an entry with no tag
-   *  simply appears under no chip. Cosmetic at the same depth `category` is —
-   *  `kind` still decides everything about the payload. */
+   *  The panel drew these as filter chips until it became an accordion of
+   *  sections (see packageSections.ts); nothing on screen reads them now. They
+   *  stay in the format and across the bridge because a catalogue already
+   *  publishes them and a build that reads them again needs no schema change.
+   *  Cosmetic at the same depth `category` is — `kind` still decides everything
+   *  about the payload. */
   tags: string[];
   name: string;
   purpose: string;
@@ -163,11 +160,8 @@ export interface CatalogueLink {
    *  `groupByCategory`. Empty means uncategorised. Data rather than UI so that
    *  offering a new kind of download needs no release. */
   category: string[];
-  /** The same chip labels a package carries, and the reason links have them at
-   *  all: a chip is a question about what you are after ("reverb", "amps"),
-   *  and the honest answer often includes something Plectrify does not host.
-   *  Choosing a chip used to drop the link cards whole, which quietly made
-   *  "Reverb" mean "the reverbs we install". */
+  /** The same labels a package carries (see `CataloguePackage.tags`): kept in
+   *  the format, read by nothing on screen since the panel lost its chips. */
   tags: string[];
   label: string;
   url: string;
@@ -388,117 +382,6 @@ export function isUpdatable(item: CataloguePackage): boolean {
  *  over the rows that offer a button at all. */
 export function isInstallable(item: CataloguePackage): boolean {
   return !item.installed && item.available;
-}
-
-/** Which slice of the catalogue the panel is showing. `all` is the catalogue
- *  as published; the rest are the questions the status line used to state
- *  without offering any way to act on.
- *
- *  `installed` is not the complement of `installable`: a package this platform
- *  has no payload for is in neither, which is the point of having both. */
-export type PackageView = 'all' | 'installable' | 'installed' | 'updatable';
-
-/** Whether an entry answers to what was typed in the filter box. Name, purpose,
- *  headings and tags all match, because all four are on screen: someone who
- *  reads "Reverb" over five rows, or on a chip, and types it should not be told
- *  there is nothing there. Case- and edge-insensitive, and an empty query
- *  matches everything — the filter narrows, it never hides. */
-function matchesQuery(
-  entry: {
-    name: string;
-    purpose: string;
-    category: readonly string[];
-    tags: readonly string[];
-  },
-  needle: string,
-): boolean {
-  if (needle === '') return true;
-  return [entry.name, entry.purpose, ...entry.category, ...entry.tags].some((field) =>
-    field.toLowerCase().includes(needle),
-  );
-}
-
-/** Whether an entry carries a chip's label. Exact, and case-sensitively so: a
- *  tag is picked from a chip the catalogue itself wrote, never typed, so two
- *  spellings of one label are an authoring mistake worth seeing as two chips
- *  rather than quietly merging. */
-function hasTag(entry: { tags: readonly string[] }, tag: string): boolean {
-  return entry.tags.includes(tag);
-}
-
-/** The rows to render, given the chosen view and what is typed in the filter.
- *
- *  A package with no payload for this platform is dropped from `installable`
- *  rather than shown greyed: the view exists to answer "what can I add", and a
- *  row whose button is permanently absent is not an answer to it. It keeps its
- *  place under `all`, which is where the catalogue is not to look thinner per
- *  OS than it is. */
-export function filterPackages(
-  items: readonly CataloguePackage[],
-  view: PackageView,
-  query: string,
-  tag = '',
-): CataloguePackage[] {
-  const needle = query.trim().toLowerCase();
-  return items.filter((item) => {
-    if (tag !== '' && !hasTag(item, tag)) return false;
-    if (view === 'installable' && !isInstallable(item)) return false;
-    // What is on disk, whatever the catalogue can offer this platform today:
-    // an installed package keeps working after its payload stops being
-    // published, and a view of "what have I got" that dropped it would be
-    // answering about the catalogue rather than about the machine.
-    if (view === 'installed' && !item.installed) return false;
-    if (view === 'updatable' && !isUpdatable(item)) return false;
-    return matchesQuery(item, needle);
-  });
-}
-
-/** One chip per tag present in `entries`, with how many carry it, in the order
- *  the tag was first seen. First appearance rather than by count, for the same
- *  reason sections are: the order is then the catalogue's, editable from the
- *  JSON alone, and a chip does not move under the reader as a filter narrows.
- *
- *  Takes one flat list so packages and links can be counted together — a chip
- *  is a question about what someone is after, and hiding the links from its
- *  number would make "Reverb 6" mean "the six reverbs we install" while the
- *  card below it named three more.
- *
- *  Counted over whatever list it is handed rather than over the whole
- *  catalogue, so the panel feeds it the rows a view and a query have already
- *  left standing: a chip is then never offered for a selection that would come
- *  up empty, and its number always matches what clicking it produces. */
-export function tagCounts(
-  entries: readonly { tags: readonly string[] }[],
-): { tag: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const entry of entries) {
-    // An entry that somehow repeats a tag counts once — the normalizer drops
-    // duplicates, so this only bites on a hand-built list in a test.
-    for (const tag of new Set(entry.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  }
-
-  return [...counts].map(([tag, count]) => ({ tag, count }));
-}
-
-/** The same query, and the same chip, against the outbound links. No view:
- *  none of the narrowing views is a question a link can answer — nothing here
- *  is installed, so "what can I add" and "what is behind" both exclude the lot,
- *  and the panel drops the sections whole rather than rendering empty cards.
- *
- *  A tag is different in kind, which is why it is here and the view is not: it
- *  asks what someone is after rather than what is on their disk, and half the
- *  answer to "amps" is a link. */
-export function filterLinks(
-  links: readonly CatalogueLink[],
-  query: string,
-  tag = '',
-): CatalogueLink[] {
-  const needle = query.trim().toLowerCase();
-  return links.filter(
-    (link) =>
-      (tag === '' || hasTag(link, tag)) &&
-      matchesQuery({ ...link, name: link.label, purpose: link.note }, needle),
-  );
 }
 
 /**

@@ -702,10 +702,6 @@ export interface AppSettings {
   /** Simple keeps the metronome focused on tempo and transport; Expert reveals
       meter, subdivision, volume, accent-pattern, and MIDI mapping controls. */
   metronomeViewMode: ToolViewMode;
-  /** Simple keeps the Packages panel to the bundle and the install list;
-      Expert reveals the filter box, views and tag chips, the outbound link
-      cards, and the licence disclosure. */
-  packagesViewMode: ToolViewMode;
   /** Simple keeps the noise gate's slideout to on/off and the threshold;
       Expert reveals shape, attack, hold, release and range. */
   noiseGateViewMode: ToolViewMode;

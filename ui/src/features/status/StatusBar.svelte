@@ -95,8 +95,8 @@
   let gatePanelFocused = $state(false);
   const gatePanelOpen = $derived(hoverOpens('gate') || gatePanelFocused || gateMidiLearning);
 
-  // The LEVEL pill's, the gate's arrangement: the click is auto level's
-  // on/off, and levelling the rig now and the level bars wait behind a hover. Not while a capture runs — the
+  // The LEVEL pill's: the click levels the rig, and auto level's on/off and
+  // the level bars — set once, not reached for — wait behind a hover. Not while a capture runs — the
   // player's eyes belong on the guitar then, and the pill says PLAY….
   let levelPanelFocused = $state(false);
   const levelPanelOpen = $derived(
@@ -375,14 +375,13 @@
         enabled={appSettings.autoLevel}
         listening={autoLevel.phase === 'listening'}
         progress={autoLevel.progress}
-        onToggle={() => onSetAppSettings({ autoLevel: !appSettings.autoLevel })}
+        onLevelNow={() => autoLevel.levelNow()}
         onCancel={() => autoLevel.cancel()}
       />
       {#if levelPanelOpen}
         <LevelPanel
           autoLevel={appSettings.autoLevel}
           onAutoLevel={(on) => onSetAppSettings({ autoLevel: on })}
-          onLevelNow={() => autoLevel.levelNow()}
           showAll={appSettings.moduleLevelBars}
           onShowAll={(on) => onSetAppSettings({ moduleLevelBars: on })}
           limiter={capabilities.outputLimiter}

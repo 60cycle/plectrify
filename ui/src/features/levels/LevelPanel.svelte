@@ -41,8 +41,8 @@
   </p>
 
   <p class={hint}>
-    Click LEVEL and play for a few seconds: quiet modules come up, ones that are too loud come down,
-    boosts keep their push, and the output is set to a comfortable level. You can undo it.
+    Click LEVEL RIG and play for a few seconds: quiet modules come up, ones that are too loud come
+    down, boosts keep their push, and the output is set to a comfortable level. You can undo it.
   </p>
 
   <div class={divider}></div>
@@ -53,7 +53,7 @@
   </div>
   <p class={hint}>
     When you add, remove or move a module, it listens the next time you play and turns down any
-    module that clips. Nothing else changes. The dot on LEVEL is lit while it is on.
+    module that clips. Nothing else changes. The tag on LEVEL RIG says AUTO while it is on.
   </p>
 
   <div class={row}>

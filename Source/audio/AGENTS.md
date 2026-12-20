@@ -128,7 +128,7 @@ fixed rule (`levelModeFor`) — no modes, no loudness choice:
   its own trims) — **only turns down a module that goes over full scale**
   (`hot`). Adding a pedal must not move a sound the player already set. It
   can be switched off (`AppSettings.autoLevel`, on by default).
-- A click on the status bar's **LEVEL** pill **gain-stages** the whole rig
+- A click on the status bar's **LEVEL RIG** pill **gain-stages** the whole rig
   (`stage`):
   every module is set afresh from its plugin's own output, one that comes out
   quieter than it goes in is raised to unity, and one that adds level keeps
@@ -147,11 +147,13 @@ once (`AppSettings.moduleLevelBars`, off by default).
 Those two switches are auto level's only preferences, and they live in the
 LEVEL pill's hover slideout (`LevelPanel`, built like the mute's), not in
 Settings and not on the pill's click: they are set once, while levelling the
-rig is what a player reaches for, so the click levels. The pill is still auto
-level's indicator — an accent tint with a lit dot when on, idle grey with a
-hollow dot when off; not GATE's solid glow, since auto level is on by default
-and a pill glowing all evening stops being read. While a capture runs the pill
-says PLAY… and a click cancels it.
+rig is what a player reaches for, so the click levels. The label is that verb,
+LEVEL RIG, and a small tag after it is auto level's state — AUTO in the
+accent, or a muted OFF — while the pill itself stays the idle grey, since auto
+level is on by default and a pill tinted all evening stops being read. While a
+capture runs the pill turns accent, says KEEP PLAYING… and a click cancels it.
+The look was chosen from five variations; a pill that only said LEVEL with a
+lit dot did not tell players what it did or what state it was in.
 
 The **output limiter** (`OutputLimiter`, in `OutputLevelProcessor` after the
 gain and mute ramp, before the meter) is a linked-stereo brickwall at −1 dBFS

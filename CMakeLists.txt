@@ -245,7 +245,15 @@ option(PLECTRIFY_HOST_LEGACY_PLUGINS
 if (PLECTRIFY_HOST_LEGACY_PLUGINS)
     FetchContent_Declare(
         FST
-        GIT_REPOSITORY https://git.iem.at/zmoelnig/FST.git
+        # Our unmodified mirror of https://git.iem.at/zmoelnig/FST.git, IEM
+        # Graz's own GitLab, which is FST's home. That server going down made
+        # every CI and release build fail at this clone (December 2026), so
+        # the build fetches from GitHub, where the rest of its sources already
+        # live. The mirror carries upstream's full history and tags; the
+        # commit pin below is what the provenance gate checks, so the host
+        # does not change what is built. To move to a newer FST, push the new
+        # upstream commit to the mirror first, then bump the pin.
+        GIT_REPOSITORY https://github.com/60cycle/FST.git
         GIT_TAG        30f49e6fe97cb822eaadcc6e1ae9941d004bff54 # FST 0.177.0
         # Not shallow: a depth-1 clone of a bare commit hash leans on the server
         # allowing fetch-by-SHA, and the whole repository is a few hundred KB.

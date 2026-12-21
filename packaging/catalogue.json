@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 28,
+  "revision": 29,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -1417,9 +1417,9 @@
       ],
       "name": "Redbean",
       "purpose": "A classic 2000s amp modeler running its original firmware on an emulated DSP - amps, cabs and effects. Bring your own firmware file",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/redbean/v0.2.0/LICENSE",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/redbean/v0.3.0/LICENSE",
       "projectUrl": "https://github.com/60cycle/redbean",
       "include": [
         "**/*.vst3/**",
@@ -1427,19 +1427,19 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/redbean/releases/download/v0.2.0/Redbean-0.2.0-Linux.zip",
-          "sha256": "469b72000e33e83aa4fa8e101f50077aa98172df03e7ffe1b608e49ebc9c551a",
-          "downloadBytes": 5533057
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.3.0/Redbean-0.3.0-Linux.zip",
+          "sha256": "e72fe30167e58b5113c65706f7365fbdbda7eeae3443b3a364ddb0bf9c5b804f",
+          "downloadBytes": 5534779
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/redbean/releases/download/v0.2.0/Redbean-0.2.0-macOS.zip",
-          "sha256": "e3f5de1244d9aafcebc8d51b5cf78540eb0297699ce6fd3c2e4c929b356b84b3",
-          "downloadBytes": 13170159
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.3.0/Redbean-0.3.0-macOS.zip",
+          "sha256": "0a75b79728501de44b7c181f56ef10f53464ba94b5e16d30066b5a54a1243078",
+          "downloadBytes": 13171719
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/redbean/releases/download/v0.2.0/Redbean-0.2.0-Windows.zip",
-          "sha256": "7080d409f2f305cb377fb492507f3f02f11377b2d08fe8d60432d2f717dd2444",
-          "downloadBytes": 6514632
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.3.0/Redbean-0.3.0-Windows.zip",
+          "sha256": "2825b85f2da04fd77af0e1c44b4377c632c9a0d5c06cb31b32c45dd76f7bc128",
+          "downloadBytes": 6517110
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it. Here the firmware is the manufacturer's own update file, which the user downloads from them under their licence agreement; until it is added the plugin plays a simple stand-in amp.",

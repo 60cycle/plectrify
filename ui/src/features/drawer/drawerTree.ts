@@ -2,6 +2,7 @@ import {
   groupPluginsByMaker,
   makerTagNames,
   patchGroups,
+  patchHeadingTag,
   type PatchHeadingKind,
 } from '../../lib/engine/drawerGroups';
 import {
@@ -65,15 +66,20 @@ export const NO_FILTER: DrawerFilter = {
   tags: { tone3000: [], patches: [], plugins: [] },
 };
 
+/** What an automatic tag stands for: a plugin's maker on the Plugins tab, a
+    tone's gear (Amp + Cab, Pedal…) on the TONE3000 tab, a patch's group (My
+    patches or its pack) on the Patches tab. */
+export type AutoTagKind = 'maker' | 'gear' | 'group';
+
 /** One filter chip in a bar. `count` is how many of the bar's items carry
-    its tag within the search and format. `auto` marks a plugin maker's chip,
-    which nobody added and nobody can rename or delete (see
-    `buildDrawerTree`). */
+    its tag within the search and format. `auto` marks a chip nobody added and
+    nobody can rename or delete — a plugin's maker, a tone's gear or a
+    patch's group (see `buildDrawerTree`) — and says which. */
 export interface TagChip {
   tag: string;
   count: number;
   selected: boolean;
-  auto?: true;
+  auto?: AutoTagKind;
 }
 
 export interface DrawerHeading<T> {
@@ -197,6 +203,7 @@ function buildBar<T>(
   /** Tags the bar's items carry without anyone adding them, chipped after
       the user's own; one a user tag already names is that chip. */
   autoTags: readonly string[] = [],
+  autoKind: AutoTagKind = 'maker',
 ): DrawerBar<T> {
   const chosenTags = filter.tags[key];
   const base = source.items.filter(source.base);
@@ -224,7 +231,7 @@ function buildBar<T>(
     ...allTags.map(chipFor),
     ...autoTags
       .filter((tag) => !allTags.includes(tag))
-      .map((tag): TagChip => ({ ...chipFor(tag), auto: true })),
+      .map((tag): TagChip => ({ ...chipFor(tag), auto: autoKind })),
   ].filter(offered);
   const headings = flat
     ? shown.length > 0
@@ -285,6 +292,21 @@ export function buildDrawerTree(input: {
     (filter.format === 'all' || pluginFormatOf(p.format) === filter.format) &&
     (!q || matchPlugin(p, q, input.legacyExtension, pluginTags(p, tagState)));
 
+  // A patch likewise carries its heading as a tag (`patchHeadingTag`): a
+  // TONE3000 download its gear, so "Pedal" is a chip on the TONE3000 tab, and
+  // every other patch "My patches" or its pack's name on the Patches tab.
+  // Every heading present is one, in heading order, counted over the whole
+  // list like the makers; never stored.
+  const headingTag = new Map(input.patches.map((p) => [p, patchHeadingTag(p, input.packages)]));
+  const tagsOfPatch = (p: Patch) => {
+    const own = patchTags(p, tagState);
+    const auto = headingTag.get(p);
+    return auto && !own.includes(auto) ? [...own, auto] : own;
+  };
+  const headingTags = (items: readonly Patch[]) => [
+    ...new Set(patchGroups(items, input.packages).map((g) => headingTag.get(g.patches[0]) ?? '')),
+  ];
+
   const patchTagNames = tagNames(input.patches, [], tagState);
   const patchBar = (key: 'tone3000' | 'patches', items: readonly Patch[]) =>
     buildBar<Patch>(
@@ -292,7 +314,7 @@ export function buildDrawerTree(input: {
       {
         items,
         base: patchBase,
-        tags: (p) => patchTags(p, tagState),
+        tags: tagsOfPatch,
         title: patchTitle,
         headings: (shown) =>
           patchGroups(shown, input.packages).map(({ patches: groupItems, ...heading }) =>
@@ -306,6 +328,8 @@ export function buildDrawerTree(input: {
       filter,
       patchTagNames,
       flat,
+      headingTags(items),
+      key === 'tone3000' ? 'gear' : 'group',
     );
   const tone3000 = patchBar(
     'tone3000',

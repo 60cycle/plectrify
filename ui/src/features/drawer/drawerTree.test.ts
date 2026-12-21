@@ -89,6 +89,8 @@ const build = (input: {
     favoritesSort: input.favoritesSort,
   });
 
+/** A bar's chips without its automatic ones: what the user tagged. */
+const own = (bar: DrawerBar<unknown>) => bar.chips.filter((c) => !c.auto);
 const labels = (bar: DrawerBar<unknown>) => bar.headings.map((h) => h.label);
 const ids = (bar: DrawerBar<{ id: string }>) =>
   bar.headings.flatMap((h) => h.items.map((i) => i.id));
@@ -117,8 +119,8 @@ describe('buildDrawerTree — automatic headings', () => {
       patches: [patch({ id: 'mine' }), patch({ id: 't', tone3000: tone('amp') })],
       tags: { patchTags: { mine: ['Clean'], t: ['Heavy'] } },
     });
-    expect(tree.patches.chips.map((c) => c.tag)).toEqual(['Clean']);
-    expect(tree.tone3000.chips.map((c) => c.tag)).toEqual(['Heavy']);
+    expect(own(tree.patches).map((c) => c.tag)).toEqual(['Clean']);
+    expect(own(tree.tone3000).map((c) => c.tag)).toEqual(['Heavy']);
   });
 
   it('ignores a category for the heading — it is a tag now', () => {
@@ -175,7 +177,7 @@ describe('buildDrawerTree — tags and favourites', () => {
   });
 
   it('offers chips with what each would leave', () => {
-    const chips = build({ patches, tags }).patches.chips;
+    const chips = own(build({ patches, tags }).patches);
     expect(chips).toEqual([
       { tag: 'Live', count: 2, selected: false },
       { tag: 'Solo', count: 1, selected: false },
@@ -183,7 +185,7 @@ describe('buildDrawerTree — tags and favourites', () => {
   });
 
   it('hides no chip when one is chosen: a tag counts what carries it', () => {
-    const chips = build({ patches, tags, filter: { tags: ['Solo'] } }).patches.chips;
+    const chips = own(build({ patches, tags, filter: { tags: ['Solo'] } }).patches);
     expect(chips).toEqual([
       { tag: 'Live', count: 2, selected: false },
       { tag: 'Solo', count: 1, selected: true },
@@ -192,7 +194,7 @@ describe('buildDrawerTree — tags and favourites', () => {
 
   it('keeps a chosen chip nothing carries, so it can be unchosen', () => {
     const none = build({ patches: [patch({ id: 'x' })], filter: { tags: ['Gone'] } });
-    expect(none.patches.chips).toEqual([]);
+    expect(own(none.patches)).toEqual([]);
     const kept = build({ patches, tags, filter: { tags: ['Live'] } });
     expect(kept.patches.chips.find((c) => c.tag === 'Live')?.selected).toBe(true);
   });
@@ -294,7 +296,7 @@ describe('buildDrawerTree — tags and favourites', () => {
       tags: { ...tags, pluginTags: { 'vst3/Verb': ['Ambient'] } },
     });
     expect(tree.plugins.chips.map((c) => c.tag)).toEqual(['Ambient']);
-    expect(tree.patches.chips.map((c) => c.tag)).toEqual(['Live', 'Solo']);
+    expect(own(tree.patches).map((c) => c.tag)).toEqual(['Live', 'Solo']);
   });
 });
 
@@ -312,8 +314,8 @@ describe('buildDrawerTree — maker tags', () => {
     const tree = build({ plugins, tags: { pluginTags: { 'vst3/Comp': ['Dynamics'] } } });
     expect(tree.plugins.chips).toEqual([
       { tag: 'Dynamics', count: 1, selected: false },
-      { tag: 'Airwindows', count: 2, selected: false, auto: true },
-      { tag: 'Neural DSP', count: 2, selected: false, auto: true },
+      { tag: 'Airwindows', count: 2, selected: false, auto: 'maker' },
+      { tag: 'Neural DSP', count: 2, selected: false, auto: 'maker' },
     ]);
   });
 
@@ -338,7 +340,60 @@ describe('buildDrawerTree — maker tags', () => {
 
   it('puts no maker on a patch', () => {
     const patches = [patch({ id: 'p' })];
-    expect(build({ patches, plugins }).patches.chips).toEqual([]);
+    expect(build({ patches, plugins }).patches.chips.map((c) => c.auto)).toEqual(['group']);
+  });
+});
+
+describe('buildDrawerTree — heading tags', () => {
+  const patches = [
+    patch({ id: 't1', tone3000: tone('pedal') }),
+    patch({ id: 't2', tone3000: tone('amp-cab') }),
+    patch({ id: 't3', tone3000: tone('pedal') }),
+    patch({ id: 'mine' }),
+    patch({ id: 'pack1', readOnly: true }),
+    patch({ id: 'gone', readOnly: true }),
+  ];
+  const packages = [pkg({ id: 'pack1', name: 'JTM45' })];
+
+  it('chips each TONE3000 gear present, in heading order, after the user’s tags', () => {
+    const tree = build({ patches, packages, tags: { patchTags: { t1: ['Fender'] } } });
+    expect(tree.tone3000.chips).toEqual([
+      { tag: 'Fender', count: 1, selected: false },
+      { tag: 'Amp + Cab', count: 1, selected: false, auto: 'gear' },
+      { tag: 'Pedal', count: 2, selected: false, auto: 'gear' },
+    ]);
+  });
+
+  it('chips My patches and each pack on the Patches tab, in heading order', () => {
+    expect(build({ patches, packages }).patches.chips).toEqual([
+      { tag: 'My patches', count: 1, selected: false, auto: 'group' },
+      { tag: 'JTM45', count: 1, selected: false, auto: 'group' },
+      { tag: 'Packs', count: 1, selected: false, auto: 'group' },
+    ]);
+  });
+
+  it('narrows to a gear like any tag, OR with the others', () => {
+    const pedals = build({ patches, packages, filter: { toneTags: ['Pedal'] } });
+    expect(ids(pedals.tone3000)).toEqual(['t1', 't3']);
+    const both = build({
+      patches,
+      packages,
+      tags: { patchTags: { t2: ['Fender'] } },
+      filter: { toneTags: ['Pedal', 'Fender'] },
+    });
+    expect(ids(both.tone3000)).toEqual(['t1', 't2', 't3']);
+  });
+
+  it('drops a gear chip once no tone of that gear is left', () => {
+    const tree = build({ patches: patches.filter((p) => p.id !== 't2'), packages });
+    expect(tree.tone3000.chips.map((c) => c.tag)).toEqual(['Pedal']);
+  });
+
+  it('shows a user tag of the same name once, as the user’s', () => {
+    const tree = build({ patches, packages, tags: { patchTags: { t2: ['Pedal'] } } });
+    expect(tree.tone3000.chips.filter((c) => c.tag === 'Pedal')).toEqual([
+      { tag: 'Pedal', count: 3, selected: false },
+    ]);
   });
 });
 

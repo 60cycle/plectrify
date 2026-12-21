@@ -478,9 +478,9 @@
       ],
       "name": "Box4",
       "purpose": "Three classic 4-button pedals - delay, modulation, filter - running their original firmware. Bring your own firmware image",
-      "version": "0.4.2",
+      "version": "0.5.0",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/box4/v0.4.2/LICENSE-AGPL-3.0",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/box4/v0.5.0/LICENSE-AGPL-3.0",
       "projectUrl": "https://github.com/60cycle/box4",
       "include": [
         "**/*.vst3/**",
@@ -488,19 +488,19 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.4.2/Box4-0.4.2-Linux.zip",
-          "sha256": "5b05e7c703c7a9ff2e95d888ab4c53c7af85ef5e647036078f789245580ac8e6",
-          "downloadBytes": 6732510
+          "url": "https://github.com/60cycle/box4/releases/download/v0.5.0/Box4-0.5.0-Linux.zip",
+          "sha256": "6a7359d37d599084e1bd80791ce9cd7994828f77ead0f4b832cd401da328294c",
+          "downloadBytes": 6827606
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.4.2/Box4-0.4.2-macOS.zip",
-          "sha256": "2784b5ddd244ba268b000ebd43b443b53decb3d4a8a3d07c88b2294a889383f2",
-          "downloadBytes": 15328540
+          "url": "https://github.com/60cycle/box4/releases/download/v0.5.0/Box4-0.5.0-macOS.zip",
+          "sha256": "fa5a1bf09de98dd4964a2c4ea3b66861639d8d299b0631c752037f468db2e3c0",
+          "downloadBytes": 15635261
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.4.2/Box4-0.4.2-Windows.zip",
-          "sha256": "a95808d40b704249cbb97b1a2b00c01b680d17b1dfb295d824603aa9a3d4ff17",
-          "downloadBytes": 6723525
+          "url": "https://github.com/60cycle/box4/releases/download/v0.5.0/Box4-0.5.0-Windows.zip",
+          "sha256": "5b5d3a08a2da21845e34be30bb4ab9dc668bb076ddbbf19449a05eb5b731cf98",
+          "downloadBytes": 6787327
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",

@@ -139,9 +139,9 @@
       >
         <img
           src={screenshotRack}
-          alt="The Plectrify rack: a chorus and an overdrive feeding three parallel amp lanes, then a reverb, each module showing only its mapped knobs"
+          alt="The Plectrify rack: a wah feeding two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open on TONE3000 amp captures and cabinet IRs"
           width="2096"
-          height="1323"
+          height="1395"
           fetchpriority="high"
           class="block h-auto w-full"
         />

@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 30,
+  "revision": 31,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -511,10 +511,10 @@
       "pictures": [
         {
           "plugin": "Box4",
-          "url": "https://cdn.plectrify.com/plugins/v1/pictures/box4/85e0c40a56a14e5d783146c38969f94deaf9f8a9b51e051391015e7080ca675f.jpg",
-          "sha256": "85e0c40a56a14e5d783146c38969f94deaf9f8a9b51e051391015e7080ca675f",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/box4/3a85fba0ddc43e3379a7793e5d087fb92195d7250881d4f32e87fa1fcee208eb.jpg",
+          "sha256": "3a85fba0ddc43e3379a7793e5d087fb92195d7250881d4f32e87fa1fcee208eb",
           "width": 600,
-          "height": 394
+          "height": 334
         }
       ]
     },

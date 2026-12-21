@@ -56,7 +56,8 @@ accepting the licence of, Steinberg's withdrawn SDK. FST is licensed under the *
 or later**, which is compatible with Plectrify's AGPL-3.0-only. It is a
 header-only library fetched at build time (pinned to the commit named in
 `CMakeLists.txt`) and compiled into the application; the pinned tree ships in
-the corresponding-source archive beside JUCE's.
+the corresponding-source archive beside JUCE's. The build fetches it from an unmodified mirror,
+<https://github.com/60cycle/FST>, which carries upstream's full history.
 
 FST and Plectrify are not affiliated with or endorsed by Steinberg. Plectrify's
 app, documentation and website do not call that format "VST" or describe it as

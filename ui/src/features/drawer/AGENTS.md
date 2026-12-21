@@ -33,7 +33,7 @@ ours, and one store is what lets Edit tags rename or delete a tag everywhere at
 once. **Categories became tags without a migration**: a patch with no
 `patchTags` entry answers with its old `category` (or a pack `patch.json`'s) as
 its one tag, and its first tag edit writes an entry, empty included, so the
-category never comes back. Nothing writes `Patch.category` any more. A plugin also carries its maker as an automatic tag (`makerTagNames`: makers with a heading), never stored. A search or
+category never comes back. Nothing writes `Patch.category` any more. A plugin also carries its maker as an automatic tag (`makerTagNames`: makers with a heading), never stored. Patches likewise carry their heading as one (`patchHeadingTag`): a TONE3000 download its gear (*Pedal*, *Amp + Cab*) on the TONE3000 tab, every other patch *My patches* or its pack's name on the Patches tab, chipped in heading order. `TagChip.auto` says which kind (`maker` | `gear` | `group`) so the chip shows its own icon and tooltip; a user tag of the same name is that chip, as with makers. A search or
 a chosen chip flattens a tab into one A–Z grid. Ctrl/⌘-clicked tags combine with OR and are kept per tab,
 as are the tags themselves (rename and delete act on one kind). The
 patch menu on a module card uses the same `patchGroups`, so the two cannot disagree.

@@ -122,6 +122,16 @@ export function patchHeading(
   return { key: 'mine', kind: 'mine', label: MY_PATCHES_HEADING };
 }
 
+/** The automatic tag a patch carries, named after its heading without the
+    prefix the tab already says: a TONE3000 download's gear ("Pedal"), a
+    pack's name ("JTM45", or "Packs" for one the catalogue no longer lists),
+    or "My patches". Never stored — it is the heading, as a filter chip. */
+export function patchHeadingTag(patch: Patch, packages: readonly CataloguePackage[]): string {
+  if (patch.tone3000) return tone3000Category(patch.tone3000)[1];
+  if (patch.readOnly) return packageForPatch(patch, packages)?.name ?? 'Packs';
+  return MY_PATCHES_HEADING;
+}
+
 const headingCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 /** The patches under their headings, in the drawer's reading order: the

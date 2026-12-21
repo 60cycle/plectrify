@@ -36,7 +36,7 @@
      needs a second file to point at; add Assets/screenshot-rack-light.png and
      the two <source> lines together if that shot is ever taken. -->
 
-<img src="Assets/screenshot-rack.png" alt="The Plectrify rack: a chorus and an overdrive into three parallel amp lanes, then a reverb, each module showing its mapped knobs" width="100%">
+<img src="Assets/screenshot-rack.png" alt="The Plectrify rack: a wah into two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open on TONE3000 amp captures and cabinet IRs" width="100%">
 
 ---
 

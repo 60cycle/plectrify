@@ -1783,13 +1783,13 @@
   }
   /* Hovering a bypassed card in edit mode lifts the content fade, so mapping
      its knobs isn't done through a grey veil; the see-through panel and dim
-     border keep signalling the state meanwhile. */
+     border keep signalling the state meanwhile. Not the cover: it holds
+     nothing to map, and it fills the card, so a cover in full colour hid the
+     panel and border and an off module read as on under the pointer (#147). */
   .module-panel.module-bypassed.module-editing:hover .module-title,
   .module-panel.module-bypassed.module-editing:hover .module-body,
-  .module-panel.module-bypassed.module-editing:hover .cover-art,
   .module-panel.module-bypassed.module-editing:focus-within .module-title,
-  .module-panel.module-bypassed.module-editing:focus-within .module-body,
-  .module-panel.module-bypassed.module-editing:focus-within .cover-art {
+  .module-panel.module-bypassed.module-editing:focus-within .module-body {
     opacity: 1;
     filter: none;
   }
@@ -2970,6 +2970,10 @@
     background-color: color-mix(in srgb, var(--color-accent) 18%, var(--color-panel-solid));
     border-color: var(--color-accent);
   }
+  /* The icon keeps saying on or off under the pointer (#147): lit in the
+     accent while the module runs, dim while it is off. The ring above is what
+     hover adds; painting the icon the accent in both states left the one
+     control that answers "is it on?" looking the same either way. */
   .module-panel:hover .bypass-wrap:hover .bypass-icon,
   .module-panel:has(.cover-power:enabled:hover) .bypass-icon,
   .module-panel:has(.module-header-power:hover) .bypass-icon,
@@ -2977,6 +2981,16 @@
   .module-panel:has(:focus-visible)
     .bypass-wrap
     input[type='checkbox']:focus-visible
+    + .bypass-icon {
+    color: color-mix(in srgb, var(--color-ink) 55%, transparent);
+  }
+  .module-panel:hover .bypass-wrap:hover input[type='checkbox']:checked + .bypass-icon,
+  .module-panel:has(.cover-power:enabled:hover) input[type='checkbox']:checked + .bypass-icon,
+  .module-panel:has(.module-header-power:hover) input[type='checkbox']:checked + .bypass-icon,
+  .module-panel:has(.cover-power:focus-visible) input[type='checkbox']:checked + .bypass-icon,
+  .module-panel:has(:focus-visible)
+    .bypass-wrap
+    input[type='checkbox']:checked:focus-visible
     + .bypass-icon {
     color: var(--color-accent);
   }
@@ -3002,15 +3016,17 @@
   .bypass-wrap input[type='checkbox']:focus-visible {
     border-color: color-mix(in srgb, var(--color-ink) 55%, transparent);
   }
+  /* Off is a dim icon, on a bright one; the gap is wide on purpose, since it
+     is all that tells the two apart on a revealed switch. */
   .bypass-icon {
     position: absolute;
     display: flex;
     pointer-events: none;
-    color: color-mix(in srgb, var(--color-ink) 60%, transparent);
+    color: color-mix(in srgb, var(--color-ink) 40%, transparent);
     transition: color 150ms ease;
   }
   .bypass-wrap input[type='checkbox']:checked + .bypass-icon {
-    color: color-mix(in srgb, var(--color-ink) 90%, transparent);
+    color: var(--color-ink);
   }
 
   /* --- Missing plugin ------------------------------------------------------

@@ -421,10 +421,32 @@ export type ThemeName = 'dark' | 'light';
 export type TunerDisplayMode = 'needle' | 'strobe';
 
 /** A panel hosted by the right-hand tool rail. One id per rail icon; tools
-    (looper, metronome and the song list) sit at the rail's top, utility panels
+    (looper, metronome, the song list and the jam tracks) sit at the rail's top, utility panels
     (info, settings) at its bottom. Lives here rather than in the sidebar
     feature because AppSettings persists the active one. */
-export type ToolId = 'looper' | 'metronome' | 'setlist' | 'plugins' | 'info' | 'settings';
+export type ToolId =
+  'looper' | 'metronome' | 'setlist' | 'jamtracks' | 'plugins' | 'info' | 'settings';
+
+/** One backing track on YouTube to play along with: from the list Plectrify
+    ships (`jam-tracks.json`) or one the user added. Everything but the id and
+    the name is optional, and absent means "not stated" — never a guess. */
+export interface JamTrack {
+  /** The YouTube video id. Also the track's identity: favourites, recents and
+      hidden tracks name it, and the address is built from it alone. */
+  id: string;
+  name: string;
+  /** `JamStyle` ids, see jamTracks.ts. */
+  styles: string[];
+  /** Short form: `Am`, `F#`, `B dorian`. */
+  key?: string;
+  bpm?: number;
+  /** The channel's name. */
+  channel?: string;
+  minutes?: number;
+  /** When it was published, `YYYY-MM`. A channel reuses its titles, so this
+      and the length are what tell two of them apart. */
+  published?: string;
+}
 
 /** Which harmonic the strobe's top row watches; the row below always watches four
     times that. Higher resolves finer and drifts faster for the same error, so this
@@ -762,6 +784,14 @@ export interface AppSettings {
       set resumes where the set left off; cleared by normalization when it
       names a song that no longer exists. */
   activeSongId: string;
+  /** Jam tracks the user added by pasting a link, newest first. */
+  jamTracks: JamTrack[];
+  /** Starred jam tracks, by video id, whether shipped or the user's own. */
+  favoriteJamTracks: string[];
+  /** The last jam tracks opened, most recent first, by video id. */
+  recentJamTracks: string[];
+  /** Shipped jam tracks the user does not want to see, by video id. */
+  hiddenJamTracks: string[];
 }
 
 /** The looper's pedal state, engine-owned and advanced on the audio thread.

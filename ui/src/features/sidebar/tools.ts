@@ -5,6 +5,7 @@ import {
   MetronomeIcon,
   PackageIcon,
   RepeatIcon,
+  VinylRecordIcon,
 } from 'phosphor-svelte';
 import type { ToolId } from '../../lib/engine/types';
 
@@ -36,6 +37,14 @@ export const TOOLS: readonly ToolDef[] = [
   // songs is not, and that is the surface the panel opens on. Wider than the
   // other two by the length of a song title.
   { id: 'setlist', label: 'Songs', icon: ListNumbersIcon, width: '352px', canMaximize: true },
+  // No stage view: what you read from standing distance is the browser it opens.
+  {
+    id: 'jamtracks',
+    label: 'Jam tracks',
+    icon: VinylRecordIcon,
+    width: '352px',
+    canMaximize: false,
+  },
 ];
 
 /** Set-once panels, pinned to the rail's bottom (array order is render

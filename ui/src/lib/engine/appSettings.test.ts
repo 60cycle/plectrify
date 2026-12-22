@@ -136,6 +136,20 @@ describe('normalizeAppSettings', () => {
     expect(settings.favoritePlugins).toEqual(['vst3/Amp']);
   });
 
+  it('keeps the user’s jam tracks and marks, dropping junk and capping Recent', () => {
+    const recent = Array.from({ length: 40 }, (_, n) => `video${String(n).padStart(6, '0')}`);
+    const settings = normalizeAppSettings({
+      jamTracks: [{ id: 'btAvJJT9kys', name: 'Mine', styles: [], bpm: 92 }, { id: 'bad' }],
+      favoriteJamTracks: ['btAvJJT9kys', 'btAvJJT9kys', 'https://example.com'],
+      recentJamTracks: recent,
+      hiddenJamTracks: 'nope',
+    });
+    expect(settings.jamTracks).toEqual([{ id: 'btAvJJT9kys', name: 'Mine', styles: [], bpm: 92 }]);
+    expect(settings.favoriteJamTracks).toEqual(['btAvJJT9kys']);
+    expect(settings.recentJamTracks).toEqual(recent.slice(0, 30));
+    expect(settings.hiddenJamTracks).toEqual([]);
+  });
+
   it('keeps a known drawer plugin size and reads anything else as small', () => {
     expect(normalizeAppSettings({ drawerPluginSize: 'large' }).drawerPluginSize).toBe('large');
     expect(normalizeAppSettings({ drawerPluginSize: 'medium' }).drawerPluginSize).toBe('medium');

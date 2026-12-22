@@ -89,7 +89,8 @@ Source/               # C++ — vertical slices, each folder is on the include p
 ui/                   # Svelte front-end
   src/lib/engine/     # EngineBridge.ts (contract), JuceEngine.ts, MockEngine.ts, types.ts
   src/features/       # rack/ (Rack.svelte), module/ (ModuleCard.svelte), knob/ (Knob.svelte),
-                      #   setup/ (SetupWizard.svelte — first-run audio setup)
+                      #   setup/ (SetupWizard.svelte — first-run audio setup),
+                      #   jamtracks/ (YouTube backing tracks, found by style and key)
   dist/               # build output — served by the native app at runtime (gitignored)
 site/                 # plectrify.com — static marketing + docs site (see site/README.md)
   src/routes/docs/    # one .md per page, wrapped by src/lib/docs/_docs.svelte
@@ -606,6 +607,18 @@ picture as their cover. Every key is the plugin's name + format, never
 `PluginInfo.id`. The details are in
 [`ui/src/features/drawer/AGENTS.md`](ui/src/features/drawer/AGENTS.md).
 
+### Jam tracks
+
+A panel on the tools rail (`ui/src/features/jamtracks/`) that finds backing
+tracks on YouTube by style, key, tempo and channel. It is a list of links: a
+click opens the video in the user's own browser, and nothing is played,
+embedded or downloaded. Files hold video ids only, and `watchUrl` alone builds
+an address from one. What a title does not state stays unstated, never guessed.
+The list is written by `pnpm jam-tracks` from the YouTube Data API, whose terms
+limit publishing it: read
+[`ui/src/features/jamtracks/AGENTS.md`](ui/src/features/jamtracks/AGENTS.md)
+before shipping or refreshing one.
+
 ### Rack background
 
 An optional picture, own image or live output-reactive effect behind the rack
@@ -968,6 +981,7 @@ when working there. The folders that have one:
 - [`Source/tone3000/`](Source/tone3000/AGENTS.md) — TONE3000
 - [`Source/update/`](Source/update/AGENTS.md) — the in-app update
 - [`ui/src/features/drawer/`](ui/src/features/drawer/AGENTS.md) — tags, hiding, plugin pictures, card covers
+- [`ui/src/features/jamtracks/`](ui/src/features/jamtracks/AGENTS.md) — jam tracks: the list, its source and its limits
 - [`ui/src/features/rack/background/`](ui/src/features/rack/background/AGENTS.md) — the rack background
 - [`ui/src/features/setup/`](ui/src/features/setup/AGENTS.md) — first-run device choice and wizard
 - [`packaging/`](packaging/AGENTS.md) — the catalogue in the app, installed patches, where packages land, the tooling and the source-built release procedure

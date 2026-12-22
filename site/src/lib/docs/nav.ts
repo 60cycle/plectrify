@@ -104,6 +104,12 @@ export const DOC_NAV: DocSection[] = [
           'Record a phrase and play over it, keep the good takes, and practise against a click with its own tempo and accents.',
       },
       {
+        href: '/docs/jam-tracks',
+        label: 'Jam tracks',
+        blurb:
+          'Find a backing track by style and key, open it in your browser, and play over it with your rig.',
+      },
+      {
         href: '/docs/in-your-daw',
         label: 'In your DAW',
         blurb:

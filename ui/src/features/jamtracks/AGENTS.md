@@ -21,8 +21,8 @@ It needs nothing from the engine but `openExternalUrl`, so there is no
 - `lib/engine/jamTracks.ts` — every rule, pure and tested: the list's format,
   keys, styles, links, filters, the user's edits.
 - `jam-tracks.json` — the shipped list, generated; never edit it by hand.
-- `scripts/jam-tracks.ts` (`pnpm jam-tracks`) writes it, reading titles with
-  `scripts/jamTrackTitles.ts`, which is tested from `ui/`.
+- `scripts/jam-tracks.ts` (`pnpm jam-tracks`) writes it, reading titles and
+  descriptions with `scripts/jamTrackTitles.ts`, which is tested from `ui/`.
 
 The user's half is in `settings.json`: `jamTracks` (their own links),
 `favoriteJamTracks`, `recentJamTracks`, `hiddenJamTracks`. A star is kept even
@@ -33,19 +33,20 @@ when the shipped list no longer holds the track.
 - **An address is built, never stored.** The list and the settings hold a video
   id, checked by shape, and `watchUrl` is the only thing that makes a URL of it.
   A tampered file can name a video that does not exist, not another site.
-- **Not stated means not stated.** Style and key are read from the title's own
-  words. A track whose title names no key has none, and a filter on key leaves
-  it out. Nothing listens to the audio, and nothing guesses.
-- **A filter that cannot narrow the list is not shown** (`offeredFacets`). The
-  one channel shipped so far never states a tempo, so the Tempo and Channel
-  filters stay away until a second channel or a link of the user's own gives
-  them something to tell apart.
+- **Not stated means not stated.** Style, key and tempo are read from the
+  title's own words, and key and tempo also from a labelled line of the
+  description ("Key: Eb"). A track that names no key has none, and a filter on
+  key leaves it out. Nothing listens to the audio, and nothing guesses: a chord
+  progression ("Am B7 E7 Am") is not a key, and "115 to 230 bpm" is not a tempo.
+- **A filter that cannot narrow the list is not shown** (`offeredFacets`).
 - **Two spellings are one key.** G# and Ab filter together; the row shows the
   spelling the title used. A bare letter ("Jam in E") is listed as major.
-- **Always name the channel**: in the list's header while there is one, on every
-  row once there are more. A row whose channel is not the header's names it.
-- A channel reuses its titles (one name and key covers 22 videos), so a row also
-  shows its length and month, and never cuts the month off.
+- **Always name the channel**: on every row, or in the list's header while all
+  of the list is one channel's (the Channel filter is on). A row whose channel is
+  not the header's names it.
+- A channel reuses its titles (one name and key covers 22 videos, one standard
+  comes at six tempos), so a row also shows its length, tempo and month, and
+  never cuts the month off. It leaves out a style its name already says.
 
 ## The tile, and why it is not a thumbnail
 
@@ -56,8 +57,8 @@ triangle; that replaced a tooltip that covered the row above on every hover.
 
 The key filter shows the same colour as a dot beside each key. In the filter
 menus a count has a column of its own (`Select`'s `item` snippet), and a kind of
-rock is indented under Rock because Rock's count already includes it
-(`STYLE_PARENTS`), so the numbers are not meant to add up.
+rock is indented under Rock, or of jazz under Jazz, because the parent's count
+already includes it (`STYLE_PARENTS`), so the numbers are not meant to add up.
 
 YouTube's thumbnails are not used. Its terms of service allow showing content
 only as the service authorises, and the API's terms attach conditions a list
@@ -69,10 +70,18 @@ pictures rather than linking to them.
 
 ## Where the list comes from, and what limits it
 
-The channels are in `scripts/jam-tracks.ts`. Only the channels' own music is
-listed; covers of other people's songs are left out by id, with the reason. A
-channel is picked by looking at it (a named musician, a catalogue from before AI
-music tools), because the API does not report YouTube's "altered content" label.
+The channels are in `scripts/jam-tracks.ts`, at most five of them. A channel is
+picked by looking at it (a named musician, a catalogue from before AI music
+tools, no mention of AI in its texts), because the API does not report YouTube's
+"altered content" label. Every backing track of a channel is listed, most played
+first over all of them. Left out are clips under 90 seconds, talks and lessons,
+and Guitare Improvisation's "+ Free Backing Track" videos, which are performances
+with a download. Two of the channels play jazz standards and well-known songs, so
+the list is not only the channels' own compositions.
+
+After changing `jamTrackTitles.ts`, compare its key with the description's where
+a video states both: 62 of 65 agreed when the reader was written, and the other
+three named the same root with a mode added.
 
 ⚠ **The list is made from YouTube Data API data, and the API's terms restrict
 publishing it.** Settle these before it ships in a release or goes on the site:
@@ -82,10 +91,10 @@ publishing it.** Settle these before it ships in a release or goes on the site:
   installed app cannot be refreshed, so a shipped list would have to be fetched
   at runtime instead; `loadJamList` is the one function that would change.
 - Making new data out of API data (III.E.4.h) and combining several owners'
-  channels (III.E.2) are restricted. The style tags are the first, and a second
-  channel would be the second.
+  channels (III.E.2) are restricted. The style tags are the first, and one list
+  of four channels in order of views is the second.
 
-The ways round are a list the channel's owner supplies, or titles and links
+The ways round are a list each channel's owner supplies, or titles and links
 copied by hand: neither is API data.
 
 The API key is the maintainer's, read from a file outside the repo and sent as a

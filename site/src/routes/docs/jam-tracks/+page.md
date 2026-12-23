@@ -7,25 +7,32 @@ description: Find a backing track by style and key, open it in your browser, and
 track and it opens in your own browser; your rig keeps running, so you can start playing straight
 away. Plectrify does not play, embed or download the videos.
 
-The list comes from one channel so far, [Elevated Jam Tracks](https://www.youtube.com/channel/UCqAZJmEC2-C9roOB4vgzROA),
-with more than 1,700 tracks. All the music is theirs.
+The list holds about 4,000 tracks from four channels, and every track names the channel it is from:
+
+- [Elevated Jam Tracks](https://www.youtube.com/channel/UCqAZJmEC2-C9roOB4vgzROA): rock, blues and
+  ballads.
+- [Guitare Improvisation](https://www.youtube.com/channel/UC1-BjQoTDrJA4UI1tgGEsIQ): jazz standards,
+  gypsy jazz and bossa nova.
+- [Quist](https://www.youtube.com/channel/UCEXDaXzYhqYdLCQ3Ce7U2Og): blues, funk and jazz practice.
+- [QGVideos](https://www.youtube.com/channel/UCJNbZGFkHFqkWds_IYLwOtg): jazz standards.
 
 ## Finding a track
 
 - **Search** looks through names, styles, keys and channels. Type several words in any order:
   `slow blues`.
-- **Style** and **Key** narrow the list, and the number beside each choice is how many tracks it
-  leaves. Roll the mouse wheel over a filter to step through its choices without opening it. Blues
-  rock is found under Blues and under Rock as well.
-- **Tempo** and **Channel** appear when there is something to choose between. The channel does not
-  state a tempo for its tracks, so for now that means tracks you add yourself.
+- **Style**, **Key**, **Tempo** and **Channel** narrow the list, and the number beside each choice
+  is how many tracks it leaves. Roll the mouse wheel over a filter to step through its choices
+  without opening it. Blues rock is found under Blues and under Rock as well, and gypsy jazz under
+  Jazz.
 
-Style and key are read from the video's title. When a title does not say, neither does the list. A
-title that only says "in E" is listed as E major, though a blues in E may well be played as one.
+Style, key and tempo are read from what the channel wrote with the video. When it does not say,
+neither does the list, and a filter on that leaves the track out: Guitare Improvisation rarely
+states a key, and Elevated Jam Tracks never states a tempo. A title that only says "in E" is listed
+as E major, though a blues in E may well be played as one.
 
 The tile in front of a track shows its key. Keys that share the same notes, such as A minor and C
-major, have the same colour. Many tracks share a name, so each row also shows the length and the
-month it was published. The most played tracks come first.
+major, have the same colour. Many tracks share a name, so each row also shows the length, the tempo
+when it is known, and the month it was published. The most played tracks come first.
 
 ## Keeping the ones you like
 

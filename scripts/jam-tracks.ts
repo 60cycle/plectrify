@@ -2,8 +2,8 @@
  * `pnpm jam-tracks` — rebuild the Jam tracks panel's list from YouTube.
  *
  * Reads every upload of the channels below through the official YouTube Data
- * API, keeps the ones that are backing tracks, reads key and style off each
- * title (`jamTrackTitles.ts`) and writes the list the app ships.
+ * API, keeps the ones that are backing tracks, reads key, tempo and style off
+ * each one (`jamTrackTitles.ts`) and writes the list the app ships.
  *
  *   pnpm jam-tracks                 Uses the key in ~/.config/youtube-api-key
  *   pnpm jam-tracks --key-file <f>  Uses the key in <f>
@@ -20,10 +20,23 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { factsInTitle, isBackingTrackTitle } from './jamTrackTitles.ts';
+import { factsOf, isBackingTrackTitle } from './jamTrackTitles.ts';
 import { fail } from './shared.ts';
 
-const CHANNELS = [{ id: 'UCqAZJmEC2-C9roOB4vgzROA', name: 'Elevated Jam Tracks' }];
+interface Channel {
+  id: string;
+  name: string;
+  /** A style every video of the channel states outside its title. */
+  style?: string;
+}
+
+const CHANNELS: Channel[] = [
+  { id: 'UCqAZJmEC2-C9roOB4vgzROA', name: 'Elevated Jam Tracks' },
+  { id: 'UC1-BjQoTDrJA4UI1tgGEsIQ', name: 'Guitare Improvisation' },
+  { id: 'UCEXDaXzYhqYdLCQ3Ce7U2Og', name: 'Quist' },
+  // "Learn how to play jazz …" opens all 102 descriptions; few titles say it.
+  { id: 'UCJNbZGFkHFqkWds_IYLwOtg', name: 'QGVideos', style: 'jazz' },
+];
 
 /** Videos left out by hand, each with its reason. */
 const EXCLUDED = new Map([
@@ -31,8 +44,9 @@ const EXCLUDED = new Map([
   ['iqiQ8KHFR94', "a Linkin Park song, not the channel's own"],
 ]);
 
-/** Shorter than this is a clip, not something to jam over. */
-const MIN_SECONDS = 180;
+/** Shorter than this is a clip, not something to jam over. Low enough for one
+    pass through a jazz standard. */
+const MIN_SECONDS = 90;
 
 const OUTPUT = join(import.meta.dirname, '../ui/src/features/jamtracks/jam-tracks.json');
 
@@ -102,7 +116,7 @@ async function uploadsOf(channelId: string): Promise<string[]> {
 
 interface Video {
   id: string;
-  snippet: { title: string; publishedAt: string };
+  snippet: { title: string; description: string; publishedAt: string };
   contentDetails: { duration: string };
   statistics?: { viewCount?: string };
 }
@@ -129,9 +143,13 @@ async function videosOf(ids: string[]): Promise<Video[]> {
   return videos;
 }
 
-const channels = [];
-for (const channel of CHANNELS) {
-  const videos = await videosOf(await uploadsOf(channel.id));
+/** Most played first over all channels together: with hundreds of tracks to a
+    style, the order is what puts the ones people come back to on top. The
+    counts are not kept. */
+const kept: { views: number; track: object }[] = [];
+const uploads = await Promise.all(CHANNELS.map(async ({ id }) => videosOf(await uploadsOf(id))));
+for (const [index, channel] of CHANNELS.entries()) {
+  const videos = uploads[index]!;
   const tracks = videos
     .filter(
       (video) =>
@@ -139,33 +157,40 @@ for (const channel of CHANNELS) {
         secondsOf(video.contentDetails.duration) >= MIN_SECONDS &&
         !EXCLUDED.has(video.id),
     )
-    // Most played first: with hundreds of tracks to a style, the order is what
-    // puts the ones people come back to on top. The counts are not kept.
-    .sort((a, b) => Number(b.statistics?.viewCount ?? 0) - Number(a.statistics?.viewCount ?? 0))
-    .map((video) => ({
-      id: video.id,
-      ...factsInTitle(video.snippet.title),
-      minutes: Math.round(secondsOf(video.contentDetails.duration) / 60),
-      published: video.snippet.publishedAt.slice(0, 7),
-    }));
+    .map((video) => {
+      const facts = factsOf(video.snippet.title, video.snippet.description);
+      const styles = new Set([...(channel.style ? [channel.style] : []), ...facts.styles]);
+      return {
+        views: Number(video.statistics?.viewCount ?? 0),
+        track: {
+          id: video.id,
+          ...facts,
+          styles: [...styles],
+          // The channel's place in the list above it, not its name 1,700 times.
+          channel: index,
+          minutes: Math.max(1, Math.round(secondsOf(video.contentDetails.duration) / 60)),
+          published: video.snippet.publishedAt.slice(0, 7),
+        },
+      };
+    });
   if (tracks.length === 0) fail(`No backing tracks found on ${channel.name}.`);
-  channels.push({ ...channel, tracks });
-  const without = (what: 'key' | 'styles') =>
-    tracks.filter((track) => !track[what]?.length).length;
+  kept.push(...tracks);
+  const without = (what: 'key' | 'bpm' | 'styles') =>
+    tracks.filter(({ track }) => (what === 'styles' ? !track.styles.length : !track[what])).length;
   console.log(
-    `${channel.name}: ${tracks.length} of ${videos.length} uploads kept, ` +
-      `${without('key')} without a key, ${without('styles')} without a style`,
+    `${channel.name}: ${tracks.length} of ${videos.length} uploads kept, ${without('key')} ` +
+      `without a key, ${without('bpm')} without a tempo, ${without('styles')} without a style`,
   );
 }
+kept.sort((a, b) => b.views - a.views);
 
 // One track per line, so a refresh reads as the tracks that changed.
-const body = channels
-  .map(
-    ({ id, name, tracks }) =>
-      `    {\n      "id": ${JSON.stringify(id)},\n      "name": ${JSON.stringify(name)},\n` +
-      `      "tracks": [\n${tracks.map((track) => `        ${JSON.stringify(track)}`).join(',\n')}\n      ]\n    }`,
-  )
-  .join(',\n');
+const lines = (rows: object[]) => rows.map((row) => `    ${JSON.stringify(row)}`).join(',\n');
 const fetched = new Date().toISOString().slice(0, 10);
-writeFileSync(OUTPUT, `{\n  "fetched": "${fetched}",\n  "channels": [\n${body}\n  ]\n}\n`);
-console.log(`Wrote ${OUTPUT}`);
+writeFileSync(
+  OUTPUT,
+  `{\n  "fetched": "${fetched}",\n` +
+    `  "channels": [\n${lines(CHANNELS.map(({ id, name }) => ({ id, name })))}\n  ],\n` +
+    `  "tracks": [\n${lines(kept.map(({ track }) => track))}\n  ]\n}\n`,
+);
+console.log(`Wrote ${kept.length} tracks to ${OUTPUT}`);

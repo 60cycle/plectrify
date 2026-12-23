@@ -149,8 +149,15 @@ describe('normalizing', () => {
   it('gives every shipped track its channel, and skips a malformed channel', () => {
     const list = normalizeJamList({
       channels: [
-        { id: CHANNEL, name: 'One', tracks: [{ id: id(1), name: 'A' }] },
-        { id: 'https://example.com', name: 'Two', tracks: [{ id: id(2), name: 'B' }] },
+        { id: 'https://example.com', name: 'Two' },
+        { id: CHANNEL, name: 'One' },
+      ],
+      tracks: [
+        { id: id(1), name: 'A', channel: 1 },
+        { id: id(2), name: 'B', channel: 0 },
+        { id: id(3), name: 'C', channel: 7 },
+        { id: id(4), name: 'D' },
+        null,
       ],
     });
     expect(list.channels).toEqual([{ id: CHANNEL, name: 'One' }]);
@@ -166,12 +173,15 @@ describe('normalizing', () => {
 });
 
 describe('the shipped list', () => {
-  const raw = shippedList.channels.flatMap((channel) => channel.tracks) as JamTrack[];
+  const raw = shippedList.tracks;
   const list = normalizeJamList(shippedList);
 
   it('reads back whole: nothing in it is malformed or named twice', () => {
-    expect(list.tracks.length).toBeGreaterThan(1000);
-    expect(list.tracks.map(({ channel: _, ...track }) => track)).toEqual(raw);
+    expect(list.tracks.length).toBeGreaterThan(3000);
+    expect(list.channels).toEqual(shippedList.channels);
+    expect(list.tracks).toEqual(
+      raw.map((track) => ({ ...track, channel: shippedList.channels[track.channel].name })),
+    );
   });
 
   it('names only styles the filter offers', () => {
@@ -262,8 +272,11 @@ describe('filters', () => {
 
 describe('rows and edits', () => {
   it('says what is stated and nothing else', () => {
-    expect(describeJamTrack(TRACKS[0])).toBe('70 BPM · One · Blues rock');
-    expect(describeJamTrack(TRACKS[0], 'One')).toBe('70 BPM · Blues rock');
+    expect(describeJamTrack(TRACKS[0])).toBe('Blues rock · One');
+    expect(describeJamTrack(TRACKS[0], 'One')).toBe('Blues rock');
+    // The name says it already.
+    const named = { ...TRACKS[0], name: 'Dirty Blues Rock', styles: ['blues-rock', 'chill'] };
+    expect(describeJamTrack(named)).toBe('Chill · One');
     expect(describeJamTrack(TRACKS[3], 'Two')).toBe('Ballad');
     expect(publishedLabel({ ...TRACKS[3], published: '2019-03' })).toBe('Mar 2019');
     expect(publishedLabel(TRACKS[3])).toBeUndefined();

@@ -40,6 +40,8 @@ export const JAM_STYLES = [
   { id: 'funk', label: 'Funk' },
   { id: 'soul', label: 'Soul' },
   { id: 'jazz', label: 'Jazz' },
+  { id: 'gypsy-jazz', label: 'Gypsy jazz' },
+  { id: 'bossa', label: 'Bossa nova' },
   { id: 'pop', label: 'Pop' },
   { id: 'indie', label: 'Indie' },
   { id: 'country', label: 'Country' },
@@ -65,6 +67,8 @@ const STYLE_PARENTS: Partial<Record<JamStyle, readonly JamStyle[]>> = {
   'blues-rock': ['blues', 'rock'],
   'hard-rock': ['rock'],
   'classic-rock': ['rock'],
+  'gypsy-jazz': ['jazz'],
+  bossa: ['jazz', 'latin'],
 };
 
 export function styleLabel(style: string): string {
@@ -279,22 +283,25 @@ function normalizeTrack(raw: unknown): JamTrack | null {
 }
 
 /** Parse the shipped list, dropping what does not read rather than failing
-    whole. A video named twice keeps its first entry. */
+    whole. A track names its channel by its place in `channels`, and one whose
+    channel does not read is dropped with it: a track is never shown without
+    saying whose it is. A video named twice keeps its first entry. */
 export function normalizeJamList(parsed: unknown): JamList {
-  const raw = (parsed as { channels?: unknown } | null)?.channels;
-  if (!Array.isArray(raw)) return EMPTY_JAM_LIST;
-  const channels: JamChannel[] = [];
+  const raw = parsed as { channels?: unknown; tracks?: unknown } | null;
+  if (!Array.isArray(raw?.channels) || !Array.isArray(raw.tracks)) return EMPTY_JAM_LIST;
+  const channels = raw.channels.map((entry: Partial<JamChannel> | null): JamChannel | null =>
+    typeof entry?.id === 'string' && CHANNEL_ID.test(entry.id) && typeof entry.name === 'string'
+      ? { id: entry.id, name: entry.name }
+      : null,
+  );
   const tracks = new Map<string, JamTrack>();
-  for (const entry of raw as Partial<JamChannel & { tracks: unknown }>[]) {
-    if (typeof entry?.id !== 'string' || !CHANNEL_ID.test(entry.id)) continue;
-    if (typeof entry.name !== 'string' || !entry.name || !Array.isArray(entry.tracks)) continue;
-    channels.push({ id: entry.id, name: entry.name });
-    for (const item of entry.tracks) {
-      const track = normalizeTrack(item);
-      if (track && !tracks.has(track.id)) tracks.set(track.id, { ...track, channel: entry.name });
-    }
+  for (const item of raw.tracks as ({ channel?: unknown } | null)[]) {
+    const track = normalizeTrack(item);
+    const channel = channels[item?.channel as number];
+    if (track && channel && !tracks.has(track.id))
+      tracks.set(track.id, { ...track, channel: channel.name });
   }
-  return { channels, tracks: [...tracks.values()] };
+  return { channels: channels.filter((channel) => channel !== null), tracks: [...tracks.values()] };
 }
 
 /** Parse the user's own tracks from settings.json. */
@@ -472,14 +479,15 @@ export function publishedLabel(track: JamTrack): string | undefined {
   return `${MONTHS[Number(month) - 1]} ${year}`;
 }
 
-/** The line under a track's name: tempo, channel and styles, as far as they are
-    stated. `credited` is a channel already named elsewhere on screen, which the
+/** The line under a track's name: the styles its name does not already say, and
+    its channel. `credited` is a channel named elsewhere on screen, which the
     line then leaves out. */
 export function describeJamTrack(track: JamTrack, credited?: string): string {
+  const name = track.name.toLowerCase();
+  const styles = track.styles.map(styleLabel);
   return [
-    track.bpm && `${track.bpm} BPM`,
+    styles.filter((label) => !name.includes(label.toLowerCase())).join(', '),
     track.channel !== credited && track.channel,
-    track.styles.map(styleLabel).join(', '),
   ]
     .filter(Boolean)
     .join(' · ');

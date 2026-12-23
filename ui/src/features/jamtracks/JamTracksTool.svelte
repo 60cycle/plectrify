@@ -105,10 +105,14 @@
   const active = $derived(effectiveFilter(filter, facets));
   const found = $derived(filterJamTracks(inView, active));
   const filtered = $derived(Object.values(active).some((value) => value.trim() !== ''));
-  /** The channel the header names, while the shipped list has only one. A row
-      then names a channel only when it is another: a line that says the same
-      thing 1,700 times leaves no room for what differs. */
-  const credited = $derived(list.channels.length === 1 ? list.channels[0] : null);
+  /** The channel the header names, when the list on screen is all one
+      channel's. A row then names a channel only when it is another: a line that
+      says the same thing a thousand times leaves no room for what differs. */
+  const credited = $derived(
+    list.channels.length === 1
+      ? list.channels[0]
+      : list.channels.find((channel) => channel.name === active.channel),
+  );
 
   const FACET_WORDS: Record<JamFacet, { any: string; filter: string }> = {
     style: { any: 'Any style', filter: 'Filter styles…' },
@@ -356,11 +360,13 @@
               </span>
               <!-- Gives its place to the row's own action while the row is
                    pointed at, so neither has to squeeze the name. -->
-              {#if track.minutes}
+              {#if track.minutes || track.bpm}
                 <span
-                  class="flex-none font-sans text-[.68rem] font-medium text-muted tabular-nums group-hover/row:invisible group-has-focus-visible/row:invisible"
-                  >{track.minutes} min</span
+                  class="flex flex-none flex-col items-end gap-[.08rem] font-sans text-[.68rem] leading-normal font-medium text-muted tabular-nums group-hover/row:invisible group-has-focus-visible/row:invisible"
                 >
+                  {#if track.minutes}<span>{track.minutes} min</span>{/if}
+                  {#if track.bpm}<span>{track.bpm} BPM</span>{/if}
+                </span>
               {/if}
               <span class="sr-only">Opens on YouTube</span>
             </RowButton>

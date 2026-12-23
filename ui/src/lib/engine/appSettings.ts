@@ -16,6 +16,7 @@ import { normalizePositions } from './knobLayout';
 import { isLegacyNamDefault, namDefaultKnobs } from './tone3000';
 import { normalizeHiddenPlugins } from './hiddenPlugins';
 import { normalizeTagMap } from './drawerTags';
+import { MAX_RECENT_JAM_TRACKS, normalizeJamTracks, normalizeVideoIds } from './jamTracks';
 import {
   DEFAULT_BACKGROUND_BLUR,
   DEFAULT_BACKGROUND_HUE,
@@ -144,6 +145,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   setlists: [],
   activeSetlistId: '',
   activeSongId: '',
+  jamTracks: [],
+  favoriteJamTracks: [],
+  recentJamTracks: [],
+  hiddenJamTracks: [],
 };
 
 /** Every panel the rail offers. Must list the whole ToolId union: a member
@@ -154,6 +159,7 @@ const TOOL_ID_SET: Record<ToolId, true> = {
   looper: true,
   metronome: true,
   setlist: true,
+  jamtracks: true,
   plugins: true,
   info: true,
   settings: true,
@@ -506,5 +512,11 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     setlists,
     activeSetlistId: normalizeActiveSetlistId(candidate?.activeSetlistId, setlists),
     activeSongId: normalizeActiveSongId(candidate?.activeSongId, songs),
+    jamTracks: normalizeJamTracks(candidate?.jamTracks),
+    // Ids are kept whether or not a track by that id is known: the shipped list
+    // changes, and a star must survive a track leaving it and coming back.
+    favoriteJamTracks: normalizeVideoIds(candidate?.favoriteJamTracks),
+    recentJamTracks: normalizeVideoIds(candidate?.recentJamTracks, MAX_RECENT_JAM_TRACKS),
+    hiddenJamTracks: normalizeVideoIds(candidate?.hiddenJamTracks),
   };
 }

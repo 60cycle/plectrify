@@ -7,6 +7,7 @@
     "app": "tsx scripts/run.ts",
     "release": "tsx scripts/release.ts",
     "purge": "tsx scripts/uninstall.ts",
+    "jam-tracks": "tsx scripts/jam-tracks.ts",
     "check": "tsc --noEmit"
   },
   "devDependencies": {

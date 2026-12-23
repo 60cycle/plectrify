@@ -510,6 +510,7 @@
           <ToolbarButton
             size="sm"
             iconOnly
+            class="h-(--ctl-field-height) w-(--ctl-field-height)"
             label={`Decrease ${name}`}
             disabled={value <= min}
             onclick={() => apply(value - step)}
@@ -521,7 +522,7 @@
             label={`Reset ${name} to 100%. Currently ${Math.round(value * 100)}%`}
             tip={`Reset ${name} to 100%`}
             tipPlacement="left"
-            class="min-w-[3.4rem] font-mono text-[0.72rem] font-bold tabular-nums"
+            class="h-(--ctl-field-height) min-w-[3.4rem] font-mono text-[0.72rem] font-bold tabular-nums"
             onclick={() => apply(1)}
           >
             {Math.round(value * 100)}%
@@ -529,6 +530,7 @@
           <ToolbarButton
             size="sm"
             iconOnly
+            class="h-(--ctl-field-height) w-(--ctl-field-height)"
             label={`Increase ${name}`}
             disabled={value >= max}
             onclick={() => apply(value + step)}
@@ -635,7 +637,7 @@
                   filterable={false}
                   size="sm"
                   variant="plain"
-                  class="h-[1.65rem] min-w-[5.5rem]"
+                  class="h-(--ctl-field-height) min-w-[5.5rem]"
                   aria-label="Suspend the rig after"
                   onSelect={(value) =>
                     onSetAppSettings({ standbyLightAfterMinutes: Number(value) })}
@@ -648,7 +650,7 @@
                   filterable={false}
                   size="sm"
                   variant="plain"
-                  class="h-[1.65rem] min-w-[5.5rem]"
+                  class="h-(--ctl-field-height) min-w-[5.5rem]"
                   aria-label="Wake when the input rises above"
                   onSelect={(value) => onSetAppSettings({ standbyWakeThresholdDb: Number(value) })}
                 />
@@ -660,7 +662,7 @@
                   filterable={false}
                   size="sm"
                   variant="plain"
-                  class="h-[1.65rem] min-w-[5.5rem]"
+                  class="h-(--ctl-field-height) min-w-[5.5rem]"
                   aria-label="Unload the plugins after"
                   onSelect={(value) => onSetAppSettings({ standbyDeepAfterMinutes: Number(value) })}
                 />
@@ -869,6 +871,7 @@
         <CardRow label="Theme" class="font-sans text-[.8rem] font-medium">
           <SegmentedControl
             label="Theme"
+            class="h-(--ctl-field-height)"
             value={appSettings.theme}
             options={[
               { value: 'dark', label: 'Dark' },
@@ -907,6 +910,7 @@
         <div class="px-[.6rem]">
           <SegmentedControl
             label="Rack pictures"
+            class="h-(--ctl-field-height)"
             fill
             value={appSettings.rackPictures}
             options={[
@@ -948,6 +952,7 @@
         <CardRow label="Browse models" class="font-sans text-[.8rem] font-medium">
           <SegmentedControl
             label="TONE3000 model architecture"
+            class="h-(--ctl-field-height)"
             value={appSettings.tone3000Architecture}
             options={TONE3000_ARCHITECTURES.map((value) => ({
               value,

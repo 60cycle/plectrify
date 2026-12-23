@@ -213,6 +213,11 @@
     transparent
   );
 
+  /* The height a panel's Select and TextField come out at by themselves. For a
+     control that sets its own height and stands among them: the tabs in Jam
+     tracks, and every tab, dropdown and stepper in Settings. */
+  --ctl-field-height: 1.885rem;
+
   /* Mono control type. */
   --ctl-text-xs: 0.62rem; /* chips, counts, captions */
   --ctl-text-sm: 0.68rem; /* tab labels, hints */

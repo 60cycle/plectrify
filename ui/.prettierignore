@@ -5,3 +5,5 @@ coverage/
 pnpm-lock.yaml
 .panel-build/
 exports/
+# Written by `pnpm jam-tracks`, one track per line.
+src/features/jamtracks/jam-tracks.json

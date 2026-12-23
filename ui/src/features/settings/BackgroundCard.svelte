@@ -335,6 +335,7 @@
     <div class="px-[.6rem]">
       <SegmentedControl
         label="Background for"
+        class="h-(--ctl-field-height)"
         fill
         value={scope}
         options={[
@@ -368,6 +369,7 @@
     <div class="px-[.6rem] pt-[.7rem] pb-[.5rem]">
       <SegmentedControl
         label="Kind of background"
+        class="h-(--ctl-field-height)"
         fill
         value={tab}
         options={[
@@ -537,7 +539,7 @@
           filterable={false}
           size="sm"
           variant="plain"
-          class="h-[1.65rem] w-full"
+          class="h-(--ctl-field-height) w-full"
           aria-label="Background filter"
           onSelect={(value) =>
             onSetAppSettings({ rackBackgroundFilter: normalizeBackgroundFilter(value) })}

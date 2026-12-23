@@ -1,18 +1,14 @@
-<script lang="ts">
+<script lang="ts" generics="O extends { value: string; label: string }">
   import { CaretDownIcon } from 'phosphor-svelte';
   import { onMount, type Snippet } from 'svelte';
   import type { ClassValue } from 'svelte/elements';
   import Popover from './Popover.svelte';
   import TextField from './TextField.svelte';
   import { cn } from './classNames';
-
-  interface Option {
-    value: string;
-    label: string;
-  }
+  import { createWheelSteps } from './wheelSteps';
 
   interface Props {
-    options: Option[];
+    options: O[];
     /** Text shown on the trigger when nothing is selected (or after a reset). */
     placeholder?: string;
     /** Currently selected value; empty string shows the placeholder. */
@@ -27,8 +23,8 @@
     /**
      * `glow` is the rack and toolbar skin — an accent glow on hover, correct
      * at 2.25rem on a module card. `plain` is the sidebar's quieter
-     * border-brighten, which is what reads right at the 1.65rem the panels
-     * use. Defaults to `glow` so the rack's call sites are untouched.
+     * border-brighten, which is what reads right at the smaller size the
+     * panels use. Defaults to `glow` so the rack's call sites are untouched.
      */
     variant?: 'glow' | 'plain';
     /**
@@ -37,6 +33,13 @@
      * to render the in-place "+" knob placeholders.
      */
     trigger?: Snippet;
+    /**
+     * What a row of the menu shows in place of its plain label, for choices
+     * that carry more than a name: a count, a colour. Handed the option and
+     * whether it is the current one. The label stays what the filter box
+     * searches and what the closed control reads.
+     */
+    item?: Snippet<[option: O, selected: boolean]>;
     /**
      * Notified whenever the menu opens or closes. The panel is portaled to
      * `<body>`, so a consumer that only reveals the trigger on hover has to
@@ -72,6 +75,13 @@
      * ellipsis cut off the only part that told them apart.
      */
     truncate?: 'end' | 'start';
+    /**
+     * Step through the choices with the wheel while the pointer is over the
+     * closed control. For a filter, where trying one choice after another is
+     * the point. Off by default: on a control the user scrolls past, the wheel
+     * would change a value they never meant to touch.
+     */
+    wheel?: boolean;
     'aria-label'?: string;
   }
 
@@ -85,11 +95,13 @@
     size = 'md',
     variant = 'glow',
     trigger: triggerContent,
+    item,
     onOpenChange,
     filterable = true,
     filterPlaceholder = 'Filter…',
     footer,
     truncate = 'end',
+    wheel = false,
     'aria-label': ariaLabel,
   }: Props = $props();
 
@@ -147,6 +159,22 @@
   function choose(v: string) {
     onSelect(v);
     setOpen(false);
+  }
+
+  // Attached by hand rather than with `onwheel` so the listener is non-passive
+  // and the panel behind does not scroll as well. It stops at either end.
+  function stepOnWheel(node: HTMLElement) {
+    const stepOf = createWheelSteps();
+    const onWheel = (event: WheelEvent) => {
+      if (disabled || open || event.ctrlKey || event.metaKey || event.deltaY === 0) return;
+      event.preventDefault();
+      const step = stepOf(event);
+      if (step === 0) return;
+      const next = options[options.findIndex((o) => o.value === value) + step];
+      if (next) onSelect(next.value);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
   }
 
   /** Shared by the filter box and, when there is none, the list itself. */
@@ -227,6 +255,7 @@
         )}
         {disabled}
         aria-label={ariaLabel}
+        {@attach wheel && stepOnWheel}
       >
         {@render label(selectedLabel || placeholder)}
         <CaretDownIcon size={14} class="shrink-0" />
@@ -260,13 +289,14 @@
       <li role="option" aria-selected={o.value === value}>
         <button
           type="button"
-          class="block w-full truncate px-2 py-1 text-left text-xs {i === highlight
+          class="relative block w-full truncate px-2 py-1 text-left text-xs {i === highlight
             ? 'bg-accent/15 text-accent'
             : 'text-ink/80 hover:bg-ink/10'}"
           onmouseenter={() => (highlight = i)}
           onclick={() => choose(o.value)}
         >
-          {#if truncate === 'start'}{@render label(o.label)}{:else}{o.label}{/if}
+          {#if item}{@render item(o, o.value === value)}
+          {:else if truncate === 'start'}{@render label(o.label)}{:else}{o.label}{/if}
         </button>
       </li>
     {:else}

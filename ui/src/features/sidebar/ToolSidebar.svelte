@@ -19,6 +19,7 @@
   import type { BrowserFacts } from '../info/browserFacts';
   import type { DiagReport } from '../info/diagnostics';
   import InfoPanel from '../info/InfoPanel.svelte';
+  import JamTracksTool from '../jamtracks/JamTracksTool.svelte';
   import LooperTool from '../looper/LooperTool.svelte';
   import MetronomeTool from '../metronome/MetronomeTool.svelte';
   import PluginsPanel from '../plugins/PluginsPanel.svelte';
@@ -544,6 +545,8 @@
                 metronomeMidiLearning}
               large={stagedTool !== null}
             />
+          {:else if shownTool === 'jamtracks'}
+            <JamTracksTool {engine} {appSettings} {onSetAppSettings} />
           {:else if shownTool === 'settings'}
             <SettingsPanel
               {engine}

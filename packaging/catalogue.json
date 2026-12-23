@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 32,
+  "revision": 33,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -1392,7 +1392,7 @@
           "downloadBytes": 5408737
         }
       },
-      "_placementNote": "Filed under Reverb and tagged Reverb alone, although it is fed impulse responses: what it gives back is an algorithmic reverb fitted to one, not a convolution of it and not a cab loader, so the 'Cabs & IRs' tag REEV-R carries would send someone looking for a cabinet to the wrong row. It comes with five rooms, so it sounds like itself the moment it is installed. Before Redbean, which stays last in this list (see its own note).",
+      "_placementNote": "Filed under Reverb and tagged Reverb alone, although it is fed impulse responses: what it gives back is an algorithmic reverb fitted to one, not a convolution of it and not a cab loader, so the 'Cabs & IRs' tag REEV-R carries would send someone looking for a cabinet to the wrong row. It comes with five rooms, so it sounds like itself the moment it is installed. Before Redbean, whose section stays last in this list (see its own note).",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, the zip's licenses/ folder, and the release notes say so in words). The panel prints what a user downloads, as with Box4 and CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the AU (Reverbatim.component, mac only), README.md and the licenses/ folder beside it. Upstream ships desktop.ini and Plugin.ico INSIDE Reverbatim.vst3 on Windows, as Redbean and Fire do, so those install with it. The mac binary is universal (x86_64 + arm64) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64 and wants glibc 2.35 or later by upstream's account.",
       "_networkNote": "THE PLUGIN ASKS GITHUB FOR ITS OWN LATEST RELEASE, at most once a day and only while its editor is open, and then shows an 'Update x.y.z' link to the project's release page in its own top bar. It downloads and installs nothing itself, so the catalogue stays the only thing that puts its code on disk - but a user can be told of a version here before this pin has moved. That is a reason to re-pin promptly (check-updates), not something to patch out.",
@@ -1443,7 +1443,7 @@
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it. Here the firmware is the manufacturer's own update file, which the user downloads from them under their licence agreement; until it is added the plugin plays a simple stand-in amp.",
-      "_placementNote": "The only package filed under 'Amps', and LAST in this list on purpose: categories render in first-appearance order, and a plugin that needs the user's own firmware before it sounds like itself should not be the first section a new user meets. Neural Amp Modeler, the amp everyone has, is bundled rather than offered.",
+      "_placementNote": "Filed under 'Amps' with The K-Bean, and that section comes LAST in this list on purpose: categories render in first-appearance order, and a plugin that needs the user's own firmware before it sounds like itself should not be the first section a new user meets. Neural Amp Modeler, the amp everyone has, is bundled rather than offered.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release (beside a Windows Setup.exe, a mac .pkg and a Linux .deb, which are installers and never pointed at). The include patterns keep the VST3 bundle and drop the app, AU, install.sh and licenses/. Upstream ships desktop.ini and Plugin.ico INSIDE Redbean.vst3 on Windows, as Fire does, so those install with it. The mac binary is universal (x86_64 + arm64); the Linux .so is x86-64.",
       "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing. One instance runs two emulated processors in real time, a large share of one core by upstream's own account.",
       "pictures": [
@@ -1453,6 +1453,56 @@
           "sha256": "1caa556f4ffaaee7877e6b770dc328c61058bb53f7f83e12d2b545d8eefd12f7",
           "width": 565,
           "height": 400
+        }
+      ]
+    },
+    {
+      "id": "the-k-bean",
+      "kind": "plugin",
+      "category": "Amps",
+      "tags": [
+        "Amps",
+        "Multi-effect"
+      ],
+      "name": "The K-Bean",
+      "purpose": "A classic bean-shaped amp modeler rebuilt from its own firmware - 32 amps, 15 cabs and effects. Bring your own firmware file",
+      "version": "2.0.1",
+      "licenseId": "AGPL-3.0-only",
+      "licenseUrl": "https://raw.githubusercontent.com/javimm77/the-k-bean/v2.0.1/LICENSE",
+      "projectUrl": "https://github.com/javimm77/the-k-bean",
+      "include": [
+        "**/*.vst3/**",
+        "*.vst3"
+      ],
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/javimm77/the-k-bean/releases/download/v2.0.1/The-K-Bean-2.0.1-linux-x86_64.zip",
+          "sha256": "1adaef00c2d64ce9efc2612cbef4c1c51fcb8bcd8445b00fe9ddffd30013dfba",
+          "downloadBytes": 5338478
+        },
+        "macos-arm64": {
+          "url": "https://github.com/javimm77/the-k-bean/releases/download/v2.0.1/The-K-Bean-2.0.1-macos-arm64.zip",
+          "sha256": "7e1cf37f735cc8672269f06088083561755a0f9f158c81e8bbfd44da934e794c",
+          "downloadBytes": 4856224
+        },
+        "windows-x64": {
+          "url": "https://github.com/javimm77/the-k-bean/releases/download/v2.0.1/The-K-Bean-2.0.1-windows-x86_64.zip",
+          "sha256": "a6095e8225fee99072673a657328169cb5a061e0d14207b103a3705a3dd21250",
+          "downloadBytes": 3570606
+        }
+      },
+      "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE, on the same terms as Redbean, Box4 and Echo Dock: the plugin needs the original hardware's 2.54 firmware file and ships none of it. The user points the plugin at their own copy with 'Locate firmware...' in its editor, and it remembers that path rather than copying the file. Both of its engines need it: the default one is a C++ rewrite of the guitar algorithms that still reads its data from the firmware, the other runs the firmware on an emulated DSP. UNTIL IT IS ADDED THE PLUGIN IS SILENT - there is no stand-in amp, unlike Redbean - which is why the purpose line says 'bring your own firmware'. Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. The 2.0.1 binaries were checked against the firmware file, packed and unpacked, and hold none of it. The purpose line names no hardware brand; the project page, one click away, does.",
+      "_placementNote": "Filed under 'Amps' after Redbean, so the section still comes last (see Redbean's own note). They are two different units of one family, from two unrelated projects, not two builds of one plugin.",
+      "_licenceNote": "AGPL-3.0-only is both the project's own licence and what the binary is as a whole: it links JUCE 8 under its AGPLv3 option and a GPL-3.0 DSP emulator, combined under section 13 of both licences. Nothing follows for us: every asset is a mirror of the project's own release, which also carries the corresponding source with its pinned dependencies, so the project conveys its binary.",
+      "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. Pin the zips WITHOUT 'standalone' in the name: those hold the desktop app and no VST3. The include patterns keep the VST3 bundle and drop the AU (The K-Bean.component, mac only), LICENSE, the notices and licenses/ beside it. The bundle's name has spaces in it, 'The K-Bean.vst3'. MACOS IS UPSTREAM'S EXPERIMENTAL BUILD: arm64 only, ad-hoc signed, built for macOS 15 or later while Plectrify itself runs from 13.3 - which the catalogue has no field to express - and by upstream's own account not yet tested with firmware on a Mac. The Linux .so is x86-64 and wants glibc 2.38 or later. The Windows DLL needs the Visual C++ runtime, which Plectrify's own installer puts there.",
+      "_verifyNote": "VERIFIED ON LINUX ONLY: 2.0.1 installed through the Packages panel of a Debug build, scanned, loaded, restored with the rack, and came up with 'Firmware OK' once given the firmware. No audio was played through it in that run. Windows and macOS are UNVERIFIED IN A REAL INSTALL, and macOS above all needs one (see _platformNote). Its editor is plain JUCE, not a web view.",
+      "pictures": [
+        {
+          "plugin": "The K-Bean",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/the-k-bean/9a67c1cb35223d8d6432f928666c66d15686b46041c596fa4e591b0ac810900e.jpg",
+          "sha256": "9a67c1cb35223d8d6432f928666c66d15686b46041c596fa4e591b0ac810900e",
+          "width": 600,
+          "height": 271
         }
       ]
     }

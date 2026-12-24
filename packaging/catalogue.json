@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 34,
+  "revision": 35,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -515,6 +515,78 @@
           "sha256": "3a85fba0ddc43e3379a7793e5d087fb92195d7250881d4f32e87fa1fcee208eb",
           "width": 600,
           "height": 334
+        }
+      ]
+    },
+    {
+      "id": "pedallab",
+      "kind": "plugin",
+      "category": "Effects",
+      "tags": [
+        "Distortion",
+        "Filter",
+        "Modulation",
+        "Dynamics"
+      ],
+      "name": "PedalLab",
+      "purpose": "Four plugins of classic pedals, each simulated from its whole circuit - wahs, fuzzes, phasers and compressors",
+      "version": "0.1.0",
+      "licenseId": "AGPL-3.0-only",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/pedallab/v0.1.0/LICENSE-AGPL-3.0",
+      "projectUrl": "https://github.com/60cycle/pedallab",
+      "include": [
+        "**/*.vst3/**",
+        "*.vst3"
+      ],
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/60cycle/pedallab/releases/download/v0.1.0/PedalLab-0.1.0-Linux.zip",
+          "sha256": "79d74722910aa72010c35bac6a09b685756160ffc668a6860a722f746955f3ad",
+          "downloadBytes": 106672211
+        },
+        "macos-arm64": {
+          "url": "https://github.com/60cycle/pedallab/releases/download/v0.1.0/PedalLab-0.1.0-macOS.zip",
+          "sha256": "5c7d4156d422db1880289a771cbb7c1b6c2ce06ce22f91a1728746773707ab62",
+          "downloadBytes": 191721967
+        },
+        "windows-x64": {
+          "url": "https://github.com/60cycle/pedallab/releases/download/v0.1.0/PedalLab-0.1.0-Windows.zip",
+          "sha256": "d79ceca35ed0053aa5c90e683829dfdaea75ab6e0676e39c1ecac99b8e19020d",
+          "downloadBytes": 45941776
+        }
+      },
+      "_placementNote": "ONE PACKAGE, FOUR PLUGINS: WahLab, FuzzLab, PhaseLab and CompLab come out of one zip per platform and share one version, so they install together, as Dragonfly's four do. Four entries would each download the whole zip. They belong to three different subsections, so the package sits on the bare 'Effects' heading beside the other racks, and its tags say what each plugin is. The purpose line names no pedal brand; the project page, one click away, lists the models.",
+      "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARIES ARE, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugins contain JUCE under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The same position as Box4. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binaries.",
+      "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. Pin the zips, not the macOS .pkg or the Windows Setup.exe beside them. The include patterns keep the four VST3 bundles and drop the AUs (mac), the LV2s (Linux), the README and licenses/. That leaves large downloads for what is installed: the Linux zip carries each plugin twice, and the mac one carries VST3 and AU, each universal (x86_64 + arm64). The Linux .so files are x86-64 and want glibc 2.35 or later; the Windows DLLs have the C++ runtime linked in. The plugins ask GitHub for a newer release once a session when an editor opens, so one may announce an update before this entry is bumped.",
+      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.1.0 installed through the Packages panel of a Debug build, and all four plugins scanned, came back with a saved rack and opened their editors. Windows and macOS are UNVERIFIED IN A REAL INSTALL. The editors are plain JUCE, not web views. PICTURES: WahLab, FuzzLab and PhaseLab ask about an expression pedal the first time a new instance's editor opens, and the question covers part of the pedal, so 'Take missing pictures' captures it too. Answer 'No pedal' on a module in the rack and capture that module's own editor instead.",
+      "pictures": [
+        {
+          "plugin": "WahLab",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/pedallab/6c7c933ba0d8728a9142167a543ebe35b35470083e49ea9e64a12e7d263bad07.jpg",
+          "sha256": "6c7c933ba0d8728a9142167a543ebe35b35470083e49ea9e64a12e7d263bad07",
+          "width": 560,
+          "height": 400
+        },
+        {
+          "plugin": "FuzzLab",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/pedallab/b15f0047fbf2fb6148ef167e7499c7440dd88e12f1596d79f73aca8a4a6d1307.jpg",
+          "sha256": "b15f0047fbf2fb6148ef167e7499c7440dd88e12f1596d79f73aca8a4a6d1307",
+          "width": 489,
+          "height": 400
+        },
+        {
+          "plugin": "PhaseLab",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/pedallab/a19534e93820802fe2cdafb62dc0ffdf964fea5a662eb577e9157fb917988fe2.jpg",
+          "sha256": "a19534e93820802fe2cdafb62dc0ffdf964fea5a662eb577e9157fb917988fe2",
+          "width": 600,
+          "height": 327
+        },
+        {
+          "plugin": "CompLab",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/pedallab/550954b7a1335eace75f00601b40927707c6291d84e00893f30921882de45de1.jpg",
+          "sha256": "550954b7a1335eace75f00601b40927707c6291d84e00893f30921882de45de1",
+          "width": 489,
+          "height": 400
         }
       ]
     },
@@ -1600,7 +1672,7 @@
     "are packaged, not because of their licence, and the objection is the publisher's",
     "release format rather than anything about either plugin. Both are AGPL-3.0 with",
     "published source, which would permit re-hosting, and both fill real gaps here: the",
-    "catalogue offers no dedicated EQ and no compressor at all. But every Windows artefact",
+    "catalogue offers no dedicated EQ and no studio compressor. But every Windows artefact",
     "they publish is a .msi and every mac one a .dmg, so nothing unzips to a bundle on",
     "either platform and the kind:'plugin' invariant rules them out. Nor can",
     "host-plugin rescue the Windows half today: hostPlugin.windows.ts looks for a .exe",

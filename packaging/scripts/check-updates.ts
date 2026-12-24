@@ -50,6 +50,20 @@ function repoOf(url: string): string | null {
   return m ? `${m[1]}/${m[2]}` : null;
 }
 
+/** Why GitHub refused a request. A spent rate limit is named as such, with when
+ *  it resets: it arrives as a bare 403 (or 429) that says nothing about the
+ *  project asked for, and every request after it fails the same way. */
+function refusalOf(response: Response): string {
+  const limited =
+    (response.status === 403 || response.status === 429) &&
+    response.headers.get('x-ratelimit-remaining') === '0';
+  if (!limited) return `HTTP ${response.status}`;
+
+  const reset = Number(response.headers.get('x-ratelimit-reset'));
+  const when = reset > 0 ? `, resets at ${new Date(reset * 1000).toLocaleTimeString()}` : '';
+  return `GitHub rate limit reached${when}`;
+}
+
 /** Whether a release asset looks like a build for the given platform slug —
  *  one case per slug in `assets`, and no default. */
 function isAssetFor(platform: string, name: string): boolean {
@@ -110,7 +124,7 @@ for (const plugin of plugins) {
     const response = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=30`, {
       headers: { accept: 'application/vnd.github+json' },
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw new Error(refusalOf(response));
     releases = (await response.json()) as Release[];
   } catch (error) {
     for (const pin of pins) {
@@ -196,14 +210,24 @@ for (const plugin of plugins) {
 }
 
 console.log('');
-if (behind === 0) {
-  console.log(`All ${pinCount} pins are at the newest release they can use.`);
+const checked = pinCount - unknown;
+if (checked === 0) {
+  // Never "all up to date" here: nothing was compared.
+  console.log('No pins could be checked, so this says nothing about updates.');
+} else if (behind === 0) {
+  console.log(
+    `${unknown === 0 ? 'All' : 'The'} ${checked} ${unknown === 0 ? '' : 'checked '}pins are at the newest release they can use.`,
+  );
 } else {
   console.log(
-    `${behind} of ${pinCount} pins are behind. Update that platform's url, sha256 and downloadBytes together — never one without the others — and leave the other platforms' assets alone; then re-run validate --verify-assets before publishing. For a package marked builtFromSource, re-run build-plugin at the new tag on each platform instead: it emits that platform's whole asset.`,
+    `${behind} of ${checked} checked pins are behind. Update that platform's url, sha256 and downloadBytes together — never one without the others — and leave the other platforms' assets alone; then re-run validate --verify-assets before publishing. For a package marked builtFromSource, re-run build-plugin at the new tag on each platform instead: it emits that platform's whole asset.`,
   );
 }
-if (unknown > 0) console.log(`${unknown} could not be checked automatically; verify by hand.`);
+if (unknown > 0) {
+  console.log(
+    `${unknown} of ${pinCount} pins could not be checked; see the reason on each "?" line, then run this again or verify by hand.`,
+  );
+}
 
 // Rolling-tag entries are worth calling out: their asset is replaced in place,
 // so the tag can look unchanged while the binary underneath has moved.

@@ -398,7 +398,8 @@ set(PLECTRIFY_ENGINE_SOURCES
     Source/tone3000/Tone3000Library.cpp
     Source/tone3000/Tone3000SelectUrl.cpp
     Source/tone3000/Tone3000Service.cpp
-    Source/tone3000/Tone3000WindowState.cpp)
+    Source/tone3000/Tone3000WindowState.cpp
+    Source/tone3000/WavRepair.cpp)
 
 # The drawer thumbnails' screen read-back on macOS is Objective-C++; the other
 # two are guarded .cpp files that compile to nothing elsewhere. Clang takes the
@@ -1103,12 +1104,15 @@ if (BUILD_TESTING)
     # Where a TONE3000 download lands and what it is called: the id-only naming
     # every patch's plugin state depends on, and the two guards that keep a
     # network-supplied id or URL from naming a file outside the download root.
+    # Also which downloaded impulse responses get a missing padding byte put
+    # back (WavRepair), and that nothing else about them changes.
     juce_add_console_app(PlectrifyTone3000LibraryTests PRODUCT_NAME "Plectrify TONE3000 Library Tests")
     juce_generate_juce_header(PlectrifyTone3000LibraryTests)
     target_sources(PlectrifyTone3000LibraryTests PRIVATE
         Source/tone3000/Tone3000Library.cpp
         Source/tone3000/Tone3000SelectUrl.cpp
         Source/tone3000/Tone3000WindowState.cpp
+        Source/tone3000/WavRepair.cpp
         Source/app/WindowPlacement.cpp
         Tests/tone3000/Tone3000LibraryTests.cpp)
     # Source/app for AppPaths.h, which the slice's Debug-only window trace
@@ -1130,7 +1134,8 @@ if (BUILD_TESTING)
 
     # A manual probe, deliberately NOT registered with add_test: it loads a real
     # Neural Amp Modeler into the process to prove the plugin accepts a state
-    # whose model path we rewrote. `ctest` stays offline and plugin-free —
+    # whose model path we rewrote, and that it plays an impulse response
+    # WavRepair has mended. `ctest` stays offline and plugin-free —
     # scanning is user-triggered in Plectrify and must be here too. Run it by hand
     # after bumping NAM (see the release procedure in packaging/AGENTS.md):
     #   PlectrifyNamStateProbe <NeuralAmpModeler.vst3> <capture.nam> [fixture dir]
@@ -1138,6 +1143,7 @@ if (BUILD_TESTING)
     juce_generate_juce_header(PlectrifyNamStateProbe)
     target_sources(PlectrifyNamStateProbe PRIVATE
         Source/tone3000/NamStateCodec.cpp
+        Source/tone3000/WavRepair.cpp
         Tests/tone3000/NamStateProbe.cpp)
     target_include_directories(PlectrifyNamStateProbe PRIVATE Source/tone3000)
     target_compile_definitions(PlectrifyNamStateProbe PRIVATE

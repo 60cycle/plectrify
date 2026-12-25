@@ -1,5 +1,7 @@
 #include "Tone3000Client.h"
 
+#include "WavRepair.h"
+
 namespace
 {
 constexpr int connectionTimeoutMs = 10'000;
@@ -369,6 +371,13 @@ void Tone3000Client::downloadModel (const juce::String& modelUrl,
                     return finish ("The download ended early");
                 }
             }
+
+            // An impulse response some exporters write one padding byte short,
+            // which Neural Amp Modeler refuses since 0.8.0 (WavRepair.h).
+            // Mended while it is still the partial, so the file put in place is
+            // the finished one.
+            if (destination.hasFileExtension ("wav"))
+                WavRepair::repairFile (partial);
 
             destination.deleteFile();
 

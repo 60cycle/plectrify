@@ -4,8 +4,10 @@
 #include "CatalogueInstaller.h"
 #include "NamStateCodec.h"
 #include "Tone3000BrowserWindow.h"
+#include "WavRepair.h"
 
 #include <memory>
+#include <mutex>
 #include <set>
 
 #if JUCE_MAC || JUCE_LINUX
@@ -150,6 +152,21 @@ Tone3000Service::Tone3000Service (Delegate delegateIn)
     };
 
     loadSession();
+
+    // The impulse responses earlier versions downloaded, mended before any rack
+    // is restored and Neural Amp Modeler opens one (WavRepair.h). It reads
+    // chunk headers and writes only a file that needs it. Once a process: a DAW
+    // builds an engine for every instance.
+    static std::once_flag impulseResponsesChecked;
+
+    std::call_once (impulseResponsesChecked, [this]
+    {
+        const auto folder = downloadsDirectory().getChildFile (Tone3000Library::directoryFor (Tone3000Library::Format::ir));
+
+        if (const auto mended = WavRepair::repairFolder (folder); mended > 0)
+            juce::Logger::writeToLog ("TONE3000: restored the padding of " + juce::String (mended)
+                                      + " downloaded impulse response(s)");
+    });
 }
 
 Tone3000Service::~Tone3000Service()

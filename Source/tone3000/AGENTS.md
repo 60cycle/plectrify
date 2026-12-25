@@ -167,6 +167,25 @@ This directory is deliberately **not** a package `installDir`: nothing in
 `packaging/` may pick these files up. They are the user's own downloads under
 TONE3000's terms, never Plectrify's to redistribute.
 
+**An impulse response short of its padding is mended on disk** (`WavRepair`). A
+WAV chunk of odd length must be followed by one padding byte, and some exporters
+leave it out: Logic Pro does after the `data` chunk of a 24-bit mono file with
+an odd number of samples, so the chunk behind it starts a byte early. Neural Amp
+Modeler played such files until 0.8.0, whose reader walks every chunk first and
+refuses them, and the tone then plays without its cabinet. Our Linux build of
+the plugin retries such a file from memory, but Windows and macOS ship
+upstream's binary, so the file itself is mended: a download while it is still
+the partial (`Tone3000Client::downloadModel`), and the `ir/` folder once a
+process at start-up, before any rack is restored (`Tone3000Service`). A repair
+inserts the missing padding bytes and corrects the RIFF size and does nothing
+else: every original byte stays, in order, and a file that does not read
+cleanly once padded (cut-off audio, a size past the end of the file) is left as
+it is. The name never changes, since patches hold it. Only this folder is
+mended. An impulse response the user picked themselves is theirs, and on
+Windows and macOS upstream's reader decides what it makes of it.
+`NamStateProbe` makes such a file, reports whether the plugin at hand plays it
+as exported, and checks that it plays the mended one.
+
 **`architecture` is single-valued, and omitting it is not "all".** TONE3000 then
 applies its legacy A1 + Custom selection and *excludes* A2 — which is what current
 NAM captures are. Omitting it makes modern packs report no loadable models and

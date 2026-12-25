@@ -214,12 +214,13 @@ int main (int argc, char* argv[])
            "the plugin accepted the longer path");
     longer.deleteFile();
 
-    // A new TONE3000 patch's gate (PlectrifyEngine::captureFactoryState): set on
-    // an instance that never processed audio, it has to reach the saved state.
-    const auto findGate = [] (juce::AudioPluginInstance& instance) -> juce::AudioProcessorParameter*
+    // A new TONE3000 patch's gate and Slim (PlectrifyEngine::captureFactoryState):
+    // set on an instance that never processed audio, they have to reach the
+    // saved state.
+    const auto find = [] (juce::AudioPluginInstance& instance, const char* name) -> juce::AudioProcessorParameter*
     {
         for (auto* parameter : instance.getParameters())
-            if (parameter->getName (64) == "NoiseGateActive")
+            if (parameter->getName (64) == name)
                 return parameter;
 
         return nullptr;
@@ -227,18 +228,24 @@ int main (int argc, char* argv[])
 
     juce::String freshError;
     auto fresh = formats.createPluginInstance (*found[0], 48000.0, 512, freshError);
-    auto* freshGate = fresh != nullptr ? findGate (*fresh) : nullptr;
-    auto* gate = findGate (*plugin);
+    auto* freshGate = fresh != nullptr ? find (*fresh, "NoiseGateActive") : nullptr;
+    auto* freshSlim = fresh != nullptr ? find (*fresh, "Slim") : nullptr;
+    auto* gate = find (*plugin, "NoiseGateActive");
+    auto* slim = find (*plugin, "Slim");
 
     check (freshGate != nullptr && gate != nullptr, "the plugin exports NoiseGateActive");
+    check (freshSlim != nullptr && slim != nullptr, "the plugin exports Slim");
 
-    if (freshGate != nullptr && gate != nullptr)
+    if (freshGate != nullptr && gate != nullptr && freshSlim != nullptr && slim != nullptr)
     {
         check (gate->getValue() > 0.5f, "the gate is on by default");
+        check (slim->getValue() < 0.5f, "Slim is at the small end by default");
         freshGate->setValue (0.0f);
+        freshSlim->setValue (1.0f);
         applyState (*plugin, captureState (*fresh));
         juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
         check (gate->getValue() < 0.5f, "a state saved with the gate off applies as off");
+        check (slim->getValue() > 0.99f, "a state saved with Slim at the top applies there");
     }
 
     plugin->releaseResources();

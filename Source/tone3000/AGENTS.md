@@ -131,15 +131,18 @@ player's own gain, EQ and noise gate. With no module on screen the plugin is
 instantiated off the graph for its factory state, which is why no template blob
 has to be shipped and kept in step with NAM's version. That factory path is the
 one place a tone starts fresh, so it also sets NAM's `NoiseGateActive` off on
-that instance: the rig's gate already sits ahead of the chain. It is also the
+that instance: the rig's gate already sits ahead of the chain. And it sets
+`Slim` to 1: nearly every TONE3000 capture carries a small and a full network,
+and NAM's default of 0 plays the small one (the full one costs two to three times
+the CPU). It is also the
 one place the user's **tone template** values land: "Save as my starting knobs" on a
 NAM module stores its knob layout and where those knobs stand
 (`AppSettings.tone3000TemplateKnobs` / `tone3000TemplateValues`), the page
 states the values on every `tone3000Browse`, and `captureFactoryState` sets
-them on the off-graph instance after the gate. Not a changed
-plugin default, because Windows and macOS ship upstream's binary and a plain NAM
-module keeps upstream's gate-on. A swap on an existing module keeps that module's
-gate, and a patch already on disk keeps what it saved.
+them on the off-graph instance after those two. Not changed
+plugin defaults, because Windows and macOS ship upstream's binary and a plain NAM
+module keeps upstream's gate-on and Slim at 0. A swap on an existing module keeps that module's
+gate and Slim, and a patch already on disk keeps what it saved.
 
 `NamStateCodec` is the most delicate thing in the slice, and three details are
 load-bearing: the state is wrapped in JUCE's binary-XML envelope *and* in

@@ -4,23 +4,23 @@
     {
       "id": "neural-amp-modeler",
       "name": "Neural Amp Modeler",
-      "version": "0.7.15",
+      "version": "0.8.2",
       "licenseId": "MIT",
-      "licenseUrl": "https://raw.githubusercontent.com/sdatkinson/NeuralAmpModelerPlugin/v0.7.15/LICENSE",
+      "licenseUrl": "https://raw.githubusercontent.com/sdatkinson/NeuralAmpModelerPlugin/v0.8.2/LICENSE",
       "projectUrl": "https://github.com/sdatkinson/NeuralAmpModelerPlugin",
-      "sourceUrl": "https://github.com/sdatkinson/NeuralAmpModelerPlugin/tree/v0.7.15",
+      "sourceUrl": "https://github.com/sdatkinson/NeuralAmpModelerPlugin/tree/v0.8.2",
       "builtFromSource": true,
       "bundleName": "NeuralAmpModeler.vst3",
       "assets": {
         "macos-arm64": {
-          "url": "https://cdn.plectrify.com/plugins/v1/hosted/neural-amp-modeler/neural-amp-modeler-0.7.15-macos-arm64.zip",
-          "sha256": "db22693f2d138e3fc3c4dafc35404c5c2218354e8f08908ca0818e8f71bbbc87",
-          "downloadBytes": 1874644
+          "url": "https://cdn.plectrify.com/plugins/v1/hosted/neural-amp-modeler/neural-amp-modeler-0.8.2-macos-arm64.zip",
+          "sha256": "de55be6e5e92bf12282d581994d2db31b93cce36a05c2c7e87256bdf556e47e6",
+          "downloadBytes": 1924695
         },
         "windows-x64": {
-          "url": "https://cdn.plectrify.com/plugins/v1/hosted/neural-amp-modeler/neural-amp-modeler-0.7.15-win-x64.zip",
-          "sha256": "c9889ed97379e071f1a82c200aee6670b3093de082557836fa1c0cb2a710c77f",
-          "downloadBytes": 2263175
+          "url": "https://cdn.plectrify.com/plugins/v1/hosted/neural-amp-modeler/neural-amp-modeler-0.8.2-windows-x64.zip",
+          "sha256": "83e53079575ba3ecce2d872dd0cb2a9a792d39aa037cb4513f2ad677193abbaa",
+          "downloadBytes": 2562587
         }
       }
     }

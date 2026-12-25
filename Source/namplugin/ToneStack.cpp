@@ -1,4 +1,4 @@
-// Copied unchanged from Neural Amp Modeler v0.7.15 (NeuralAmpModeler/ToneStack.cpp),
+// Copied unchanged from Neural Amp Modeler v0.8.2 (NeuralAmpModeler/ToneStack.cpp),
 // MIT License, Copyright (c) 2023 Steven Atkinson — see THIRD_PARTY_NOTICES.md.
 #include "ToneStack.h"
 

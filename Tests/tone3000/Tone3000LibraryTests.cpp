@@ -3,6 +3,7 @@
 #include "Tone3000Library.h"
 #include "Tone3000SelectUrl.h"
 #include "Tone3000WindowState.h"
+#include "WavRepair.h"
 
 #include <iostream>
 
@@ -11,7 +12,9 @@
 // must not be able to name a file outside the tone3000 root, and only two
 // extensions may ever be written — and one is a compatibility contract: the
 // filename is baked into every patch's plugin state, so it must be derivable
-// from ids alone and must never change.
+// from ids alone and must never change. Last come the impulse responses whose
+// exporter left out a padding byte: which ones are mended, that mending adds
+// that byte and nothing else, and what is left alone.
 
 namespace
 {
@@ -287,6 +290,186 @@ void testSelectUrls()
            "a place read back from disk cannot send the window outside the flow carrying a "
            "live authorization");
 }
+//==============================================================================
+/** One chunk as bytes: id, little-endian size, payload, and the padding byte an
+    odd payload must be followed by, unless the case is about its absence. */
+juce::MemoryBlock chunk (const char* id, const juce::MemoryBlock& payload, bool padded = true)
+{
+    juce::MemoryOutputStream out;
+    out.write (id, 4);
+    out.writeInt ((int) payload.getSize());
+    out.write (payload.getData(), payload.getSize());
+
+    if (padded && payload.getSize() % 2 != 0)
+        out.writeByte (0);
+
+    return out.getMemoryBlock();
+}
+
+/** A RIFF/WAVE file of these pieces, in this order. Its size field says what
+    the bytes are, plus `sizeOffBy` for the cases where it does not. */
+juce::MemoryBlock riff (std::initializer_list<juce::MemoryBlock> pieces, int sizeOffBy = 0)
+{
+    juce::MemoryOutputStream body;
+
+    for (const auto& piece : pieces)
+        body.write (piece.getData(), piece.getSize());
+
+    juce::MemoryOutputStream out;
+    out.write ("RIFF", 4);
+    out.writeInt ((int) body.getDataSize() + 4 + sizeOffBy);
+    out.write ("WAVE", 4);
+    out.write (body.getData(), body.getDataSize());
+    return out.getMemoryBlock();
+}
+
+/** A payload no reading could mistake for a chunk header: every byte has its
+    top bit set, and a chunk id is printable ASCII. */
+juce::MemoryBlock samples (size_t count)
+{
+    juce::MemoryBlock block (count);
+
+    for (size_t i = 0; i < count; ++i)
+        block[i] = (char) (0x80 + (i * 7) % 0x70);
+
+    return block;
+}
+
+/** 24-bit mono at 48 kHz, the format every file this is about has: three bytes
+    a sample, so an odd number of samples is an odd number of bytes. */
+juce::MemoryBlock formatChunk()
+{
+    juce::MemoryOutputStream fmt;
+    fmt.writeShort (1);
+    fmt.writeShort (1);
+    fmt.writeInt (48000);
+    fmt.writeInt (144000);
+    fmt.writeShort (3);
+    fmt.writeShort (24);
+    return chunk ("fmt ", fmt.getMemoryBlock());
+}
+
+void testWavRepair()
+{
+    using WavRepair::repaired;
+
+    const auto fmt = formatChunk();
+    const auto overview = chunk ("LGWV", samples (10));
+
+    // In order: nothing to do, and nothing is done.
+    check (repaired (riff ({ fmt, chunk ("data", samples (12)) })).isEmpty(), "an even file is left alone");
+    check (repaired (riff ({ fmt, chunk ("data", samples (9)) })).isEmpty(),
+           "odd audio followed by its padding is in order");
+    check (repaired (riff ({ fmt, chunk ("data", samples (9)), overview })).isEmpty(),
+           "and so it is with another chunk behind it");
+
+    // What Logic Pro writes: odd audio, no padding, and its overview straight
+    // after. Mended, it is byte for byte the file written properly.
+    const auto asWritten = riff ({ fmt, chunk ("data", samples (9), false), overview });
+    const auto asItShouldBe = riff ({ fmt, chunk ("data", samples (9)), overview });
+    const auto mended = repaired (asWritten);
+
+    check (mended == asItShouldBe, "audio short of its padding is mended to the file written properly");
+    check (mended.getSize() == asWritten.getSize() + 1, "which is one byte longer and no more");
+    check (repaired (mended).isEmpty(), "a mended file needs nothing further");
+
+    check (repaired (riff ({ fmt, chunk ("data", samples (9), false) }))
+               == riff ({ fmt, chunk ("data", samples (9)) }),
+           "odd audio at the very end of the file gets its padding too");
+
+    // The reading that is one byte off can look right for a step: this overview
+    // is 0x420 long, so behind an assumed padding byte sits the id "GWV " with
+    // a size of 4. It must be followed to its dead end, not believed.
+    const auto deceptive = chunk ("LGWV", juce::MemoryBlock (0x420, true));
+    check (repaired (riff ({ fmt, chunk ("data", samples (9), false), deceptive }))
+               == riff ({ fmt, chunk ("data", samples (9)), deceptive }),
+           "a chunk whose bytes read as another chunk one byte later does not mislead");
+
+    check (repaired (riff ({ chunk ("JUNK", samples (3), false), fmt, chunk ("data", samples (9), false),
+                             chunk ("LIST", samples (4)) }))
+               == riff ({ chunk ("JUNK", samples (3)), fmt, chunk ("data", samples (9)), chunk ("LIST", samples (4)) }),
+           "every chunk short of its padding gets it, before the audio as well as after");
+
+    // Bytes after the end the header names are not part of the RIFF. They stay.
+    auto withTail = asWritten;
+    auto tailKept = asItShouldBe;
+    withTail.append ("end", 3);
+    tailKept.append ("end", 3);
+    check (repaired (withTail) == tailKept, "what follows the RIFF is kept as it is");
+
+    // Not padding problems, so not ours: each is left exactly as it is.
+    juce::MemoryOutputStream cutOff;
+    cutOff.write ("data", 4);
+    cutOff.writeInt (20);
+    cutOff.write (samples (9).getData(), 9);
+    check (repaired (riff ({ fmt, cutOff.getMemoryBlock() })).isEmpty(), "cut-off audio is not mended");
+
+    check (repaired (riff ({ fmt, chunk ("data", samples (9), false) }, 1)).isEmpty(),
+           "nor is a size that points past the end of the file");
+    check (repaired (riff ({ fmt, chunk ("data", samples (9), false), samples (5) })).isEmpty(),
+           "nor a file with bytes after the audio that are not a chunk");
+    check (repaired (riff ({ fmt, chunk ("LIST", samples (3), false) })).isEmpty(), "nor one with no audio");
+    check (repaired (riff ({ chunk ("data", samples (9), false), fmt })).isEmpty(),
+           "nor one whose audio comes before its format");
+    check (repaired (samples (64)).isEmpty(), "nor anything that is not a WAV");
+    check (repaired ({}).isEmpty(), "nor nothing at all");
+
+    // A crafted file cannot buy unbounded work: far more chunks than any real
+    // file has, and the answer is simply no.
+    juce::MemoryOutputStream crowd;
+
+    for (int i = 0; i < 3000; ++i)
+        crowd.write ("JUNK\0\0\0\0", 8);
+
+    check (repaired (riff ({ crowd.getMemoryBlock(), fmt, chunk ("data", samples (9), false) })).isEmpty(),
+           "a file of thousands of chunks is refused rather than walked");
+}
+
+void testWavRepairOnDisk()
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("plectrify-wav-repair-tests");
+    folder.deleteRecursively();
+    folder.getChildFile ("nested").createDirectory();
+
+    const auto fmt = formatChunk();
+    const auto broken = riff ({ fmt, chunk ("data", samples (9), false), chunk ("LGWV", samples (10)) });
+    const auto whole = riff ({ fmt, chunk ("data", samples (9)), chunk ("LGWV", samples (10)) });
+
+    const auto write = [&folder] (const juce::String& name, const juce::MemoryBlock& data)
+    {
+        const auto file = folder.getChildFile (name);
+        file.replaceWithData (data.getData(), data.getSize());
+        return file;
+    };
+
+    const auto read = [] (const juce::File& file)
+    {
+        juce::MemoryBlock data;
+        file.loadFileAsData (data);
+        return data;
+    };
+
+    const auto needsIt = write ("7-1.wav", broken);
+    const auto inOrder = write ("7-2.wav", whole);
+    const auto notAWav = write ("7-1.wav.part", broken);
+    const auto nested = write ("nested/7-3.wav", broken);
+
+    check (WavRepair::repairFolder (folder) == 1, "one file in the folder needed mending");
+    check (read (needsIt) == whole, "it is now the file written properly, under the same name");
+    check (read (inOrder) == whole, "the one in order is untouched");
+    check (read (notAWav) == broken, "a file that is not a .wav is not looked at");
+    check (read (nested) == broken, "nor is a folder below");
+    check (folder.getNumberOfChildFiles (juce::File::findFiles) == 3, "and nothing is left behind");
+    check (WavRepair::repairFolder (folder) == 0, "a second pass finds nothing to do");
+
+    // A download is mended as its partial, before it is put in place.
+    check (WavRepair::repairFile (notAWav) && read (notAWav) == whole, "a single file is mended whatever it is called");
+    check (! WavRepair::repairFile (folder.getChildFile ("missing.wav")), "a file that is not there is not an error");
+    check (WavRepair::repairFolder (folder.getChildFile ("missing")) == 0, "nor is a folder that is not there");
+
+    folder.deleteRecursively();
+}
 } // namespace
 
 int main()
@@ -300,6 +483,8 @@ int main()
     testModelChoice();
     testWindowPlacement();
     testSelectUrls();
+    testWavRepair();
+    testWavRepairOnDisk();
 
     if (failures != 0)
         return 1;

@@ -1,6 +1,7 @@
 #include <JuceHeader.h>
 
 #include "NamStateCodec.h"
+#include "WavRepair.h"
 
 #include <iostream>
 
@@ -20,6 +21,12 @@
 //      this is the plugin agreeing, not our own bytes echoing;
 //   3. processing audio through it changes the signal, which only a staged
 //      model can do.
+//
+// It then asks the plugin about impulse responses: whether it plays a WAV whose
+// odd `data` chunk lacks its padding byte (a fact about the version at hand,
+// reported and not judged: 0.7 does, upstream's 0.8 does not), and that it
+// plays the same file once WavRepair has mended it, which has to hold for
+// every version. Both files are made here, so nothing has to be supplied.
 //
 // It also writes the captured states to Tests/tone3000/fixtures/*.b64 so the
 // offline suite gains real-world coverage. Those are our own NAM's states
@@ -85,6 +92,50 @@ double rmsThroughPlugin (juce::AudioPluginInstance& plugin)
     }
 
     return counted > 0 ? std::sqrt (sum / (double) counted) : 0.0;
+}
+
+/** A 24-bit mono impulse response of an odd number of samples, written the way
+    Logic Pro writes one: no padding byte behind the odd `data` chunk, and its
+    overview chunk straight after. A one-pole low-pass well below unity gain, so
+    a plugin that plays it is plainly quieter than one that does not. */
+juce::MemoryBlock impulseResponseShortOfPadding()
+{
+    constexpr int numSamples = 2401;
+    juce::MemoryOutputStream audio;
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const auto value = (int) std::lround (0.1 * std::pow (0.9, i) * 8388607.0);
+        audio.writeByte ((char) (value & 0xff));
+        audio.writeByte ((char) ((value >> 8) & 0xff));
+        audio.writeByte ((char) ((value >> 16) & 0xff));
+    }
+
+    const auto audioBytes = (int) audio.getDataSize();
+    constexpr int overviewBytes = 10;
+
+    juce::MemoryOutputStream wav;
+    wav.write ("RIFF", 4);
+    wav.writeInt (4 + (8 + 16) + (8 + audioBytes) + (8 + overviewBytes));
+    wav.write ("WAVE", 4);
+
+    wav.write ("fmt ", 4);
+    wav.writeInt (16);
+    wav.writeShort (1);      // PCM
+    wav.writeShort (1);      // mono
+    wav.writeInt (48000);
+    wav.writeInt (144000);   // bytes a second
+    wav.writeShort (3);      // bytes a frame
+    wav.writeShort (24);
+
+    wav.write ("data", 4);
+    wav.writeInt (audioBytes);
+    wav.write (audio.getData(), audio.getDataSize());
+
+    wav.write ("LGWV", 4);
+    wav.writeInt (overviewBytes);
+    wav.writeRepeatedByte ((juce::uint8) 0x80, overviewBytes);
+    return wav.getMemoryBlock();
 }
 
 void writeFixture (const juce::File& dir, const juce::String& name, const juce::String& state)
@@ -214,12 +265,13 @@ int main (int argc, char* argv[])
            "the plugin accepted the longer path");
     longer.deleteFile();
 
-    // A new TONE3000 patch's gate (PlectrifyEngine::captureFactoryState): set on
-    // an instance that never processed audio, it has to reach the saved state.
-    const auto findGate = [] (juce::AudioPluginInstance& instance) -> juce::AudioProcessorParameter*
+    // A new TONE3000 patch's gate and Slim (PlectrifyEngine::captureFactoryState):
+    // set on an instance that never processed audio, they have to reach the
+    // saved state.
+    const auto find = [] (juce::AudioPluginInstance& instance, const char* name) -> juce::AudioProcessorParameter*
     {
         for (auto* parameter : instance.getParameters())
-            if (parameter->getName (64) == "NoiseGateActive")
+            if (parameter->getName (64) == name)
                 return parameter;
 
         return nullptr;
@@ -227,19 +279,99 @@ int main (int argc, char* argv[])
 
     juce::String freshError;
     auto fresh = formats.createPluginInstance (*found[0], 48000.0, 512, freshError);
-    auto* freshGate = fresh != nullptr ? findGate (*fresh) : nullptr;
-    auto* gate = findGate (*plugin);
+    auto* freshGate = fresh != nullptr ? find (*fresh, "NoiseGateActive") : nullptr;
+    auto* freshSlim = fresh != nullptr ? find (*fresh, "Slim") : nullptr;
+    auto* gate = find (*plugin, "NoiseGateActive");
+    auto* slim = find (*plugin, "Slim");
 
     check (freshGate != nullptr && gate != nullptr, "the plugin exports NoiseGateActive");
+    check (freshSlim != nullptr && slim != nullptr, "the plugin exports Slim");
 
-    if (freshGate != nullptr && gate != nullptr)
+    if (freshGate != nullptr && gate != nullptr && freshSlim != nullptr && slim != nullptr)
     {
         check (gate->getValue() > 0.5f, "the gate is on by default");
+        check (slim->getValue() < 0.5f, "Slim is at the small end by default");
         freshGate->setValue (0.0f);
+        freshSlim->setValue (1.0f);
         applyState (*plugin, captureState (*fresh));
         juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
         check (gate->getValue() < 0.5f, "a state saved with the gate off applies as off");
+        check (slim->getValue() > 0.99f, "a state saved with Slim at the top applies there");
     }
+
+    // Impulse responses: the file as an exporter wrote it, and the same file
+    // mended by the code the app runs on its downloads.
+    const auto scratch = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                             .getChildFile ("plectrify-nam-state-probe");
+    scratch.deleteRecursively();
+    scratch.createDirectory();
+
+    const auto exported = impulseResponseShortOfPadding();
+    const auto mended = WavRepair::repaired (exported);
+    check (mended.getSize() == exported.getSize() + 1, "WavRepair mends an impulse response short of its padding");
+
+    const auto exportedFile = scratch.getChildFile ("as-exported.wav");
+    const auto mendedFile = scratch.getChildFile ("mended.wav");
+    exportedFile.replaceWithData (exported.getData(), exported.getSize());
+    mendedFile.replaceWithData (mended.getData(), mended.getSize());
+
+    // The capture again with this in the cab slot, and what comes out. A load
+    // that is refused never reports its path, so the wait is bounded rather
+    // than for it. And the message loop is run before each pass, never skipped:
+    // this is the thread a plugin's timers run on, and our Linux build lets go
+    // of what it retired from one before it takes the next thing staged.
+    const auto rmsWithCab = [&] (const juce::String& irPath)
+    {
+        juce::String state;
+
+        if (NamStateCodec::rewrite (captureState (*plugin), target, irPath, state) != NamStateCodec::Result::ok)
+            return -1.0;
+
+        applyState (*plugin, state);
+
+        for (int i = 0; i < 100; ++i)
+        {
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+
+            if (const auto now = NamStateCodec::read (captureState (*plugin)))
+                if (now->namPath == target && now->irPath == irPath)
+                    break;
+        }
+
+        // Once to take what was staged and let the model's history settle,
+        // once to measure.
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        rmsThroughPlugin (*plugin);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        return rmsThroughPlugin (*plugin);
+    };
+
+    const auto withoutCab = rmsWithCab ({});
+    const auto withExported = rmsWithCab (exportedFile.getFullPathName());
+    const auto withMended = rmsWithCab (mendedFile.getFullPathName());
+    const auto withEmptySlotAgain = rmsWithCab ({});
+
+    std::cout << "  rms without a cab " << withoutCab << ", with the file as exported " << withExported
+              << ", with it mended " << withMended << ", with an empty slot again " << withEmptySlotAgain << "\n";
+
+    const auto isHeard = [withoutCab] (double rms)
+    { return withoutCab > 0.0 && rms >= 0.0 && std::abs (rms - withoutCab) > 0.05 * withoutCab; };
+
+    std::cout << "  this plugin " << (isHeard (withExported) ? "plays" : "refuses")
+              << " an impulse response short of its padding\n";
+
+    // Reported, not judged: upstream stages a path and never unloads for an
+    // empty one, in 0.7 as in 0.8, while our Linux build takes it as "clear".
+    std::cout << "  a state with an empty cab slot " << (isHeard (withEmptySlotAgain) ? "keeps" : "clears")
+              << " the cab that was loaded\n";
+
+    check (isHeard (withMended), "the impulse response WavRepair mended is played");
+
+    if (isHeard (withExported))
+        check (std::abs (withMended - withExported) <= 0.01 * withExported,
+               "and it sounds the same as the file as exported");
+
+    scratch.deleteRecursively();
 
     plugin->releaseResources();
     plugin.reset();

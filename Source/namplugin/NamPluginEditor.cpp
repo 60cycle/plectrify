@@ -10,7 +10,7 @@ NamPluginEditor::NamPluginEditor (NamPluginProcessor& p)
     : AudioProcessorEditor (p), processor (p), parameters (p)
 {
     setUpSlot (modelSlot, "Model", "*.nam", true);
-    setUpSlot (irSlot, "IR", "*.wav", false);
+    setUpSlot (cabSlot, "Cab", "*.wav;*.nam", false);
 
     status.setColour (juce::Label::textColourId, juce::Colours::orange);
     addAndMakeVisible (status);
@@ -46,9 +46,7 @@ void NamPluginEditor::setUpSlot (FileSlot& slot, const juce::String& title,
                                   if (file == juce::File())
                                       return;
 
-                                  const auto error = isModel ? processor.loadModel (file)
-                                                             : processor.loadImpulseResponse (file);
-                                  status.setText (error, juce::dontSendNotification);
+                                  loadError = isModel ? processor.loadModel (file) : processor.loadCab (file);
                                   timerCallback();
                               });
     };
@@ -58,8 +56,8 @@ void NamPluginEditor::setUpSlot (FileSlot& slot, const juce::String& title,
         if (isModel)
             processor.clearModel();
         else
-            processor.clearImpulseResponse();
-        status.setText ({}, juce::dontSendNotification);
+            processor.clearCab();
+        loadError.clear();
         timerCallback();
     };
 
@@ -69,7 +67,7 @@ void NamPluginEditor::setUpSlot (FileSlot& slot, const juce::String& title,
 
 void NamPluginEditor::showSlot (FileSlot& slot, const juce::String& path)
 {
-    const auto text = path.isEmpty() ? juce::String ("(none)") : juce::File (path).getFileName();
+    const auto text = path.isEmpty() ? juce::String ("(none)") : path.fromLastOccurrenceOf ("/", false, false);
     if (slot.file.getText() != text)
     {
         slot.file.setText (text, juce::dontSendNotification);
@@ -81,7 +79,11 @@ void NamPluginEditor::showSlot (FileSlot& slot, const juce::String& path)
 void NamPluginEditor::timerCallback()
 {
     showSlot (modelSlot, processor.getModelPath());
-    showSlot (irSlot, processor.getImpulseResponsePath());
+    showSlot (cabSlot, processor.getCabPath());
+
+    const auto problem = loadError.isNotEmpty() ? loadError : processor.getRestoreError();
+    status.setText (problem, juce::dontSendNotification);
+    status.setTooltip (problem);
 }
 
 void NamPluginEditor::paint (juce::Graphics& g)
@@ -93,7 +95,7 @@ void NamPluginEditor::resized()
 {
     auto area = getLocalBounds().reduced (margin);
 
-    for (auto* slot : { &modelSlot, &irSlot })
+    for (auto* slot : { &modelSlot, &cabSlot })
     {
         auto row = area.removeFromTop (slotHeight);
         slot->title.setBounds (row.removeFromLeft (60));

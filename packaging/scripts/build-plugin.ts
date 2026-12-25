@@ -5,14 +5,14 @@
  *   pnpm --dir packaging build-plugin -- \
  *     --id neural-amp-modeler \
  *     --repo https://github.com/sdatkinson/NeuralAmpModelerPlugin.git \
- *     --tag v0.7.15 \
+ *     --tag v0.8.2 \
  *     --vst3-sdk 58f8da7936800732561402d7936584ca4505de07
  *
  *   # on a Mac, same tag, same SDK pin, plus what xcodebuild needs:
  *   pnpm --dir packaging build-plugin -- \
  *     --id neural-amp-modeler \
  *     --repo https://github.com/sdatkinson/NeuralAmpModelerPlugin.git \
- *     --tag v0.7.15 --vst3-sdk 58f8da7936800732561402d7936584ca4505de07 \
+ *     --tag v0.8.2 --vst3-sdk 58f8da7936800732561402d7936584ca4505de07 \
  *     --project NeuralAmpModeler/projects/NeuralAmpModeler-macOS.xcodeproj \
  *     --scheme <vst3 scheme> --bundle NeuralAmpModeler.vst3
  *

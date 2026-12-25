@@ -2400,14 +2400,22 @@ void PlectrifyEngine::captureFactoryState (const juce::String& pluginId,
             }
 
             // A new TONE3000 patch starts with NAM's own gate off: the rig's
-            // noise gate already sits ahead of the chain.
+            // noise gate already sits ahead of the chain. And with Slim at the
+            // top, where a capture that carries several sizes plays its full
+            // one; NAM's default of 0 picks the smallest.
             for (auto* parameter : instance->getParameters())
-                if (parameter->getName (64) == "NoiseGateActive")
+            {
+                const auto name = parameter->getName (64);
+
+                if (name == "NoiseGateActive")
                     parameter->setValue (0.0f);
+                else if (name == "Slim")
+                    parameter->setValue (1.0f);
+            }
 
             // Then the user's tone template: where their knobs stood when they
-            // chose "Set as tone template". After the gate above, so a template
-            // that maps the gate switch has the last word on it. Indices come
+            // chose "Set as tone template". After the two above, so a template
+            // that maps either has the last word on it. Indices come
             // off the page, so they are checked against this instance.
             if (const auto* values = templateValues.getArray())
             {

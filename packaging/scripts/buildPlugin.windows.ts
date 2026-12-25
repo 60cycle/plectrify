@@ -27,6 +27,20 @@ function vswhere(args: string[]): string {
   return run(exe, args).output.trim();
 }
 
+/** The newest MSVC toolset among the names in a PlatformToolsets folder.
+ *
+ *  Only the plain `vNNN` ones count. The folder also holds `ClangCL` wherever
+ *  that component is installed (every GitHub runner), and variants such as
+ *  `v141_xp`: another compiler and another target, not a newer version of the
+ *  one the project asks for. Sorting them in with the rest once made a runner
+ *  build with ClangCL although it had the very toolset the project pins. */
+export function newestMsvcToolset(names: readonly string[]): string | undefined {
+  // vNNN sorts correctly numerically once the leading 'v' is dropped.
+  return names
+    .filter((name) => /^v\d+$/.test(name))
+    .sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)))[0];
+}
+
 /** The newest PlatformToolset this machine can actually build with. */
 function installedToolset(vsPath: string): string {
   const vcRoot = join(vsPath, 'MSBuild\\Microsoft\\VC');
@@ -35,9 +49,9 @@ function installedToolset(vsPath: string): string {
     const toolsets = join(vcRoot, versionDir, 'Platforms\\x64\\PlatformToolsets');
     if (existsSync(toolsets)) found.push(...readdirSync(toolsets));
   }
-  if (found.length === 0) fail('no x64 PlatformToolsets are installed for C++.');
-  // vNNN sorts correctly numerically once the leading 'v' is dropped.
-  return found.sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)))[0]!;
+  const newest = newestMsvcToolset(found);
+  if (!newest) fail('no x64 MSVC PlatformToolset (vNNN) is installed for C++.');
+  return newest;
 }
 
 export const windowsBuild: BuildPluginPlatform = {

@@ -62,7 +62,7 @@ bool containsBytes (const juce::MemoryBlock& block, const juce::String& text)
     represented here by a recognisable tail we can assert survives untouched. */
 juce::MemoryBlock namChunk (const juce::String& namPath,
                             const juce::String& irPath,
-                            const juce::String& version = "0.7.15")
+                            const juce::String& version = "0.8.2")
 {
     juce::MemoryBlock block;
     juce::MemoryOutputStream out (block, false);

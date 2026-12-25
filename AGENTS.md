@@ -912,7 +912,8 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   - `Plectrify.NamStateCodec` / `Plectrify.Tone3000Auth` /
     `Plectrify.Tone3000Library` — the TONE3000 slice's pure rules: state
     rewriting, PKCE, download paths, which model gets picked, where the
-    browser window reopens.
+    browser window reopens, which impulse responses get a missing padding
+    byte put back.
   - `Plectrify.RackProcessor` — headless graph topology: slot order,
     connection rebuilding, split-position arithmetic, using dummy in-memory
     plugins.

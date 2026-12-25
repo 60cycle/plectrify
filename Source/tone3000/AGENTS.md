@@ -47,7 +47,11 @@ opt-in: JUCE's `WebBrowserComponent` default navigates a hidden browser to
 user who has not signed in yet the page behind it is the authorize URL — so
 closing and reopening the window re-requested it and landed on "Error code: 9".
 The browser options therefore carry `withKeepPageLoadedWhenBrowserIsHidden()`
-on every platform, and `getCurrentUrl()` reads `about:blank` as no page.
+on every platform, and `getCurrentUrl()` reads `about:blank` as no page. It
+reads JUCE's `data:` error page the same way, so reopening after a load that
+failed starts a fresh flow instead of showing the error again. On Linux a load
+that was merely *replaced* used to end there too ("Load request cancelled"):
+`juce-linux-webkit-cancelled-loads.patch` keeps that from counting as a failure.
 
 **A fresh authorization always means a fresh window** (`openBrowserWindow`, the
 only place one is constructed). A web view that has already carried one answers

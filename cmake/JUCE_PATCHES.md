@@ -237,6 +237,22 @@ the entry before touching a patch, and write one with every patch added.
   also what keeps that site from reading the clipboard. A JUCE bump should
   check whether clicks into the plug grant activation by now; if they do,
   the patch can go.
+- `juce-linux-webkit-cancelled-loads.patch` — the TONE3000 window showed a
+  bare "Load request cancelled" on Linux instead of the catalogue (seen in the
+  plugin build under REAPER). WebKitGTK reports a load as failed when a newer
+  navigation replaces it before its page arrived, and JUCE's Linux backend
+  answers every failure by navigating to a `data:` error page, which cancels
+  the newer page as well. Reproduced with `Tone3000BrowserWindow` against a
+  slow local server: a page that navigates twice, half a second apart, ended on
+  the error every time. It hid real failures as well: with the server refusing
+  the connection, 5 of 16 openings said "Load request cancelled" rather than
+  "Connection refused", because JUCE's error page cancels WebKit's own; none of
+  16 did with the patch. The macOS and Windows backends already skip their
+  cancelled code; the patch does the same here, on the error's domain and code
+  because WebKit translates the message. Real failures (no network, host not
+  found) still show the error page. A JUCE bump should check whether
+  `onLoadFailed` filters `WEBKIT_NETWORK_ERROR_CANCELLED` by now; if it does,
+  the patch can go.
 - `juce-linux-alsa-midi1-client.patch` — a Bluetooth foot controller whose
   expression pedal sends CC 0 on channel 10 was silent in Plectrify (issue
   #70): MIDI learn never saw it, nor did a MIDI-aware plugin in the rack,

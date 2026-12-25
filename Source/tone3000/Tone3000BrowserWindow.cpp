@@ -63,10 +63,16 @@ public:
     }
 
     /** The page this view is on, or empty when it is on no page worth
-        reopening — never "about:blank", which is what a blanked view reports
-        and must read as empty, or the owner would show it instead of building
-        a fresh window. */
-    juce::String getCurrentUrl() const { return currentUrl == "about:blank" ? juce::String() : currentUrl; }
+        reopening, so that the owner builds a fresh window instead of showing
+        this one again. That is "about:blank", which is what a blanked view
+        reports, and a "data:" address, which is JUCE's own error page after a
+        load that failed: counted as a page, it was all that closing and
+        reopening the window ever brought back. */
+    juce::String getCurrentUrl() const
+    {
+        return currentUrl == "about:blank" || currentUrl.startsWithIgnoreCase ("data:") ? juce::String()
+                                                                                       : currentUrl;
+    }
 
     /** Arm the callback again for a new sign-in in this same browser.
 

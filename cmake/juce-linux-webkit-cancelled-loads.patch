@@ -1,0 +1,53 @@
+Do not report a cancelled load as a failed one in the Linux web view.
+
+WebKitGTK emits load-failed with WEBKIT_NETWORK_ERROR_CANCELLED whenever a
+navigation is replaced by a newer one before its page arrived. JUCE answers any
+load failure by navigating to an error page of its own, so the cancellation of
+the first page cancelled the second one too, and the view ended on a bare "Load
+request cancelled" instead of the page that was on its way. It could also hide
+a real failure: JUCE's error page replaces WebKit's own while that one is still
+loading, and the cancellation of WebKit's was then shown over the real reason.
+
+The macOS and Windows backends already skip their equivalent (NSURLErrorCancelled
+and COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED). Matched on the error's
+domain and code, because WebKit translates the message.
+
+--- a/modules/juce_gui_extra/native/juce_WebBrowserComponent_linux.cpp
++++ b/modules/juce_gui_extra/native/juce_WebBrowserComponent_linux.cpp
+@@ -251,6 +251,9 @@
+ 
+     JUCE_GENERATE_FUNCTION_WITH_DEFAULT (g_error_free, juce_g_error_free,
+                                          (GError*), void)
++
++    JUCE_GENERATE_FUNCTION_WITH_DEFAULT (webkit_network_error_quark, juce_webkit_network_error_quark,
++                                         (), GQuark)
+ 
+     JUCE_GENERATE_FUNCTION_WITH_DEFAULT (g_signal_connect_data, juce_g_signal_connect_data,
+                                          (gpointer, const gchar*, GCallback, gpointer, GClosureNotify, GConnectFlags), gulong)
+@@ -368,6 +371,7 @@
+                             makeSymbolBinding (juce_webkit_web_view_go_forward,                                  "webkit_web_view_go_forward"),
+                             makeSymbolBinding (juce_webkit_web_view_reload,                                      "webkit_web_view_reload"),
+                             makeSymbolBinding (juce_webkit_web_view_stop_loading,                                "webkit_web_view_stop_loading"),
++                            makeSymbolBinding (juce_webkit_network_error_quark,                                  "webkit_network_error_quark"),
+                             makeSymbolBinding (juce_webkit_uri_request_get_uri,                                  "webkit_uri_request_get_uri"),
+                             makeSymbolBinding (juce_webkit_web_view_load_request,                                "webkit_web_view_load_request"),
+                             makeSymbolBinding (juce_webkit_uri_request_new,                                      "webkit_uri_request_new"),
+@@ -1317,6 +1321,18 @@
+ 
+     void onLoadFailed (GError* error)
+     {
++        // PLECTRIFY_WEBKIT_CANCELLED_LOADS: a cancelled load is not a failed
++        // one. WebKit reports it whenever a navigation is replaced by a newer
++        // one before its page arrived (a second click on a slow link), and the
++        // answer to a failure is JUCE's error page, itself a navigation, which
++        // then cancelled the page the user was waiting for and left "Load
++        // request cancelled" in its place. The macOS and Windows backends skip
++        // the same error. Matched on the code: the message is translated.
++        if (error != nullptr
++            && error->domain == WebKitSymbols::getInstance()->juce_webkit_network_error_quark()
++            && error->code == WEBKIT_NETWORK_ERROR_CANCELLED)
++            return;
++
+         DynamicObject::Ptr params = new DynamicObject;
+ 
+         params->setProperty ("error", String (error != nullptr ? error->message : "unknown error"));

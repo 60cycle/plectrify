@@ -234,6 +234,11 @@ export const JUCE_PATCHES = [
     marker: 'PLECTRIFY_WEBKIT_CLIPBOARD',
   },
   {
+    patch: 'cmake/juce-linux-webkit-cancelled-loads.patch',
+    file: 'modules/juce_gui_extra/native/juce_WebBrowserComponent_linux.cpp',
+    marker: 'PLECTRIFY_WEBKIT_CANCELLED_LOADS',
+  },
+  {
     patch: 'cmake/juce-linux-alsa-midi1-client.patch',
     file: 'modules/juce_audio_devices/native/juce_Midi_linux.cpp',
     marker: 'PLECTRIFY_ALSA_MIDI1_CLIENT',

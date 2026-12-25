@@ -556,7 +556,10 @@ rack); the link-safe walk and that selection are shared in `hostPlugin.ts`.
 platform at all, only source. Neural Amp Modeler went that way after v0.7.13 — its
 later tags are source-only and the author's own Windows builds moved to
 "Gateway", a separately-copyrighted fork with no published licence that we
-therefore cannot redistribute. So its MIT source is compiled here and the
+therefore cannot redistribute. Since v0.8.2 upstream attaches installers again,
+but the licence they show is iPlug2's placeholder, which says the software may
+not be distributed, so they are not re-hosted with `host-plugin` while that text
+stands. So its MIT source is compiled here and the
 resulting VST3 is hosted, which MIT plainly permits. Mark such an entry
 `builtFromSource`, with a `sourceUrl` naming the exact tag and `selfHosted` on
 every one of its assets — `validate` insists on all three, because a binary we

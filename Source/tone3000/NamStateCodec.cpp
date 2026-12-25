@@ -12,7 +12,7 @@ namespace
     length field we have misread rather than to police the filesystem. */
 constexpr int maxFieldBytes = 8192;
 
-/** The version string is short ("0.7.15"). A wildly different length here is
+/** The version string is short ("0.8.2"). A wildly different length here is
     the clearest signal that the four fields are not where we think they are. */
 constexpr int maxVersionBytes = 64;
 

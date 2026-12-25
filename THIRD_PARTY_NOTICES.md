@@ -92,10 +92,9 @@ built on it: every tone downloaded from TONE3000 is a capture or impulse
 response that this plugin plays, so shipping the browser without the player
 would be shipping half a feature.
 
-Upstream publishes no binary for the version shipped here — releases after
-v0.7.13 are source-only, and the author's own Windows builds moved to a
-separately-copyrighted fork with no published licence, which Plectrify therefore
-cannot redistribute. Its source, and that of every one of its dependencies
+Upstream's own builds of the version shipped here come only as installers,
+whose click-through text is a placeholder that forbids redistribution, so
+Plectrify does not redistribute them. Its source, and that of every one of its dependencies
 (NAM Core and AudioDSPTools MIT, that project's own vendored VST3 SDK copy
 MIT, iPlug2 zlib-style, Eigen MPL-2.0 — distinct from the JUCE-bundled SDK
 Plectrify itself uses under GPLv3, above), is permissively licensed, so
@@ -118,7 +117,7 @@ Plectrify's source under `LICENSE`) and compiles it with the rest of the
 application. It reports the same name and parameters as upstream so that
 patches and TONE3000 tones load into it unchanged; its manufacturer is
 Plectrify. Third-party code compiled into it, each at the exact commit
-Neural Amp Modeler v0.7.15 pins (see `CMakeLists.txt`):
+Neural Amp Modeler v0.8.2 pins (see `CMakeLists.txt`):
 
 - NeuralAmpModelerCore, MIT, Copyright (c) 2023 Steven Atkinson —
   https://github.com/sdatkinson/NeuralAmpModelerCore

@@ -568,7 +568,7 @@ const MOCK_CATALOGUE: CataloguePackage[] = [
     tags: ['Amps', 'Captures'],
     name: 'Neural Amp Modeler',
     purpose: 'Amp sim - plays .nam capture files',
-    version: '0.7.15',
+    version: '0.8.2',
     licenseId: 'MIT',
     licenseUrl: 'https://example.invalid/LICENSE',
     projectUrl: 'https://github.com/sdatkinson/NeuralAmpModelerPlugin',

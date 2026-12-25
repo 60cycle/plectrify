@@ -785,7 +785,7 @@ endif()
 # JUCE VST3 of our own. It is a separate plugin with no engine sources, built
 # here only so one configure produces everything a Linux release stages.
 #
-# The DSP is fetched at exactly the commits NAM v0.7.15 pins as submodules, as
+# The DSP is fetched at exactly the commits NAM v0.8.2 pins as submodules, as
 # hash-checked archives (no submodule recursion, nothing floating). SOURCE_SUBDIR
 # names a directory that does not exist so FetchContent only unpacks: their own
 # CMakeLists build test tools we have no use for.
@@ -796,18 +796,18 @@ endif()
 # ---------------------------------------------------------------------------
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     FetchContent_Declare(NeuralAmpModelerCore
-        URL      https://github.com/sdatkinson/NeuralAmpModelerCore/archive/9c7b185de346fe0725dea537bcee4bc38b5bb6d6.tar.gz
-        URL_HASH SHA256=e10ab1f1bb3b28623508c26cd143c8f10bdd5571b3cf725c56c70dc67cde3398
+        URL      https://github.com/sdatkinson/NeuralAmpModelerCore/archive/c52bc01c510fefeb466b674a6f4441719f690177.tar.gz
+        URL_HASH SHA256=4acdf5db041ca4d5bc3c745b61c3026ef1a42b5ca41f2d065d747629e1e9e532
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         SOURCE_SUBDIR plectrify-unpack-only)
     FetchContent_Declare(AudioDSPTools
-        URL      https://github.com/sdatkinson/AudioDSPTools/archive/0827c6c2fc0deced568536142ea86f189e0b98a1.tar.gz
-        URL_HASH SHA256=2557d2ee58481b1bafa63e528b9c6f2b2ae67adb2f55e2c1d13c90ea99b420d5
+        URL      https://github.com/sdatkinson/AudioDSPTools/archive/95cd88d5fbb31e5470298659b10e6948c46ff001.tar.gz
+        URL_HASH SHA256=632213a9c07f4e66fec2c2cc669661dce2e473e084da57a08c06dfbb44092f19
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         SOURCE_SUBDIR plectrify-unpack-only)
     FetchContent_Declare(Eigen
-        URL      https://gitlab.com/libeigen/eigen/-/archive/ed8cda3ce4cb9d12640f9236fed968655a93b604/eigen-ed8cda3ce4cb9d12640f9236fed968655a93b604.tar.gz
-        URL_HASH SHA256=64a7514025aafeaa8c613870f3cd395fb98b8687fe3d2b64b1392fba59c4d9e2
+        URL      https://gitlab.com/libeigen/eigen/-/archive/bc3b39870ecb690a623a3f49149a358b95c5781d/eigen-bc3b39870ecb690a623a3f49149a358b95c5781d.tar.gz
+        URL_HASH SHA256=5f6557d1aca6e959a4b955c55f2935261fd30de59c0c79e35bc6d5cbe1de22d1
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         SOURCE_SUBDIR plectrify-unpack-only)
     FetchContent_MakeAvailable(NeuralAmpModelerCore AudioDSPTools Eigen)
@@ -816,7 +816,7 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         PRODUCT_NAME "NeuralAmpModeler"
         COMPANY_NAME "60 Cycle"
         BUNDLE_ID io.github.60cycle.plectrify.nam
-        VERSION      "0.7.15"
+        VERSION      "0.8.2"
         FORMATS VST3
         PLUGIN_MANUFACTURER_CODE Plct
         PLUGIN_CODE Pnam
@@ -842,10 +842,8 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
         Source/namplugin/ToneStack.cpp
         ${PLECTRIFY_NAM_CORE_SOURCES}
         "${audiodsptools_SOURCE_DIR}/dsp/dsp.cpp"
-        "${audiodsptools_SOURCE_DIR}/dsp/ImpulseResponse.cpp"
         "${audiodsptools_SOURCE_DIR}/dsp/NoiseGate.cpp"
-        "${audiodsptools_SOURCE_DIR}/dsp/RecursiveLinearFilter.cpp"
-        "${audiodsptools_SOURCE_DIR}/dsp/wav.cpp")
+        "${audiodsptools_SOURCE_DIR}/dsp/RecursiveLinearFilter.cpp")
     set_target_properties(PlectrifyNamDsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     # NeuralAmpModelerCore is C++20; none of these targets shares sources with

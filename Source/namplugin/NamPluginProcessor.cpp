@@ -11,6 +11,7 @@ namespace
 const char* const stateMarker = "###NeuralAmpModeler###"; // iPlug2 NAM's, verbatim
 constexpr double dcBlockerFrequency = 5.0;                 // upstream's kDCBlockerFrequency
 constexpr double normalizedLoudnessTarget = -18.0;         // upstream's targetLoudness
+constexpr double impulseResponseGain = -18.0;              // dB, upstream's _SetOutputGain
 
 double dbToAmp (double db) { return std::pow (10.0, db / 20.0); }
 
@@ -36,6 +37,78 @@ bool getString (juce::MemoryInputStream& in, juce::String& result)
     result = juce::String::fromUTF8 ((const char*) bytes.getData(), length);
     return true;
 }
+
+/** The WAV reduced to its format and audio, or nothing if it has no intact pair
+    of those. Logic Pro leaves out the padding byte after an odd-sized 24-bit
+    `data` chunk, so whatever follows it reads as garbage. */
+juce::MemoryBlock withOnlyFormatAndAudio (const juce::File& file)
+{
+    juce::MemoryBlock source;
+    if (! file.loadFileAsData (source) || source.getSize() < 12)
+        return {};
+
+    const auto* bytes = (const char*) source.getData();
+    if (std::memcmp (bytes, "RIFF", 4) != 0 || std::memcmp (bytes + 8, "WAVE", 4) != 0)
+        return {};
+
+    juce::MemoryOutputStream chunks;
+    auto haveFormat = false;
+    for (size_t at = 12; at + 8 <= source.getSize();)
+    {
+        const auto size = (size_t) juce::ByteOrder::littleEndianInt (bytes + at + 4);
+        if (size > source.getSize() - at - 8)
+            return {};
+
+        const auto isFormat = std::memcmp (bytes + at, "fmt ", 4) == 0;
+        const auto isAudio = std::memcmp (bytes + at, "data", 4) == 0;
+        if (isFormat || isAudio)
+        {
+            chunks.write (bytes + at, size + 8);
+            chunks.writeRepeatedByte (0, size % 2);
+            haveFormat = haveFormat || isFormat;
+        }
+        if (isAudio)
+        {
+            if (! haveFormat)
+                return {};
+            juce::MemoryOutputStream wav;
+            wav.write ("RIFF", 4);
+            wav.writeInt ((int) chunks.getDataSize() + 4);
+            wav.write ("WAVE", 4);
+            wav.write (chunks.getData(), chunks.getDataSize());
+            return wav.getMemoryBlock();
+        }
+        at += 8 + size + size % 2;
+    }
+    return {};
+}
+
+/** nam::get_dsp for the cab slot. The core's WAV reader (0.6.0) refuses a file
+    over a malformed chunk it has no use for, which NAM played before 0.8.0, so
+    such a file gets a second try without its other chunks. */
+std::unique_ptr<nam::DSP> loadCabModel (const juce::File& file, nam::dspData& data)
+{
+    try
+    {
+        // Linux only, where a path is narrow and UTF-8 already.
+        return nam::get_dsp (std::filesystem::path (file.getFullPathName().toStdString()), data);
+    }
+    catch (const std::exception&)
+    {
+        const auto cleaned = file.hasFileExtension ("wav") ? withOnlyFormatAndAudio (file) : juce::MemoryBlock();
+        const juce::TemporaryFile copy (".wav");
+        if (cleaned.isEmpty() || ! copy.getFile().replaceWithData (cleaned.getData(), cleaned.getSize()))
+            throw;
+
+        // Report the reason the original failed, not one naming the copy.
+        std::unique_ptr<nam::DSP> dsp;
+        try { dsp = nam::get_dsp (std::filesystem::path (copy.getFile().getFullPathName().toStdString()), data); }
+        catch (const std::exception&) {}
+        if (dsp == nullptr)
+            throw;
+        return dsp;
+    }
+}
 } // namespace
 
 NamPluginProcessor::NamPluginProcessor()
@@ -45,7 +118,7 @@ NamPluginProcessor::NamPluginProcessor()
 {
     nam::activations::Activation::enable_fast_tanh();
 
-    // Upstream's EParams order, names and ranges (NeuralAmpModeler.cpp, v0.7.15),
+    // Upstream's EParams order, names and ranges (NeuralAmpModeler.cpp, v0.8.2),
     // after the Bypass iPlug2 exports first. The order *is* the interface: knob
     // mappings address parameters by index.
     addParameter (bypass = new juce::AudioParameterBool ({ "bypass", 1 }, "Bypass", false));
@@ -78,6 +151,7 @@ NamPluginProcessor::NamPluginProcessor()
 
     toneStack = std::make_unique<dsp::tone_stack::BasicNamToneStack>();
     noiseGateTrigger.AddListener (&noiseGateGain);
+    noiseGateTrigger.AddListener (&noiseGateGainRight);
 
     startTimerHz (10);
 }
@@ -99,46 +173,64 @@ bool NamPluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) con
     return monoOrStereo (in) && monoOrStereo (out) && in.size() <= out.size();
 }
 
+void NamPluginProcessor::Cabinet::reset (double sampleRate, int blockSize)
+{
+    for (auto* m : { main.get(), right.get() })
+        if (m != nullptr)
+            m->Reset (sampleRate, blockSize);
+}
+
 void NamPluginProcessor::prepareToPlay (double sampleRate, int maximumExpectedSamplesPerBlock)
 {
-    currentSampleRate = sampleRate;
-    currentBlockSize = juce::jmax (1, maximumExpectedSamplesPerBlock);
+    const auto blockSize = juce::jmax (1, maximumExpectedSamplesPerBlock);
 
-    inputBuffer.assign ((size_t) currentBlockSize, 0.0);
-    outputBuffer.assign ((size_t) currentBlockSize, 0.0);
-    inputPointers[0] = inputBuffer.data();
-    outputPointers[0] = outputBuffer.data();
+    for (auto* buffer : { &inputBuffer, &cabInputBuffer, &modelBuffers[0], &modelBuffers[1], &cabBuffers[0], &cabBuffers[1] })
+        buffer->assign ((size_t) blockSize, 0.0);
 
-    // Processing is suspended here, so the live objects are ours to touch.
-    const juce::SpinLock::ScopedLockType lock (stagingLock);
+    {
+        // Processing is suspended here, so the live objects are ours to touch; a
+        // loader that finishes meanwhile sees the new rate under the same lock.
+        const juce::ScopedLock lock (stagingLock);
+        currentSampleRate = sampleRate;
+        currentBlockSize = blockSize;
 
-    for (auto* m : { model.get(), stagedModel.get() })
-        if (m != nullptr)
-            m->Reset (sampleRate, currentBlockSize);
+        for (auto* m : { model.get(), stagedModel.get() })
+            if (m != nullptr)
+                m->Reset (sampleRate, blockSize);
 
-    // An IR is resampled by rebuilding it from its own data at the new rate.
-    for (auto* ir : { &impulseResponse, &stagedIr })
-        if (*ir != nullptr && ! juce::approximatelyEqual ((*ir)->GetSampleRate(), sampleRate))
-            *ir = std::make_unique<dsp::ImpulseResponse> ((*ir)->GetData(), sampleRate);
+        cab.reset (sampleRate, blockSize);
+        stagedCab.reset (sampleRate, blockSize);
+    }
 
-    toneStack->Reset (sampleRate, currentBlockSize);
+    toneStack->Reset (sampleRate, blockSize);
     lastBass = lastMid = lastTreble = -1.0f;   // force the stack to refresh
     highPass.SetParams (recursive_linear_filter::HighPassParams (sampleRate, dcBlockerFrequency));
 
-    liveLatency = model != nullptr ? model->getLatency() : 0;
+    updateTiming();
     setLatencySamples (liveLatency);
 }
 
 double NamPluginProcessor::getTailLengthSeconds() const
 {
-    // Upstream's: ten cycles of the DC blocker's decay; the model and IR are
-    // ignored there too.
-    return 10.0 / dcBlockerFrequency;
+    return liveTailSeconds;
+}
+
+void NamPluginProcessor::updateTiming()
+{
+    const auto cabActive = isCabActive();
+
+    liveLatency = (model != nullptr ? model->getLatency() : 0) + (cabActive ? cab.main->getLatency() : 0);
+
+    // Upstream's: ten cycles of the DC blocker, plus how far back the model and
+    // the cab look.
+    const auto history = (model != nullptr ? (double) model->GetPrewarmSamples() : 0.0)
+                         + (cabActive ? (double) cab.main->GetPrewarmSamples() : 0.0);
+    liveTailSeconds = 10.0 / dcBlockerFrequency + history / currentSampleRate;
 }
 
 void NamPluginProcessor::applyStaging()
 {
-    const juce::SpinLock::ScopedTryLockType lock (stagingLock);
+    const juce::ScopedTryLock lock (stagingLock);
     if (! lock.isLocked())
         return;
 
@@ -147,18 +239,17 @@ void NamPluginProcessor::applyStaging()
         retiredModel = std::move (model);
         model = std::move (stagedModel);   // null when this was a removal
         removeModel = false;
-        liveLatency = model != nullptr ? model->getLatency() : 0;
     }
 
-    if ((removeIr || stagedIr != nullptr) && retiredIr == nullptr)
+    if ((removeCab || stagedCab.main != nullptr) && retiredCab.main == nullptr)
     {
-        retiredIr = std::move (impulseResponse);
-        impulseResponse = std::move (stagedIr);
-        removeIr = false;
+        retiredCab = std::move (cab);
+        cab = std::move (stagedCab);
+        removeCab = false;
     }
 }
 
-void NamPluginProcessor::updateGains() noexcept
+void NamPluginProcessor::updateGains()
 {
     auto inputDb = (double) inputLevel->get();
     if (model != nullptr && model->HasInputLevel() && calibrateInput->get())
@@ -181,6 +272,13 @@ void NamPluginProcessor::updateGains() noexcept
             default: break; // Raw
         }
     }
+
+    // An impulse response plays at the level it had when upstream convolved it
+    // itself: -18 dB, scaled by 48 kHz over the host's rate. The core already
+    // compensates for file rate over host rate, so the rest is this.
+    if (isCabActive() && cab.isWav)
+        outputDb += impulseResponseGain + 20.0 * std::log10 (48000.0 / cab.main->getEncapsulatedSampleRate());
+
     outputGain = dbToAmp (outputDb);
 }
 
@@ -204,18 +302,16 @@ void NamPluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     const juce::ScopedNoDenormals noDenormals;
 
     applyStaging();
+    updateTiming();
     updateGains();
     updateToneStack();
-
-    if (model != nullptr)
-        if (auto* slimmable = model->getSlimmableModel())
-            slimmable->SetSlimmableSize ((double) slim->get());
 
     const auto numIn = getTotalNumInputChannels();
     const auto numOut = buffer.getNumChannels();
     const auto gateOn = noiseGateActive->get();
     const auto eqOn = eqActive->get();
-    const auto irOn = irToggle->get() && impulseResponse != nullptr;
+    const auto cabOn = isCabActive();
+    const auto modelChannels = model != nullptr ? model->NumOutputChannels() : 1;
 
     if (gateOn)
     {
@@ -242,46 +338,105 @@ void NamPluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
             inputBuffer[(size_t) s] = gain * sum;
         }
 
+        double* inputPointers[] { inputBuffer.data() };
+        double* modelPointers[] { modelBuffers[0].data(), modelBuffers[1].data() };
+        double* cabPointers[] { cabBuffers[0].data(), cabBuffers[1].data() };
+
         double** stage = inputPointers;
         if (gateOn)
             stage = noiseGateTrigger.Process (stage, 1, numFrames);
 
         if (model != nullptr)
-            model->process (stage, outputPointers, frames);
+            model->process (stage, modelPointers, frames);
         else
-            std::copy (stage[0], stage[0] + frames, outputPointers[0]);
+            std::copy (stage[0], stage[0] + frames, modelPointers[0]);
 
-        stage = outputPointers;
+        // One gate, heard by the trigger before the model, closes both sides.
+        double* gatedPointers[] { modelPointers[0], modelPointers[1] };
         if (gateOn)
-            stage = noiseGateGain.Process (stage, 1, numFrames);
-        if (eqOn)
-            stage = toneStack->Process (stage, 1, frames);
-        if (irOn)
-            stage = impulseResponse->Process (stage, 1, numFrames);
-        stage = highPass.Process (stage, 1, numFrames);
+        {
+            gatedPointers[0] = noiseGateGain.Process (modelPointers, 1, numFrames)[0];
+            if (modelChannels == 2)
+                gatedPointers[1] = noiseGateGainRight.Process (modelPointers + 1, 1, numFrames)[0];
+        }
 
-        // Mono out, broadcast to every output channel.
+        stage = gatedPointers;
+        if (eqOn)
+            stage = toneStack->Process (stage, modelChannels, frames);
+
+        auto channels = modelChannels;
+        if (cabOn)
+        {
+            if (cab.main->NumOutputChannels() == 2)
+            {
+                // A stereo cab has one input: both sides of a stereo model share it.
+                double* cabInput[] { stage[0] };
+                if (modelChannels == 2)
+                {
+                    for (size_t s = 0; s < numFrames; ++s)
+                        cabInputBuffer[s] = 0.5 * (stage[0][s] + stage[1][s]);
+                    cabInput[0] = cabInputBuffer.data();
+                }
+                cab.main->process (cabInput, cabPointers, frames);
+                channels = 2;
+            }
+            else
+            {
+                cab.main->process (stage, cabPointers, frames);
+                if (modelChannels == 2)
+                    cab.right->process (stage + 1, cabPointers + 1, frames);
+            }
+            stage = cabPointers;
+        }
+
+        stage = highPass.Process (stage, (size_t) channels, numFrames);
+
         for (int c = 0; c < numOut; ++c)
             for (int s = 0; s < frames; ++s)
-                buffer.setSample (c, start + s, (float) (outputGain * stage[0][s]));
+            {
+                const auto sample = numOut == 1 && channels == 2 ? 0.5 * (stage[0][s] + stage[1][s])
+                                                                 : stage[c % channels][s];
+                buffer.setSample (c, start + s, (float) (outputGain * sample));
+            }
     }
+}
+
+void NamPluginProcessor::applySlim()
+{
+    const juce::ScopedLock lock (stagingLock);
+    const auto now = slim->get();
+    if (juce::exactlyEqual (now, appliedSlim))
+        return;
+    appliedSlim = now;
+
+    // Under the lock the audio thread cannot swap `model`, and the call itself
+    // is safe while it plays: the core hands the smaller network over atomically.
+    for (auto* m : { model.get(), stagedModel.get() })
+        if (m != nullptr)
+            if (auto* slimmable = m->getSlimmableModel())
+                slimmable->SetSlimmableSize ((double) now);
 }
 
 void NamPluginProcessor::timerCallback()
 {
-    // Free what the audio thread retired — the one place it is safe to.
+    // Free what the audio thread retired — the one place it is safe to. Moved
+    // out first, so the audio thread never finds the lock held by a delete.
+    ResamplingNamPtr oldModel;
+    Cabinet oldCab;
     {
-        const juce::SpinLock::ScopedLockType lock (stagingLock);
-        retiredModel.reset();
-        retiredIr.reset();
+        const juce::ScopedLock lock (stagingLock);
+        oldModel = std::move (retiredModel);
+        oldCab = std::move (retiredCab);
     }
+
+    applySlim();
 
     if (getLatencySamples() != liveLatency.load())
         setLatencySamples (liveLatency.load());
 }
 
 // ---------------------------------------------------------------------------
-// Model and IR
+// Model and cab
 // ---------------------------------------------------------------------------
 juce::String NamPluginProcessor::loadModel (const juce::File& file)
 {
@@ -290,21 +445,39 @@ juce::String NamPluginProcessor::loadModel (const juce::File& file)
         // Linux only, where a path is narrow and UTF-8 already.
         auto dsp = nam::get_dsp (std::filesystem::path (file.getFullPathName().toStdString()));
 
-        if (dsp->NumInputChannels() != 1 || dsp->NumOutputChannels() != 1)
-            return "A model must have one input and one output channel.";
+        if (dsp->NumInputChannels() != 1 || dsp->NumOutputChannels() < 1 || dsp->NumOutputChannels() > 2)
+            return "A model must have one input and one or two output channels.";
 
-        auto staged = std::make_unique<plectrify::nam_plugin::ResamplingNam> (std::move (dsp), currentSampleRate);
-        staged->Reset (currentSampleRate, currentBlockSize);
-        if (auto* slimmable = staged->getSlimmableModel())
-            slimmable->SetSlimmableSize ((double) slim->get());
-
+        ResamplingNamPtr superseded;
         {
-            const juce::SpinLock::ScopedLockType lock (stagingLock);
-            stagedModel = std::move (staged);
+            double sampleRate;
+            int blockSize;
+            {
+                const juce::ScopedLock lock (stagingLock);
+                sampleRate = currentSampleRate;
+                blockSize = currentBlockSize;
+            }
+
+            auto staged = std::make_unique<plectrify::nam_plugin::ResamplingNam> (std::move (dsp), sampleRate);
+            const auto slimNow = slim->get();
+            if (auto* slimmable = staged->getSlimmableModel())
+                slimmable->SetSlimmableSize ((double) slimNow);
+            staged->Reset (sampleRate, blockSize);
+
+            const juce::ScopedLock lock (stagingLock);
+            if (! juce::exactlyEqual (sampleRate, currentSampleRate) || blockSize != currentBlockSize)
+                staged->Reset (currentSampleRate, currentBlockSize);
+            // The knob moved during the load, and applySlim may have been and gone.
+            if (const auto current = slim->get(); ! juce::exactlyEqual (slimNow, current))
+                if (auto* slimmable = staged->getSlimmableModel())
+                    slimmable->SetSlimmableSize ((double) current);
+
+            superseded = std::exchange (stagedModel, std::move (staged));
             removeModel = false;
         }
         const juce::ScopedLock pl (pathLock);
         modelPath = file.getFullPathName();
+        modelRestoreError.clear();
         return {};
     }
     catch (const std::exception& e)
@@ -313,23 +486,42 @@ juce::String NamPluginProcessor::loadModel (const juce::File& file)
     }
 }
 
-juce::String NamPluginProcessor::loadImpulseResponse (const juce::File& file)
+juce::String NamPluginProcessor::loadCab (const juce::File& file)
 {
     try
     {
-        auto staged = std::make_unique<dsp::ImpulseResponse> (
-            file.getFullPathName().toRawUTF8(), currentSampleRate);
+        nam::dspData data;
+        auto dsp = loadCabModel (file, data);
 
-        if (staged->GetWavState() != dsp::wav::LoadReturnCode::SUCCESS)
-            return "That file could not be read as a WAV impulse response.";
+        if (dsp->NumInputChannels() != 1 || dsp->NumOutputChannels() < 1 || dsp->NumOutputChannels() > 2)
+            return "A cab must have one input and one or two output channels.";
+
+        double sampleRate;
+        int blockSize;
+        {
+            const juce::ScopedLock lock (stagingLock);
+            sampleRate = currentSampleRate;
+            blockSize = currentBlockSize;
+        }
+
+        Cabinet staged;
+        staged.isWav = file.hasFileExtension ("wav");
+        staged.main = std::make_unique<plectrify::nam_plugin::ResamplingNam> (std::move (dsp), sampleRate);
+        // From the same decoded data, so both sides match even if the file changes.
+        if (staged.main->NumOutputChannels() == 1)
+            staged.right = std::make_unique<plectrify::nam_plugin::ResamplingNam> (nam::get_dsp (data), sampleRate);
+        staged.reset (sampleRate, blockSize);
 
         {
-            const juce::SpinLock::ScopedLockType lock (stagingLock);
-            stagedIr = std::move (staged);
-            removeIr = false;
+            const juce::ScopedLock lock (stagingLock);
+            if (! juce::exactlyEqual (sampleRate, currentSampleRate) || blockSize != currentBlockSize)
+                staged.reset (currentSampleRate, currentBlockSize);
+            std::swap (stagedCab, staged);   // what was staged before is freed after the lock
+            removeCab = false;
         }
         const juce::ScopedLock pl (pathLock);
-        irPath = file.getFullPathName();
+        cabPath = file.getFullPathName();
+        cabRestoreError.clear();
         return {};
     }
     catch (const std::exception& e)
@@ -340,24 +532,28 @@ juce::String NamPluginProcessor::loadImpulseResponse (const juce::File& file)
 
 void NamPluginProcessor::clearModel()
 {
+    ResamplingNamPtr superseded;
     {
-        const juce::SpinLock::ScopedLockType lock (stagingLock);
-        stagedModel.reset();
+        const juce::ScopedLock lock (stagingLock);
+        superseded = std::move (stagedModel);
         removeModel = true;
     }
     const juce::ScopedLock pl (pathLock);
     modelPath.clear();
+    modelRestoreError.clear();
 }
 
-void NamPluginProcessor::clearImpulseResponse()
+void NamPluginProcessor::clearCab()
 {
+    Cabinet superseded;
     {
-        const juce::SpinLock::ScopedLockType lock (stagingLock);
-        stagedIr.reset();
-        removeIr = true;
+        const juce::ScopedLock lock (stagingLock);
+        std::swap (stagedCab, superseded);
+        removeCab = true;
     }
     const juce::ScopedLock pl (pathLock);
-    irPath.clear();
+    cabPath.clear();
+    cabRestoreError.clear();
 }
 
 juce::String NamPluginProcessor::getModelPath() const
@@ -366,10 +562,18 @@ juce::String NamPluginProcessor::getModelPath() const
     return modelPath;
 }
 
-juce::String NamPluginProcessor::getImpulseResponsePath() const
+juce::String NamPluginProcessor::getCabPath() const
 {
     const juce::ScopedLock pl (pathLock);
-    return irPath;
+    return cabPath;
+}
+
+juce::String NamPluginProcessor::getRestoreError() const
+{
+    const juce::ScopedLock pl (pathLock);
+    juce::StringArray errors { modelRestoreError, cabRestoreError };
+    errors.removeEmptyStrings();
+    return errors.joinIntoString ("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -381,7 +585,7 @@ void NamPluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     putString (out, stateMarker);
     putString (out, stateVersion);
     putString (out, getModelPath());
-    putString (out, getImpulseResponsePath());
+    putString (out, getCabPath());
 
     // iPlug2's SerializeParams: each parameter's plain value as a double.
     for (auto* p : stateParameters)
@@ -392,9 +596,9 @@ void NamPluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     juce::MemoryInputStream in (data, (size_t) sizeInBytes, false);
 
-    juce::String marker, version, namPath, impulsePath;
+    juce::String marker, version, namPath, savedCabPath;
     if (! getString (in, marker) || marker != stateMarker
-        || ! getString (in, version) || ! getString (in, namPath) || ! getString (in, impulsePath))
+        || ! getString (in, version) || ! getString (in, namPath) || ! getString (in, savedCabPath))
         return;   // not a NAM state: leave everything as it is
 
     for (auto* p : stateParameters)
@@ -404,11 +608,35 @@ void NamPluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         p->setValueNotifyingHost (p->convertTo0to1 ((float) in.readDouble()));
     }
 
-    // Like upstream: a path that no longer loads leaves that slot empty.
-    if (namPath.isEmpty() || loadModel (juce::File (namPath)).isNotEmpty())
+    // A file that no longer loads leaves its slot silent but keeps its path, as
+    // upstream does since 0.8.0: the file may only be missing for now, and the
+    // next save must not forget which one it was.
+    const auto open = [] (const juce::String& path, auto&& load) -> juce::String
+    {
+        if (! juce::File::isAbsolutePath (path) || ! juce::File (path).existsAsFile())
+            return "File not found: " + path;
+        return load (juce::File (path));
+    };
+
+    const auto modelError = namPath.isEmpty() ? juce::String()
+                                              : open (namPath, [this] (const juce::File& f) { return loadModel (f); });
+    if (namPath.isEmpty() || modelError.isNotEmpty())
+    {
         clearModel();
-    if (impulsePath.isEmpty() || loadImpulseResponse (juce::File (impulsePath)).isNotEmpty())
-        clearImpulseResponse();
+        const juce::ScopedLock pl (pathLock);
+        modelPath = namPath;
+        modelRestoreError = modelError;
+    }
+
+    const auto cabError = savedCabPath.isEmpty() ? juce::String()
+                                                 : open (savedCabPath, [this] (const juce::File& f) { return loadCab (f); });
+    if (savedCabPath.isEmpty() || cabError.isNotEmpty())
+    {
+        clearCab();
+        const juce::ScopedLock pl (pathLock);
+        cabPath = savedCabPath;
+        cabRestoreError = cabError;
+    }
 }
 
 juce::AudioProcessorEditor* NamPluginProcessor::createEditor()

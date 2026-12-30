@@ -1,0 +1,55 @@
+# The checks a plugin catalogue change needs, on one Linux runner. ci.yml skips
+# its three full builds when a change touches only the catalogue or its pictures,
+# and this is what still runs then: the packaging tooling's own checks, and the
+# app's C++ parser over the real catalogue.json, because the two sets of rules
+# are edited separately and a file only one accepts empties the Packages panel.
+#
+# The pinned downloads are not fetched and re-hashed here: that is a few hundred
+# megabytes, and `validate -- --verify-assets` does it before a publish.
+name: Catalogue
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/catalogue.yml'
+  pull_request:
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/catalogue.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: catalogue-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Catalogue checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Packaging tooling
+        run: pnpm --dir packaging install --frozen-lockfile
+
+      - name: Validate the catalogue
+        run: pnpm --dir packaging validate
+
+      - name: Type check and test the tooling
+        run: |
+          pnpm --dir packaging check
+          pnpm --dir packaging test
+
+      - name: Read the catalogue with the app's parser
+        run: |
+          cmake -B build-catalogue -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build-catalogue --target PlectrifyCatalogueTests
+          ctest --test-dir build-catalogue -R '^Plectrify\.Catalogue$' --no-tests=error --output-on-failure

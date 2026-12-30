@@ -97,6 +97,11 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-${{ matrix.os }}-
 
+      # The counters are part of the cache, so they would add up over every run.
+      - name: Reset the compiler cache counters
+        if: runner.os != 'Windows'
+        run: ccache --zero-stats
+
       - name: Build and test
         run: pnpm app --dist --no-run
 

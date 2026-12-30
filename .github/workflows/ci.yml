@@ -61,5 +61,37 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # Unchanged C++ files, JUCE's above all, come out of a cache of earlier
+      # compiles: ccache reuses an object only when the source, every header and
+      # the flags are the same. CI only: release.yml compiles everything from
+      # scratch. Not on Windows, where the Visual Studio generator ignores
+      # compiler launchers.
+      - name: Compiler cache
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y --no-install-recommends ccache; else brew install ccache; fi
+          {
+            echo "CCACHE_DIR=$RUNNER_TEMP/ccache"
+            echo "CCACHE_MAXSIZE=1G"
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_OBJC_COMPILER_LAUNCHER=ccache"
+            echo "CMAKE_OBJCXX_COMPILER_LAUNCHER=ccache"
+          } >> "$GITHUB_ENV"
+
+      # A cache is never overwritten, so each run saves its own and starts from
+      # the newest one its branch, or main, has.
+      - uses: actions/cache@v5
+        if: runner.os != 'Windows'
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-${{ matrix.os }}-
+
       - name: Build and test
         run: pnpm app --dist --no-run
+
+      - name: Compiler cache use
+        if: runner.os != 'Windows' && !cancelled()
+        run: ccache --show-stats

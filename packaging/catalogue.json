@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 36,
+  "revision": 37,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -478,9 +478,9 @@
       ],
       "name": "Box4",
       "purpose": "Three classic 4-button pedals - delay, modulation, filter - running their original firmware. Bring your own firmware image",
-      "version": "0.5.2",
+      "version": "0.5.4",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/box4/v0.5.2/LICENSE-AGPL-3.0",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/box4/v0.5.4/LICENSE-AGPL-3.0",
       "projectUrl": "https://github.com/60cycle/box4",
       "include": [
         "**/*.vst3/**",
@@ -488,26 +488,26 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.5.2/Box4-0.5.2-Linux.zip",
-          "sha256": "dca8601e34ebdc4d0aa2f011640dd03749b74269afe8fc19013b9d20974d8239",
-          "downloadBytes": 4427830
+          "url": "https://github.com/60cycle/box4/releases/download/v0.5.4/Box4-0.5.4-Linux.zip",
+          "sha256": "2dc9d36ca1660656412be15e9000e73dae8325483b8d821d0f7dc955f5fa3463",
+          "downloadBytes": 4460378
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.5.2/Box4-0.5.2-macOS.zip",
-          "sha256": "d4cb6fefe289799b1ad11704216298078e6c48195b59a0fd942de284680e2aca",
-          "downloadBytes": 15225802
+          "url": "https://github.com/60cycle/box4/releases/download/v0.5.4/Box4-0.5.4-macOS.zip",
+          "sha256": "9dbd041968c2ad631d1fb1a146f8fa98bc9c8167bab8f852279457a731bb55d7",
+          "downloadBytes": 15289294
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.5.2/Box4-0.5.2-Windows.zip",
-          "sha256": "ed3e16560596a02df32598b7ace879ef64ec792d7215a6586b1f802311097c81",
-          "downloadBytes": 6796643
+          "url": "https://github.com/60cycle/box4/releases/download/v0.5.4/Box4-0.5.4-Windows.zip",
+          "sha256": "6cd6613190b8bf0e7f267daa9dd125c786046228ed9b098a3e9df1f8387e1210",
+          "downloadBytes": 6821618
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",
       "_placementNote": "Filed on the bare 'Effects' heading beside the other racks because it is three pedals in one, picked with buttons in its own editor; its tags are what each of the three is.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64.",
-      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.5.2 installed through the Packages panel of a Debug build, scanned, came back with a saved rack and ran the user's firmware in its editor. Windows and macOS are UNVERIFIED IN A REAL INSTALL. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.5.4 installed over 0.5.2 as an update through the Packages panel of a Debug build, scanned, and opened its editor with the user's firmware. A saved rack was last brought back with 0.5.2. Windows and macOS are UNVERIFIED IN A REAL INSTALL. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
       "pictures": [
         {
           "plugin": "Box4",
@@ -531,9 +531,9 @@
       ],
       "name": "PedalLab",
       "purpose": "Five plugins of classic pedals, each simulated from its whole circuit - wahs, fuzzes, phasers, compressors and spring reverbs",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/pedallab/v0.2.0/LICENSE-AGPL-3.0",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/pedallab/v0.2.1/LICENSE-AGPL-3.0",
       "projectUrl": "https://github.com/60cycle/pedallab",
       "include": [
         "**/*.vst3/**",
@@ -541,25 +541,25 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/pedallab/releases/download/v0.2.0/PedalLab-0.2.0-Linux.zip",
-          "sha256": "8c87a15afea8042279c8f170f2a7bec558b83d776cce9404c37c7101f25704e4",
-          "downloadBytes": 124498060
+          "url": "https://github.com/60cycle/pedallab/releases/download/v0.2.1/PedalLab-0.2.1-Linux.zip",
+          "sha256": "93f7c0ed578b7d65292c7c3fa92d76e5f0660fd7a7fdfd67f19a6aca968bded5",
+          "downloadBytes": 126176126
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/pedallab/releases/download/v0.2.0/PedalLab-0.2.0-macOS.zip",
-          "sha256": "6db4713298f92c58146392c959678609e4a731aa64c50b23ab2f396a07d9924c",
-          "downloadBytes": 221902164
+          "url": "https://github.com/60cycle/pedallab/releases/download/v0.2.1/PedalLab-0.2.1-macOS.zip",
+          "sha256": "31ae4a5540a00ef05baac90cb88b8c7fc488beffff63f62a851e206df69a7007",
+          "downloadBytes": 223525778
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/pedallab/releases/download/v0.2.0/PedalLab-0.2.0-Windows.zip",
-          "sha256": "5c5b3880f0c436e248d3037a22081b4b9f181960e8195853c9b33c1801fd6286",
-          "downloadBytes": 53001141
+          "url": "https://github.com/60cycle/pedallab/releases/download/v0.2.1/PedalLab-0.2.1-Windows.zip",
+          "sha256": "4b6fc2249ff74a368b797727e780f8175b3b41f1e977efbe6c27f99cc47a60bb",
+          "downloadBytes": 53233966
         }
       },
       "_placementNote": "ONE PACKAGE, FIVE PLUGINS: WahLab, FuzzLab, PhaseLab, CompLab and (since 0.2.0) SpringLab come out of one zip per platform and share one version, so they install together, as Dragonfly's four do. An entry each would download the whole zip. They belong to several different subsections, so the package sits on the bare 'Effects' heading beside the other racks, and its tags say what each plugin is. The purpose line names no pedal brand; the project page, one click away, lists the models.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARIES ARE, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugins contain JUCE under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The same position as Box4. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binaries.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. Pin the zips, not the macOS .pkg or the Windows Setup.exe beside them. The include patterns keep the five VST3 bundles and drop the AUs (mac), the LV2s (Linux), the README and licenses/. That leaves large downloads for what is installed: the Linux zip carries each plugin twice, and the mac one carries VST3 and AU, each universal (x86_64 + arm64). The Linux .so files are x86-64 and want glibc 2.35 or later; the Windows DLLs have the C++ runtime linked in. The plugins ask GitHub for a newer release once a session when an editor opens, so one may announce an update before this entry is bumped.",
-      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.2.0 installed over 0.1.0 as an update through the Packages panel of a Debug build; all five plugins scanned, a rack saved with 0.1.0 came back, and SpringLab opened its editor (the other four did in 0.1.0). Windows and macOS are UNVERIFIED IN A REAL INSTALL. The editors are plain JUCE, not web views. PICTURES: WahLab, FuzzLab and PhaseLab ask about an expression pedal the first time a new instance's editor opens, and the question covers part of the pedal, so 'Take missing pictures' captures it too. Answer 'No pedal' on a module in the rack and capture that module's own editor instead.",
+      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.2.1 installed over 0.2.0 as an update through the Packages panel of a Debug build; a rack of WahLab, FuzzLab, PhaseLab and CompLab saved with 0.1.0 came back, and WahLab opened its editor (the others last did in 0.1.0, SpringLab in 0.2.0). Windows and macOS are UNVERIFIED IN A REAL INSTALL. The editors are plain JUCE, not web views. PICTURES: WahLab, FuzzLab and PhaseLab ask about an expression pedal the first time a new instance's editor opens, and the question covers part of the pedal, so 'Take missing pictures' captures it too. Answer 'No pedal' on a module in the rack and capture that module's own editor instead.",
       "pictures": [
         {
           "plugin": "WahLab",
@@ -1179,9 +1179,9 @@
       ],
       "name": "Echo Dock",
       "purpose": "A classic delay module's original DSP program on an emulated DSP - tape, digital and analog echoes, ping-pong, reverse. Bring your own firmware image",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/echodock/v0.4.0/LICENSE-AGPL-3.0",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/echodock/v0.5.0/LICENSE-AGPL-3.0",
       "projectUrl": "https://github.com/60cycle/echodock",
       "include": [
         "**/*.vst3/**",
@@ -1189,31 +1189,31 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.4.0/EchoDock-0.4.0-Linux.zip",
-          "sha256": "3cdd91fd3e90d61cfa21482b9b901a406d5b1fa77d3dfd0c08eafc9dcf0ff024",
-          "downloadBytes": 6692394
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.5.0/EchoDock-0.5.0-Linux.zip",
+          "sha256": "0cecfb641020bdced060ff090c6e78087fa0e081d4ffc763870223e11b46ccdf",
+          "downloadBytes": 6421936
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.4.0/EchoDock-0.4.0-macOS.zip",
-          "sha256": "6e1258cb0de77a7955f7104ec102320ed872e68cfe39c9959a1815565322e4e7",
-          "downloadBytes": 15198600
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.5.0/EchoDock-0.5.0-macOS.zip",
+          "sha256": "e32ea79125404e76aed3a3a5cbee6ec2f17818fe14a9ba85c648b95eea5ef20b",
+          "downloadBytes": 14862700
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.4.0/EchoDock-0.4.0-Windows.zip",
-          "sha256": "621a610c024e02b03316c08db2bf1bfa84f9bebe3ace2fabb253897268d3adc8",
-          "downloadBytes": 6685366
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.5.0/EchoDock-0.5.0-Windows.zip",
+          "sha256": "4f7181f4f8928d8af65ee77e2ed233b71f1e5885de810dc81586f4ad44bf666e",
+          "downloadBytes": 6718190
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64. The bundle's name has a space in it, 'Echo Dock.vst3'.",
-      "_verifyNote": "UNVERIFIED IN A REAL INSTALL - install it through the Packages panel on each OS before publishing. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.5.0 installed through the Packages panel of a Debug build, scanned, and opened its editor with the user's firmware. Windows and macOS are UNVERIFIED IN A REAL INSTALL. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
       "pictures": [
         {
           "plugin": "Echo Dock",
-          "url": "https://cdn.plectrify.com/plugins/v1/pictures/echo-dock/f97f47ee6ccf1fe9d9e6bd22d3ff54f70a256424c71459520db10bd612405000.jpg",
-          "sha256": "f97f47ee6ccf1fe9d9e6bd22d3ff54f70a256424c71459520db10bd612405000",
-          "width": 343,
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/echo-dock/a884afc1352cc3dac17930abad6afeefc1ed2cb91e4b4143336a00564d4c5ddf.jpg",
+          "sha256": "a884afc1352cc3dac17930abad6afeefc1ed2cb91e4b4143336a00564d4c5ddf",
+          "width": 490,
           "height": 400
         }
       ]
@@ -1546,9 +1546,9 @@
       ],
       "name": "The K-Bean",
       "purpose": "A classic bean-shaped amp modeler rebuilt from its own firmware - 32 amps, 15 cabs and effects. Bring your own firmware file",
-      "version": "2.2.0",
+      "version": "3.1.0",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/javimm77/the-k-bean/v2.2.0/LICENSE",
+      "licenseUrl": "https://raw.githubusercontent.com/javimm77/the-k-bean/v3.1.0/LICENSE",
       "projectUrl": "https://github.com/javimm77/the-k-bean",
       "include": [
         "**/*.vst3/**",
@@ -1556,31 +1556,31 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/javimm77/the-k-bean/releases/download/v2.2.0/The-K-Bean-2.2.0-linux-x86_64.zip",
-          "sha256": "c7bce05589154c9211f0689e5a9379f3899830fb7121fb6b01dea95a0fc59a05",
-          "downloadBytes": 5161000
+          "url": "https://github.com/javimm77/the-k-bean/releases/download/v3.1.0/The-K-Bean-3.1.0-linux-x86_64.zip",
+          "sha256": "60eb7ff12a33f347ea807c169ea25521e4f802b15a29047246db0ed070e4fe66",
+          "downloadBytes": 7086281
         },
         "macos-arm64": {
-          "url": "https://github.com/javimm77/the-k-bean/releases/download/v2.2.0/The-K-Bean-2.2.0-macos-arm64.zip",
-          "sha256": "6d671aafba1e1f0dc7f4c1e07b07efceff612b7a19c27f56a7b4475330ff76cc",
-          "downloadBytes": 4879381
+          "url": "https://github.com/javimm77/the-k-bean/releases/download/v3.1.0/The-K-Bean-3.1.0-macos-arm64.zip",
+          "sha256": "5b51686b19f00ebe3f923e96684e2536cdcc174ae77b8b707167380c17bfdc09",
+          "downloadBytes": 8756513
         },
         "windows-x64": {
-          "url": "https://github.com/javimm77/the-k-bean/releases/download/v2.2.0/The-K-Bean-2.2.0-windows-x86_64.zip",
-          "sha256": "4b3c6ffeba3f9c83971ac8a6b24a0902a648e6a304b05c3f048b9d96e21f32e6",
-          "downloadBytes": 3573433
+          "url": "https://github.com/javimm77/the-k-bean/releases/download/v3.1.0/The-K-Bean-3.1.0-windows-x86_64.zip",
+          "sha256": "34c609221d7961e55afd30756a894cb213de0973c872e8e1dea112cc809ca8b8",
+          "downloadBytes": 5487194
         }
       },
-      "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE, on the same terms as Redbean, Box4 and Echo Dock: the plugin needs the original hardware's 2.54 firmware file and ships none of it. The user points the plugin at their own copy with 'Locate firmware...' in its editor, and it remembers that path rather than copying the file. Both of its engines need it: the default one is a C++ rewrite of the guitar algorithms that still reads its data from the firmware, the other runs the firmware on an emulated DSP. UNTIL IT IS ADDED THE PLUGIN IS SILENT - there is no stand-in amp, unlike Redbean - which is why the purpose line says 'bring your own firmware'. Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. The 2.2.0 binaries were checked against the firmware file, packed and unpacked, and hold none of it. The purpose line names no hardware brand; the project page, one click away, does.",
+      "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE, on the same terms as Redbean, Box4 and Echo Dock: the plugin needs the original hardware's 2.54 firmware file and ships none of it. The user points the plugin at their own copy with 'Load firmware...' in its editor, and it remembers that path rather than copying the file. Both of its engines need it: the default one is a C++ rewrite of the guitar algorithms that still reads its data from the firmware, the other runs the firmware on an emulated DSP. UNTIL IT IS ADDED THE PLUGIN IS SILENT - there is no stand-in amp, unlike Redbean - which is why the purpose line says 'bring your own firmware'. Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. The 3.1.0 binaries were checked against the firmware file, packed and unpacked, and hold none of it. The purpose line names no hardware brand; the project page, one click away, does.",
       "_placementNote": "Filed under 'Amps' after Redbean, so the section still comes last (see Redbean's own note). They are two different units of one family, from two unrelated projects, not two builds of one plugin.",
       "_licenceNote": "AGPL-3.0-only is both the project's own licence and what the binary is as a whole: it links JUCE 8 under its AGPLv3 option and a GPL-3.0 DSP emulator, combined under section 13 of both licences. Nothing follows for us: every asset is a mirror of the project's own release, which also carries the corresponding source with its pinned dependencies, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. Pin the zips WITHOUT 'standalone' in the name: those hold the desktop app and no VST3. The include patterns keep the VST3 bundle and drop the AU (The K-Bean.component, mac only), LICENSE, the notices and licenses/ beside it. The bundle's name has spaces in it, 'The K-Bean.vst3'. MACOS IS UPSTREAM'S EXPERIMENTAL BUILD: arm64 only, ad-hoc signed, built for macOS 15 or later while Plectrify itself runs from 13.3 - which the catalogue has no field to express - and by upstream's own account not yet tested with firmware on a Mac. The Linux .so is x86-64 and wants glibc 2.38 or later. The Windows DLL needs the Visual C++ runtime, which Plectrify's own installer puts there.",
-      "_verifyNote": "VERIFIED ON LINUX ONLY: 2.2.0 installed over 2.0.1 as an update through the Packages panel of a Debug build, scanned, restored with the rack, and came up with 'Firmware OK' given the firmware. No audio was played through it in that run. Windows and macOS are UNVERIFIED IN A REAL INSTALL, and macOS above all needs one (see _platformNote). Its editor is plain JUCE, not a web view.",
+      "_verifyNote": "VERIFIED ON LINUX ONLY: 3.1.0 installed over 2.2.0 as an update through the Packages panel of a Debug build, scanned, restored with a rack saved by 2.2.0, and powered on with the user's firmware. No audio was played through it in that run. Windows and macOS are UNVERIFIED IN A REAL INSTALL, and macOS above all needs one (see _platformNote). Its editor is plain JUCE, not a web view.",
       "pictures": [
         {
           "plugin": "The K-Bean",
-          "url": "https://cdn.plectrify.com/plugins/v1/pictures/the-k-bean/9a67c1cb35223d8d6432f928666c66d15686b46041c596fa4e591b0ac810900e.jpg",
-          "sha256": "9a67c1cb35223d8d6432f928666c66d15686b46041c596fa4e591b0ac810900e",
+          "url": "https://cdn.plectrify.com/plugins/v1/pictures/the-k-bean/929452deb37a4a53d12bfa68ff2add1f7af45fc26308a9b673917eacc6fc80f3.jpg",
+          "sha256": "929452deb37a4a53d12bfa68ff2add1f7af45fc26308a9b673917eacc6fc80f3",
           "width": 600,
           "height": 271
         }

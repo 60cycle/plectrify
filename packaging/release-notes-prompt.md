@@ -39,7 +39,7 @@ Rules:
 - Never write "VST2", "VST" or "VST compatible" for plugins older than VST3,
   even if a commit does: they are "older plugins", or by file extension (`.dll`,
   `.vst`, `.so`). "VST3" is fine for VST3 itself.
-- Scale to the release: a small release may be just Highlights and a couple of
+- Scale to the release: a small release may be one sentence and a couple of
   bullets; never pad.
 - Output the markdown only — no preamble, no closing remarks, and no code
   fence around the document.

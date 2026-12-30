@@ -2,25 +2,25 @@
 # three machines. Started by hand with the version from VERSION, which the
 # scripts check against the file — this can confirm the version, never set it.
 #
-#   windows  pnpm release   builds the installer, tags vX.Y.Z, creates the
-#                           GitHub pre-release with the source archive
-#   macos    pnpm release   builds the pkg at that tag and uploads it
-#   linux    pnpm release   builds the .deb at that tag and uploads it
+#   prepare  pnpm release --prepare   tags vX.Y.Z and creates the GitHub
+#                                     pre-release with the source archive
+#   windows  pnpm release             builds the installer and uploads it
+#   macos    pnpm release             builds the pkg and uploads it
+#   linux    pnpm release             builds the .deb and uploads it
 #
-# The Mac and Linux jobs check out the tag the Windows job pushed, and their
-# scripts refuse to upload unless it names the commit they built — the same gate
-# that held when this was three machines. Promotion stays a separate, manual
-# workflow (promote.yml): it is the sign-off that someone installed the build
-# and played through it. This is the only way a release is built: `pnpm
-# release` refuses to run outside GitHub Actions.
+# The three platforms build at the same time, each from the tag prepare pushed,
+# and their scripts refuse to upload unless it names the commit they built. One
+# that fails, or that never got a runner, is re-run on its own. Promotion stays
+# a separate, manual workflow (promote.yml): it is the sign-off that someone
+# installed the build and played through it. This is the only way a release is
+# built: `pnpm release` refuses to run outside GitHub Actions.
 #
 # Needs one secret beyond the built-in GITHUB_TOKEN: APT_SIGNING_KEY, which
 # signs the Linux update channel (scripts/aptRepository.ts). It lives in the
 # `apt-signing` environment, which only the linux job names and which only
 # runs from main, so nothing else in the repository can read it.
-# Everything published here goes to this repository's GitHub release. Release notes are the commit bullets
-# (the claude CLI that drafts them locally is not on the runners); edit them on
-# GitHub before promoting. Each job also keeps its artifacts on the run for a
+# Everything published here goes to this repository's GitHub release. Release
+# notes are the commit bullets; rewrite them on GitHub before promoting. Each job also keeps its artifacts on the run for a
 # while, for installing before promotion.
 name: Release
 
@@ -42,8 +42,23 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
+  prepare:
+    name: Prepare — tag, source, pre-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the notes are built from the commits since the last tag
+
+      - uses: ./.github/actions/setup
+
+      - name: Prepare
+        run: pnpm release --prepare --version ${{ inputs.version }}
+
   windows:
-    name: Windows — installer + pre-release
+    name: Windows — installer
+    needs: prepare
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -54,7 +69,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0   # the notes are built from the commits since the last tag
+          ref: v${{ inputs.version }}
 
       - uses: ./.github/actions/setup
 
@@ -70,7 +85,7 @@ jobs:
 
   macos:
     name: macOS — pkg
-    needs: windows
+    needs: prepare
     runs-on: macos-15
     timeout-minutes: 120
     steps:
@@ -100,7 +115,7 @@ jobs:
 
   linux:
     name: Linux — .deb
-    needs: windows
+    needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     environment: apt-signing

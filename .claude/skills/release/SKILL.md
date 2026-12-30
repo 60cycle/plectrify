@@ -21,7 +21,7 @@ to the next. Never merge a PR yourself, as with `implement-issue`.
 | Step | What | Who acts | Reversible? |
 |---|---|---|---|
 | 1 Prepare | `VERSION` bump PR → merged, CI green on `main` | you open the PR, user merges | yes |
-| 2 Release workflow | tag `vX.Y.Z` + GitHub **pre-release** with all three platforms' assets | you dispatch after a yes; user approves the `apt-signing` gate | rebuildable while pre-release (re-run deletes tag + release, **hand-edited notes are lost**) |
+| 2 Release workflow | tag `vX.Y.Z` + GitHub **pre-release** with all three platforms' assets | you dispatch after a yes | rebuildable while pre-release (re-run deletes tag + release, **hand-edited notes are lost**) |
 | 3 Verify | notes rewritten, pre-release Discord post, `verify-live`, user installs and plays each build | user tests, you write notes and the post | yes |
 | 4 Promote | flips the release to **latest**: download buttons, in-app update and APT move to it | you dispatch after an explicit yes | **no**: a promoted version is immutable |
 | 5 Announce | Discord post | you post it through the webhook once Promote has finished | no: it is public |
@@ -159,19 +159,21 @@ On a yes:
 ```sh
 gh workflow run release.yml --ref main -f version=X.Y.Z
 gh run list --workflow release.yml --limit 1     # pick up the run id
-gh run watch <id> --exit-status                   # run in the background; ~35–55 min
+gh run watch <id> --exit-status                   # run in the background; ~30 min
 ```
 
-- The order is: the **Windows** job tags and creates the pre-release, then the
-  **macOS** and **Linux** jobs build at that tag and upload their assets.
-- The **Linux job waits for the user to approve** the `apt-signing`
-  environment. You can't approve it for them, and you shouldn't. Once Windows
-  finishes, tell the user to approve the deployment in the run's page
+- The order is: **Prepare** tags and creates the pre-release with the source
+  archive, then **Windows**, **macOS** and **Linux** build at that tag at the
+  same time and upload their assets.
+- The Linux job runs in the `apt-signing` environment. It has no required
+  reviewers, so it should not stop for approval. If it does, only the user can
+  approve it, on the run's page
   (`https://github.com/60cycle/plectrify/actions/runs/<id>`).
 - **If a job fails,** read the log (`gh run view <id> --log-failed`) and report
-  the actual error. A single failed macOS or Linux job can be re-run on its own
+  the actual error. A single failed platform job can be re-run on its own
   (`gh run rerun <id> --job <job-id>`); that replaces only that job's assets.
-  A failed Windows job means a full re-run, after asking again.
+  A job can only be re-run once the whole run has ended. "Not acquired by
+  Runner" means GitHub had no machine free: nothing was built, so re-run it.
 - **When it's done,** check that the pre-release has each platform's assets:
   `Plectrify-win-x64-setup.exe`, `Plectrify-macos-arm64.pkg`,
   `Plectrify-linux-x64.deb`, each with a `.sha256` file; the three

@@ -11,16 +11,18 @@
  * It dispatches on platform, exactly as run.ts does for `pnpm app`, because
  * each runner can only do its own half:
  *
- *   Windows   pnpm release             step 1 — build, tag, publish the pre-release
+ *   Linux     pnpm release --prepare   step 1 — tag, source archive, empty pre-release
+ *   Windows   pnpm release             step 2 — build, upload the installer
  *   macOS     pnpm release             step 2 — build, sign, upload the installer pkg
  *   Linux     pnpm release             step 2 — build, upload the .deb
  *   Windows   pnpm release --promote   step 3 — flip the verified release to latest
  *
- * Promotion stays a step of its own (its own workflow): steps 1 and 2 produce
- * artifacts, which is safe to repeat while a version is still a pre-release.
- * Step 3 is the sign-off that someone installed the build and played through
- * it, and it is irreversible — a promoted version is immutable, because people
- * may already hold its published checksums.
+ * The three of step 2 run at the same time: all any of them needs is what step
+ * 1 made. Promotion stays a step of its own (its own workflow): steps 1 and 2
+ * are safe to repeat while a version is still a pre-release. Step 3 is the
+ * sign-off that someone installed the build and played through it, and it is
+ * irreversible — a promoted version is immutable, because people may already
+ * hold its published checksums.
  *
  * Every flag the platform scripts take is forwarded untouched (`--version` to
  * double-check what is shipping).
@@ -41,9 +43,9 @@ const forwarded = args.filter((arg) => arg !== '--developer-id');
 
 /** Injected so the Windows script publishes rather than only building. A
     bare `release.windows.ts` packages an installer and stops. */
-function withPreRelease(list: string[]): string[] {
-  const publishing = list.includes('--pre-release') || list.includes('--promote');
-  return publishing ? list : ['--pre-release', ...list];
+function withUpload(list: string[]): string[] {
+  const publishing = list.includes('--upload') || list.includes('--promote');
+  return publishing ? list : ['--upload', ...list];
 }
 
 /**
@@ -83,13 +85,13 @@ async function run(script: string, flags: string[]): Promise<void> {
 }
 
 if (process.platform === 'win32') {
-  const flags = withPreRelease(forwarded);
+  const flags = withUpload(forwarded);
 
   if (flags.includes('--promote')) {
     announce('Release step 3 of 3', 'promoting the verified pre-release to latest');
   } else {
-    announce('Release step 1 of 3', 'Windows installer + GitHub pre-release');
-    console.log('Next: the macOS and Linux jobs build at the tag this pushes.\n');
+    announce('Release step 2 of 3', 'Windows installer');
+    console.log('Next: the Promote workflow, once every build is tested.\n');
   }
 
   await run('./release.windows.ts', flags);
@@ -108,6 +110,11 @@ if (process.platform === 'win32') {
   console.log('Next: the Promote workflow, once every build is tested.\n');
 
   await run('./release.macos.ts', flags);
+} else if (process.platform === 'linux' && forwarded.includes('--prepare')) {
+  announce('Release step 1 of 3', 'tag, source archive and GitHub pre-release');
+  console.log('Next: the three platforms build at the tag this pushes.\n');
+
+  await run('./release.prepare.ts', forwarded.filter((arg) => arg !== '--prepare'));
 } else if (process.platform === 'linux') {
   announce('Release step 2 of 3', 'Linux .deb');
   console.log('Next: the Promote workflow, once every build is tested.\n');

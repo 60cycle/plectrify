@@ -1,38 +1,35 @@
 /**
  * Build and package the Plectrify Windows x64 release.
  *
- *   pnpm release                                step 1 — build + publish the pre-release
- *   pnpm release --promote                      step 3 — promote it to latest
+ *   pnpm release                  build + upload to the pre-release
+ *   pnpm release --promote        promote the pre-release to latest
  *
- * Both are release.ts dispatching here (with --pre-release and --promote), run
- * by the `windows` job of .github/workflows/release.yml and by promote.yml, and
+ * Both are release.ts dispatching here (with --upload and --promote), run by
+ * the `windows` job of .github/workflows/release.yml and by promote.yml, and
  * refused outside GitHub Actions.
  *
  * Publishing is opt-in at this level: without a flag the script builds and
- * packages only; --pre-release additionally creates an annotated tag and a GitHub
- * release that is always marked pre-release, uploading the installer, matching
- * corresponding source, and checksums using the locally authenticated gh CLI.
- * It refuses to run with --skip-tests: an untested build is never published.
- * Republishing the same version overwrites while it is still a pre-release;
- * once --promote has made a version the latest production release it is
- * immutable, and republishing it is refused — correct it with a new version.
+ * packages only; --upload additionally puts the installer, its checksum and the
+ * manifest on the GitHub pre-release release.prepare.ts created, beside the
+ * macOS and Linux files. It refuses to run with --skip-tests: an untested build
+ * is never published. Uploading again overwrites while the version is still a
+ * pre-release; once --promote has made it the latest production release it is
+ * immutable. Correct it with a new version.
  *
- * The macOS and Linux artifacts ride the release this script creates: their
- * jobs run between steps 1 and 3 (see RELEASING.md). --promote refuses a
- * release that does not yet carry both, so "latest" never means Windows only. This replaced release-windows.ps1 one-for-one; PowerShell
- * survives only as a utility for Authenticode verification and elevation
- * (windows.ts).
+ * --promote refuses a release that does not yet carry every platform's files,
+ * so "latest" never means some of them. This replaced release-windows.ps1
+ * one-for-one; PowerShell survives only as a utility for Authenticode
+ * verification and elevation (windows.ts).
  */
 import { spawnSync } from 'node:child_process';
 import {
   copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsFor, capture, fail,
-  fstCommitOf, pinnedDependencyCommit, pnpm, probe, run, sha256File,
+  JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsFor, capture, fail, fstCommitOf, pnpm,
+  preparedSourceHash, run, sha256File, uploadToPreRelease, verifiedJuceCommit,
 } from './shared.ts';
 import { BSDTAR, assertWindows, findCMake, findCTest, powershell } from './windows.ts';
 import { APT_REPOSITORY_FILES } from './aptRepository.ts';
@@ -42,7 +39,7 @@ assertWindows('release.windows.ts');
 const { values } = parseArgs({
   options: {
     version: { type: 'string' },
-    'pre-release': { type: 'boolean', default: false },
+    upload: { type: 'boolean', default: false },
     promote: { type: 'boolean', default: false },
     'skip-tests': { type: 'boolean', default: false },
     'webview2-installer': { type: 'string' },
@@ -67,10 +64,6 @@ const stageRoot = join(artifactRoot, 'stage');
 const cacheRoot = join(ROOT, '.release-cache');
 const dependenciesManifest = join(ROOT, 'packaging', 'windows', 'dependencies.json');
 
-// One source for the JUCE pin (the mac and Linux scripts read it the same
-// way), so bumping the tag in CMakeLists.txt cannot leave a stale gate here.
-const juceCommit = pinnedDependencyCommit('JUCE');
-
 // --- Version + flag gates (fail in a second, not after a full build) --------
 const declaredVersion = readFileSync(join(ROOT, 'VERSION'), 'utf8').trim();
 const version = values.version ?? declaredVersion;
@@ -80,11 +73,11 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) {
 if (version !== declaredVersion) {
   fail(`VERSION contains '${declaredVersion}', but the command requested '${version}'.`);
 }
-if (values['pre-release'] && values.promote) {
-  fail('--pre-release and --promote are separate steps; run them one at a time.');
+if (values.upload && values.promote) {
+  fail('--upload and --promote are separate steps; run them one at a time.');
 }
-if (values['pre-release'] && values['skip-tests']) {
-  fail('--skip-tests cannot publish. It exists for iterating on packaging problems locally; run the full suite before --pre-release.');
+if (values.upload && values['skip-tests']) {
+  fail('--skip-tests cannot publish. It exists for iterating on packaging problems locally; run the full suite before --upload.');
 }
 
 // --promote only edits the published GitHub release, so it needs no clean tree.
@@ -118,12 +111,10 @@ if (values.promote) {
     fail(`no published GitHub release ${tag} exists to promote. Run the Release workflow first.`);
   }
 
-  // One release, three artifacts, in order (RELEASING.md): this command is the
-  // third step, and running it before the Mac or Linux has uploaded — or after
-  // one half has — publishes a "latest" release missing a download. The names
-  // are release.macos.ts's and release.linux.ts's, so an artifact that was never
-  // built and one whose upload was interrupted read the same way here: not
-  // promotable yet.
+  // Each platform uploads when its own job is done, so a release can be missing
+  // any of them. The names are the platform scripts' own, so an artifact that
+  // was never built and one whose upload was interrupted read the same way
+  // here: not promotable yet.
   const releaseAssets = (() => {
     try {
       return (JSON.parse(assets) as { assets?: { name?: string }[] }).assets ?? [];
@@ -133,6 +124,20 @@ if (values.promote) {
   })();
   const published = new Set(releaseAssets.map((asset) => asset.name));
   const platformArtifacts = [
+    {
+      os: 'source',
+      where: 'prepare',
+      names: [`Plectrify-${version}-source.zip`, `Plectrify-${version}-source.zip.sha256`],
+    },
+    {
+      os: 'Windows',
+      where: 'Windows',
+      names: [
+        'Plectrify-win-x64-setup.exe',
+        'Plectrify-win-x64-setup.exe.sha256',
+        'release-manifest.json',
+      ],
+    },
     {
       os: 'macOS',
       where: 'macOS',
@@ -392,6 +397,9 @@ const executablePath = join(buildPath, 'Plectrify_artefacts', configuration, 'Pl
 const installerScript = join(ROOT, 'packaging', 'windows', 'Plectrify.iss');
 const juceSourcePath = join(buildPath, '_deps', 'juce-src');
 
+// --- The release must exist and name this commit ------------------------------------
+const sourceHash = values.upload ? preparedSourceHash(repoSlug(), tag, version, gitCommit) : '';
+
 rmSync(stagePath, { recursive: true, force: true });
 mkdirSync(stagePath, { recursive: true });
 mkdirSync(outputPath, { recursive: true });
@@ -458,33 +466,12 @@ if (!existsSync(vst3PdbPath)) fail(`release VST3 PDB was not produced at ${vst3P
 
 // --- JUCE provenance gate ---------------------------------------------------------------
 // The published source must be the exact patched tree the binary was built
-// from: every patch CMake applies is declared in JUCE_PATCHES by the file it
-// touches and a marker it introduces, and the gate is identical on both
-// platforms because the patched tree is (see shared.ts).
-if (!existsSync(join(juceSourcePath, 'LICENSE.md'))) {
-  fail(`configured JUCE source was not found at ${juceSourcePath}.`);
-}
-const actualJuceCommit = capture('git', ['-C', juceSourcePath, 'rev-parse', 'HEAD']).trim().toLowerCase();
-if (actualJuceCommit !== juceCommit) {
-  fail(`expected JUCE commit ${juceCommit}, but the release build used '${actualJuceCommit}'.`);
-}
-for (const { file, marker, patch } of JUCE_PATCHES) {
-  if (!readFileSync(join(juceSourcePath, file), 'utf8').includes(marker)) {
-    fail(`the configured JUCE tree does not contain Plectrify's ${patch}.`);
-  }
-}
-const juceChanged = capture('git', ['-C', juceSourcePath, 'diff', '--name-only'])
-  .split('\n').map((line) => line.trim()).filter(Boolean).sort();
-if (juceChanged.join('\n') !== JUCE_PATCHED_FILES.join('\n')) {
-  fail("the JUCE checkout contains changes other than Plectrify's declared patches.");
-}
-if (capture('git', ['-C', juceSourcePath, 'ls-files', '--others', '--exclude-standard']).trim() !== '') {
-  fail('the JUCE checkout contains untracked files; refusing to publish ambiguous corresponding source.');
-}
+// from. The gate is identical on every platform because the patched tree is
+// (see shared.ts).
+const juceCommit = verifiedJuceCommit(juceSourcePath);
 // The other pinned tree compiled into the binary (null when the older plugin
-// format is switched off), checked the same way and shipped in the archive.
+// format is switched off), checked the same way.
 const fstCommit = fstCommitOf(buildPath);
-const fstSourcePath = join(buildPath, '_deps', 'fst-src');
 
 // --- Stage ---------------------------------------------------------------------------------
 copyFileSync(executablePath, join(stagePath, 'Plectrify.exe'));
@@ -507,56 +494,8 @@ cpSync(join(ROOT, 'ui', 'dist'), join(vst3StagePath, 'Contents', 'Resources', 'u
 stageBundledPlugins(join(vst3StagePath, 'Contents', 'Resources', 'plugins'));
 
 // --- Corresponding source ---------------------------------------------------------------
-// Built from the committed Plectrify tree and the exact, already-patched JUCE
-// checkout used by CMake. No untracked SDK, build output, dependency
-// installer, or user data can enter this archive. Archiving/extraction uses
-// the bsdtar Windows ships (tar.exe writes zip with -a) — no PowerShell, and
-// no gigabytes of JUCE tree buffered in memory.
+// The archive itself is release.prepare.ts's: one for all three platforms.
 const sourceArchiveName = `Plectrify-${version}-source.zip`;
-const sourceArchivePath = join(outputPath, sourceArchiveName);
-const sourceWorkPath = join(stagePath, 'source-package');
-const sourceBundlePath = join(sourceWorkPath, `Plectrify-${version}-source`);
-const plectrifySourcePath = join(sourceBundlePath, 'plectrify');
-const juceBundlePath = join(sourceBundlePath, 'juce');
-const fstBundlePath = join(sourceBundlePath, 'fst');
-const trackedSourceZip = join(sourceWorkPath, 'plectrify-tracked.zip');
-mkdirSync(plectrifySourcePath, { recursive: true });
-mkdirSync(juceBundlePath, { recursive: true });
-
-run('Archiving tracked Plectrify source', 'git', [
-  '-C', ROOT, 'archive', '--format=zip', `--output=${trackedSourceZip}`, 'HEAD',
-]);
-run('Unpacking the tracked source', BSDTAR, ['-x', '-f', trackedSourceZip, '-C', plectrifySourcePath]);
-cpSync(juceSourcePath, juceBundlePath, {
-  recursive: true,
-  filter: (src) => !/(^|[\\/])\.git([\\/]|$)/.test(relative(juceSourcePath, src)),
-});
-if (fstCommit !== null) {
-  cpSync(fstSourcePath, fstBundlePath, {
-    recursive: true,
-    filter: (src) => !/(^|[\\/])\.git([\\/]|$)/.test(relative(fstSourcePath, src)),
-  });
-}
-writeFileSync(
-  join(sourceBundlePath, 'SOURCE_BUILD_INFO.txt'),
-  `Plectrify corresponding source
-Version: ${version}
-Plectrify commit: ${gitCommit}
-JUCE commit: ${juceCommit} (JUCE 8.0.14)
-JUCE patches (already applied to juce/): ${JUCE_PATCHES.map(({ patch }) => `plectrify/${patch}`).join(', ')}
-FST commit: ${fstCommit ?? 'not built in'}${fstCommit ? ' (FST 0.177.0, unpatched, in fst/)' : ''}
-Plectrify licence: GNU AGPL version 3 only
-`,
-);
-rmSync(sourceArchivePath, { force: true });
-run('Building the corresponding-source archive', BSDTAR, [
-  '-a', '-c', '-f', sourceArchivePath, '-C', sourceWorkPath, basename(sourceBundlePath),
-]);
-const sourceHash = sha256File(sourceArchivePath);
-const sourceChecksumPath = join(outputPath, `${sourceArchiveName}.sha256`);
-writeFileSync(sourceChecksumPath, `${sourceHash}  ${sourceArchiveName}`, 'ascii');
-rmSync(sourceWorkPath, { recursive: true, force: true });
-
 const sourceReleaseUrl = `https://github.com/60cycle/plectrify/releases/download/${tag}/${sourceArchiveName}`;
 writeFileSync(
   join(stagePath, 'SOURCE_OFFER.txt'),
@@ -567,9 +506,7 @@ only. The complete corresponding source used to build this binary,
 including the exact patched JUCE source tree, is published beside the installer:
 
 ${sourceReleaseUrl}
-
-SHA-256: ${sourceHash}
-
+${sourceHash ? `\nSHA-256: ${sourceHash}\n` : ''}
 If this package was built without publishing, the Release workflow run
 for this commit creates ${sourceArchiveName} beside the installer.
 
@@ -672,113 +609,15 @@ writeFileSync(
   )}\n`,
 );
 
-// --- --pre-release: tag + publish -------------------------------------------------------
-if (values['pre-release']) {
-  const slug = repoSlug();
-  if (capture('where', ['gh']).trim() === '') {
-    fail('gh was not found; install/authenticate GitHub CLI or omit --pre-release.');
-  }
-
-  // Release notes are written by Claude from the commit subjects since the
-  // previous release tag, to the fixed structure defined in
-  // packaging/release-notes-prompt.md; the GitHub release is the only
-  // changelog. Without the claude CLI (or if it fails) the raw commit bullets
-  // are used instead — the release still ships; polish the notes on GitHub.
-  const lastTag = capture('git', ['-C', ROOT, 'describe', '--tags', '--abbrev=0', '--exclude', tag]).trim();
-  const range = lastTag ? `${lastTag}..HEAD` : 'HEAD';
-  const subjects = capture('git', ['-C', ROOT, 'log', '--no-merges', '--pretty=format:%s', range])
-    .split(/\r?\n/).filter(Boolean);
-  const bullets = subjects.length ? subjects.map((s) => `- ${s}`).join('\n') : '- (describe this release)';
-
-  let notes = bullets;
-  if (capture('where', ['claude']).trim() !== '') {
-    console.log('==> Writing release notes with Claude');
-    const prompt = readFileSync(join(ROOT, 'packaging', 'release-notes-prompt.md'), 'utf8')
-      .replaceAll('{{VERSION}}', version)
-      .replaceAll('{{COMMITS}}', bullets);
-    const generated = spawnSync('claude', ['-p'], {
-      input: prompt, encoding: 'utf8', shell: true, maxBuffer: 16 * 1024 * 1024,
-    });
-    if (generated.status === 0 && generated.stdout?.trim()) {
-      notes = generated.stdout.trim();
-    } else {
-      console.warn(`warning: Claude did not produce release notes (exit ${generated.status}); using raw commit bullets.`);
-    }
-  } else {
-    console.warn('warning: claude CLI not found; release notes are the raw commit bullets.');
-  }
-  const notesPath = join(tmpdir(), `Plectrify-${version}-release-notes.md`);
-  writeFileSync(notesPath, notes, 'utf8');
-
-  // Republishing a pre-release is the normal iterate-and-verify loop, and
-  // overwrites it. A release that has been promoted to latest is published for
-  // real: people may already hold the installer and its checksum, so that
-  // version is immutable. Delete the release before its tag: a release whose
-  // tag has vanished is left dangling as a draft.
-  if (probe('gh', ['release', 'view', tag, '--repo', slug]) === 0) {
-    const isPrerelease = capture('gh', [
-      'release', 'view', tag, '--repo', slug, '--json', 'isPrerelease', '-q', '.isPrerelease',
-    ]).trim();
-    if (isPrerelease !== 'true') {
-      fail(`${tag} is already promoted to a production release and cannot be replaced. Bump VERSION and release a new version instead.`);
-    }
-    console.warn(`warning: replacing pre-release ${tag}; any hand-edited release notes on GitHub will be lost.`);
-    run(`Deleting existing GitHub release ${tag}`, 'gh', ['release', 'delete', tag, '--repo', slug, '--yes']);
-  }
-  if (probe('git', ['-C', ROOT, 'ls-remote', '--exit-code', 'origin', `refs/tags/${tag}`]) === 0) {
-    run(`Deleting remote Git tag ${tag}`, 'git', ['-C', ROOT, 'push', 'origin', '--delete', tag]);
-  }
-  if (capture('git', ['-C', ROOT, 'tag', '--list', tag]).trim() !== '') {
-    run(`Deleting local Git tag ${tag}`, 'git', ['-C', ROOT, 'tag', '-d', tag]);
-  }
-
-  run(`Creating Git tag ${tag}`, 'git', ['-C', ROOT, 'tag', '-a', tag, '-m', `Plectrify ${version}`]);
-  // Push the tag before creating the release: otherwise gh mints a remote tag
-  // of the same name at whatever commit the remote's default branch is on,
-  // which need not be the audited release commit.
-  run(`Pushing Git tag ${tag}`, 'git', ['-C', ROOT, 'push', 'origin', tag]);
-
-  // Confirm the push landed, rather than inferring it from an exit code. A
-  // tag that exists only locally is the one release failure with no local
-  // symptom at all: this box builds, installs and plays fine, while the Mac
-  // half refuses to start (release.macos.ts gates on this same ref) and
-  // `git checkout vX.Y.Z` finds nothing on any other machine. Peel the ref —
-  // an annotated tag advertises the tag object first and the commit under
-  // `^{}`, so reading the unpeeled line would compare a tag object's SHA
-  // against HEAD and reject every ordinary release.
-  const refs = capture('git', ['-C', ROOT, 'ls-remote', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`])
-    .split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .filter((parts) => parts.length === 2 && /^[0-9a-f]{40}$/i.test(parts[0]!));
-  const refCommit = (name: string) => refs.find((parts) => parts[1] === name)?.[0] ?? '';
-  const pushedCommit = (refCommit(`refs/tags/${tag}^{}`) || refCommit(`refs/tags/${tag}`)).toLowerCase();
-
-  if (pushedCommit === '') {
-    fail(`pushed ${tag}, but origin does not carry it. Push it by hand ('git push origin ${tag}') and re-run.`);
-  }
-  if (pushedCommit !== gitCommit.toLowerCase()) {
-    fail(`origin's ${tag} names ${pushedCommit}, but this release was built from ${gitCommit}.`);
-  }
-
-  run(`Publishing GitHub pre-release ${tag}`, 'gh', [
-    'release', 'create', tag,
+// --- --upload: add this platform's files to the pre-release -----------------------------
+if (values.upload) {
+  uploadToPreRelease(repoSlug(), tag, [
     installerPath,
     checksumPath,
-    sourceArchivePath,
-    sourceChecksumPath,
     join(outputPath, 'BUILD_INFO.txt'),
     join(outputPath, 'release-manifest.json'),
-    '--repo', slug,
-    '--verify-tag',
-    // This script only ever publishes pre-releases; promoting one to the
-    // latest production release stays a manual, deliberate step.
-    '--prerelease',
-    '--title', `Plectrify ${version}`,
-    '--notes-file', notesPath,
   ]);
-  console.log(`Published pre-release: https://github.com/${slug}/releases/tag/${tag}`);
-  console.log('The macOS and Linux jobs add their artifacts next; then run the Promote workflow.');
+  console.log('Once every platform is verified, run the Promote workflow.');
 }
 
 console.log(`Release ready: ${installerPath}`);
-console.log(`Corresponding source ready: ${sourceArchivePath}`);

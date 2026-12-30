@@ -9,6 +9,8 @@ name: CI
 # the agent tooling under .claude/. The site's Svelte files stay in, because
 # ui/src/lib/effectGuard.test.ts checks them. main has no required status
 # checks, so a skipped run leaves nothing waiting.
+# The catalogue and its pictures are data the app fetches at runtime, so a change
+# to them alone runs catalogue.yml instead of three full builds.
 on:
   push:
     branches: [main]
@@ -16,6 +18,9 @@ on:
       - '**'
       - '!**/*.md'
       - '!.claude/**'
+      - '!packaging/catalogue.json'
+      - '!packaging/catalogue.json.sig'
+      - '!packaging/pictures/**'
       - '!site/**'
       - 'site/src/**/*.svelte'
       - 'site/src/**/*.svelte.ts'
@@ -24,6 +29,9 @@ on:
       - '**'
       - '!**/*.md'
       - '!.claude/**'
+      - '!packaging/catalogue.json'
+      - '!packaging/catalogue.json.sig'
+      - '!packaging/pictures/**'
       - '!site/**'
       - 'site/src/**/*.svelte'
       - 'site/src/**/*.svelte.ts'

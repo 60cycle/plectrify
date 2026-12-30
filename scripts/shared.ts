@@ -334,6 +334,84 @@ export function fstCommitOf(buildDir: string): string | null {
     file once however many patches reached it. */
 export const JUCE_PATCHED_FILES = [...new Set(JUCE_PATCHES.map(({ file }) => file))].sort();
 
+/**
+ * The commit of a configured JUCE tree, once it is proven to be the pinned one
+ * with Plectrify's declared patches and nothing else. Every binary is held to
+ * this, and so is the source archive the release publishes: that is what makes
+ * one archive the source of all three builds.
+ */
+export function verifiedJuceCommit(juceSource: string): string {
+  if (!existsSync(join(juceSource, 'LICENSE.md'))) {
+    fail(`configured JUCE source was not found at ${juceSource}.`);
+  }
+  const pin = pinnedDependencyCommit('JUCE');
+  const commit = capture('git', ['-C', juceSource, 'rev-parse', 'HEAD']).trim().toLowerCase();
+  if (commit !== pin) fail(`expected JUCE commit ${pin}, but the release build used '${commit}'.`);
+  for (const { patch, file, marker } of JUCE_PATCHES) {
+    if (!readFileSync(join(juceSource, file), 'utf8').includes(marker)) {
+      fail(`the configured JUCE tree does not contain Plectrify's ${patch}.`);
+    }
+  }
+  const changed = capture('git', ['-C', juceSource, 'diff', '--name-only'])
+    .split('\n').map((line) => line.trim()).filter(Boolean).sort();
+  if (changed.join('\n') !== JUCE_PATCHED_FILES.join('\n')) {
+    fail("the JUCE checkout contains changes other than Plectrify's declared patches.");
+  }
+  if (capture('git', ['-C', juceSource, 'ls-files', '--others', '--exclude-standard']).trim() !== '') {
+    fail('the JUCE checkout contains untracked files; refusing to publish ambiguous corresponding source.');
+  }
+  return commit;
+}
+
+/** The commit origin's `tag` names, or '' when origin has no such tag.
+    An annotated tag advertises two refs: the tag object, then the commit it
+    peels to under `^{}`. Reading the first line would compare a tag object's
+    SHA against a commit and reject every ordinary release. */
+export function remoteTagCommit(tag: string): string {
+  const refs = capture('git', ['-C', ROOT, 'ls-remote', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`])
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((parts) => parts.length === 2 && /^[0-9a-f]{40}$/i.test(parts[0]!));
+  const refCommit = (name: string) => refs.find((parts) => parts[1] === name)?.[0] ?? '';
+  return (refCommit(`refs/tags/${tag}^{}`) || refCommit(`refs/tags/${tag}`)).toLowerCase();
+}
+
+/**
+ * Prove, before a platform builds anything, that the release it will upload to
+ * was made for this commit and is still a pre-release. Returns the SHA-256 of
+ * the published source archive, which goes into that platform's source offer:
+ * building any other commit would publish a binary whose source is not its
+ * source.
+ */
+export function preparedSourceHash(slug: string, tag: string, version: string, commit: string): string {
+  const tagged = remoteTagCommit(tag);
+  if (tagged === '') {
+    fail(`no remote tag ${tag}. The Release workflow's prepare job creates it, with the GitHub release and the source archive.`);
+  }
+  if (tagged !== commit.toLowerCase()) {
+    fail(`remote tag ${tag} names ${tagged}, but this checkout is at ${commit}. Check out the release commit.`);
+  }
+
+  // A promoted version is immutable: people may already hold its files and
+  // their checksums. Refused here rather than after a full build.
+  const json = capture('gh', ['release', 'view', tag, '--repo', slug, '--json', 'isPrerelease']);
+  if (json.trim() === '') {
+    fail(`could not read a GitHub release for ${tag}. Run the Release workflow's prepare job first, and check that gh is authenticated.`);
+  }
+  if ((JSON.parse(json) as { isPrerelease?: boolean }).isPrerelease !== true) {
+    fail(`release ${tag} has already been promoted to latest, and a promoted version is immutable. Bump VERSION and release again.`);
+  }
+
+  const hash = capture('gh', [
+    'release', 'download', tag, '--repo', slug,
+    '--pattern', `Plectrify-${version}-source.zip.sha256`, '--output', '-',
+  ]).trim().split(/\s+/)[0] ?? '';
+  if (!/^[0-9a-f]{64}$/.test(hash)) {
+    fail(`the ${tag} release carries no Plectrify-${version}-source.zip.sha256. Run the Release workflow again from its prepare job.`);
+  }
+  return hash;
+}
+
 /** Every CTest target, declared once for the two dev-loop scripts and the two
     release scripts.
 

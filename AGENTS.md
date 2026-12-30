@@ -69,6 +69,7 @@ scripts/              # root dev/release tooling — every entry point `pnpm` ru
   run.windows.ts      # Windows dev loop; run.macos.ts / run.linux.ts are its twins
   release.ts          # `pnpm release` — GitHub Actions only (.github/workflows/);
                       #   dispatches by platform, `--promote` is step 3
+  release.prepare.ts  # step 1: tag, source archive, empty pre-release
   release.windows.ts  # Windows release pipeline (Inno Setup installer)
   release.macos.ts    # macOS release pipeline (signed/notarized installer pkg)
   release.linux.ts    # Linux release pipeline (.deb)
@@ -99,7 +100,8 @@ third_party/          # vendored, gitignored: Microsoft.Web.WebView2 NuGet packa
 build/                # CMake output (gitignored); exe at build/Plectrify_artefacts/<Config>/Plectrify.exe
 build-macos-*/        # macOS CMake trees (one per config; single-config generators)
 build-linux-*/        # Linux CMake trees, likewise
-.github/workflows/    # CI (all three OSes) and the Release/Promote workflows
+.github/workflows/    # CI (all three OSes; catalogue.yml alone for a catalogue-only change)
+                      #   and the Release/Promote workflows
 ```
 
 ## Build and run

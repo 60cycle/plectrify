@@ -52,7 +52,7 @@ import {
 } from './aptRepository.ts';
 import {
   JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsMissingFor, capture, fail,
-  fstCommitOf, pinnedDependencyCommit, pnpm, run,
+  fstCommitOf, pinnedDependencyCommit, pnpm, run, uploadToPreRelease,
 } from './shared.ts';
 import {
   IN_TREE_PLUGINS,
@@ -422,11 +422,5 @@ if (values['no-upload']) {
   process.exit(0);
 }
 
-// --clobber replaces this platform's assets on the pre-release only; the gate
-// above refuses a promoted version.
-run(`Uploading to the ${tag} release`, 'gh', [
-  'release', 'upload', tag,
-  debPath, checksumPath, manifestPath, ...aptFiles,
-  '--repo', repoSlug, '--clobber',
-]);
+uploadToPreRelease(repoSlug, tag, [debPath, checksumPath, manifestPath, ...aptFiles]);
 console.log(`\nPublished ${debName} on https://github.com/${repoSlug}/releases/tag/${tag}`);

@@ -76,7 +76,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsFor, capture, fail,
-  fstCommitOf, pinnedDependencyCommit, pnpm, run, sha256File,
+  fstCommitOf, pinnedDependencyCommit, pnpm, run, sha256File, uploadToPreRelease,
 } from './shared.ts';
 import {
   appPath,
@@ -689,11 +689,7 @@ if (values['no-upload']) {
 // mirroring release.windows.ts's replace-a-prerelease loop, without touching the
 // Windows assets or the notes. It can only ever be a pre-release — the gate
 // above refuses a version that has been promoted.
-run(`Uploading to the ${tag} release`, 'gh', [
-  'release', 'upload', tag,
-  pkgPath, checksumPath, manifestPath,
-  '--repo', repoSlug, '--clobber',
-]);
+uploadToPreRelease(repoSlug, tag, [pkgPath, checksumPath, manifestPath]);
 console.log(`\nPublished ${pkgName} on https://github.com/${repoSlug}/releases/tag/${tag}`);
 if (adHoc) {
   console.log(

@@ -99,7 +99,8 @@ third_party/          # vendored, gitignored: Microsoft.Web.WebView2 NuGet packa
 build/                # CMake output (gitignored); exe at build/Plectrify_artefacts/<Config>/Plectrify.exe
 build-macos-*/        # macOS CMake trees (one per config; single-config generators)
 build-linux-*/        # Linux CMake trees, likewise
-.github/workflows/    # CI (all three OSes) and the Release/Promote workflows
+.github/workflows/    # CI (all three OSes; catalogue.yml alone for a catalogue-only change)
+                      #   and the Release/Promote workflows
 ```
 
 ## Build and run

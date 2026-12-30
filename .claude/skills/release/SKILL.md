@@ -190,12 +190,28 @@ yourself:
 2. For the commit range, start at the **last promoted** release, not the
    previous tag. A user upgrading from the current Latest also gets every
    change in a skipped pre-release. If the range covers one, say so in a short
-   line under Highlights.
+   line under the opening sentence.
 3. Read each commit's PR (`gh pr view <n>`), not just its subject, when the
    subject alone doesn't say what changed for a player. Drop the version-bump
-   commit and anything with no user-visible effect, or fold it into
-   "Under the hood".
-4. Write the draft to the scratchpad and show it to the user. Once they're
+   commit and anything with no user-visible effect.
+4. Add **pictures** where seeing the change explains it faster than reading:
+   a new panel or a changed look, and the plugins new in the Packages panel. A
+   fix or a sound change needs none.
+   - *The app:* screenshot it at the release's own tag, from the UI dev server
+     against `MockEngine`, at 2x, cropped to the part that changed. Attach it to
+     the release and link it as
+     `/releases/download/vX.Y.Z/<name>.png`. Upload it with
+     `gh release upload`, only after every platform job has finished, then set
+     and check the pre-release flags as below: an upload is suspected of having
+     cleared them on v0.1.20.
+   - *A catalogue plugin:* its picture is already in `packaging/pictures/`;
+     link it through `raw.githubusercontent.com` at the tag, never at `main`.
+   - Use `<img>` with a `width` (about 380 for a panel) and an `alt` text.
+5. End with a `## Download` table: one row per OS, linking the installer at this
+   tag, plus the <https://plectrify.com/docs/opening-on-macos> link for the Mac.
+6. Render the draft with `gh api markdown`, open it in the browser and look at
+   it before showing it.
+7. Write the draft to the scratchpad and show it to the user. Once they're
    happy with it, apply it, **always with both flags**:
 
    ```sh
@@ -210,7 +226,7 @@ yourself:
    -f make_latest=false`, then `-f make_latest=true` on the current Latest's
    release) and tell the user. Promotion never touches the notes, so what you
    write here is what ships.
-5. Redraft the **pre-release post** from the applied notes (see *Discord
+8. Redraft the **pre-release post** from the applied notes (see *Discord
    drafts*), show it, and copy it to the clipboard.
 
 **Check the live catalogue:** `pnpm --dir packaging verify-live`. If it fails,

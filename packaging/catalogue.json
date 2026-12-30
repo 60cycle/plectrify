@@ -301,6 +301,19 @@
       "note": "bx_rockrack V3 Player, the bx pedals, bx_opto - needs an account and their Installation Manager"
     },
     {
+      "category": "Pro freeware",
+      "tags": [
+        "Dynamics",
+        "EQ",
+        "Distortion",
+        "Delay",
+        "Reverb"
+      ],
+      "label": "RiverFlux Audio free plugins",
+      "url": "https://shop.riverfluxaudio.com/",
+      "note": "Relic's 24 studio units, Spatial EQ, Magnetic Matter saturation, and layered delay and bitcrush"
+    },
+    {
       "category": "Open source",
       "tags": [
         "Multi-effect",
@@ -507,7 +520,7 @@
       "_placementNote": "Filed on the bare 'Effects' heading beside the other racks because it is three pedals in one, picked with buttons in its own editor; its tags are what each of the three is.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64.",
-      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.5.4 installed over 0.5.2 as an update through the Packages panel of a Debug build, scanned, and opened its editor with the user's firmware. A saved rack was last brought back with 0.5.2. Windows and macOS are UNVERIFIED IN A REAL INSTALL. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "_verifyNote": "VERIFIED ON LINUX, WINDOWS AND MACOS: 0.5.4 was tested by the maintainer, audio included. On Linux it was also installed over 0.5.2 as an update through the Packages panel of a Debug build, scanned, and opened its editor with the user's firmware. A saved rack was last brought back with 0.5.2. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
       "pictures": [
         {
           "plugin": "Box4",
@@ -559,7 +572,7 @@
       "_placementNote": "ONE PACKAGE, FIVE PLUGINS: WahLab, FuzzLab, PhaseLab, CompLab and (since 0.2.0) SpringLab come out of one zip per platform and share one version, so they install together, as Dragonfly's four do. An entry each would download the whole zip. They belong to several different subsections, so the package sits on the bare 'Effects' heading beside the other racks, and its tags say what each plugin is. The purpose line names no pedal brand; the project page, one click away, lists the models.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARIES ARE, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugins contain JUCE under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The same position as Box4. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binaries.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. Pin the zips, not the macOS .pkg or the Windows Setup.exe beside them. The include patterns keep the five VST3 bundles and drop the AUs (mac), the LV2s (Linux), the README and licenses/. That leaves large downloads for what is installed: the Linux zip carries each plugin twice, and the mac one carries VST3 and AU, each universal (x86_64 + arm64). The Linux .so files are x86-64 and want glibc 2.35 or later; the Windows DLLs have the C++ runtime linked in. The plugins ask GitHub for a newer release once a session when an editor opens, so one may announce an update before this entry is bumped.",
-      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.2.1 installed over 0.2.0 as an update through the Packages panel of a Debug build; a rack of WahLab, FuzzLab, PhaseLab and CompLab saved with 0.1.0 came back, and WahLab opened its editor (the others last did in 0.1.0, SpringLab in 0.2.0). Windows and macOS are UNVERIFIED IN A REAL INSTALL. The editors are plain JUCE, not web views. PICTURES: WahLab, FuzzLab and PhaseLab ask about an expression pedal the first time a new instance's editor opens, and the question covers part of the pedal, so 'Take missing pictures' captures it too. Answer 'No pedal' on a module in the rack and capture that module's own editor instead.",
+      "_verifyNote": "VERIFIED ON LINUX, WINDOWS AND MACOS: 0.2.1 was tested by the maintainer, audio included. On Linux it was also installed over 0.2.0 as an update through the Packages panel of a Debug build; a rack of WahLab, FuzzLab, PhaseLab and CompLab saved with 0.1.0 came back, and WahLab opened its editor (the others last did in 0.1.0, SpringLab in 0.2.0). The editors are plain JUCE, not web views. PICTURES: WahLab, FuzzLab and PhaseLab ask about an expression pedal the first time a new instance's editor opens, and the question covers part of the pedal, so 'Take missing pictures' captures it too. Answer 'No pedal' on a module in the rack and capture that module's own editor instead.",
       "pictures": [
         {
           "plugin": "WahLab",
@@ -1207,7 +1220,7 @@
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64. The bundle's name has a space in it, 'Echo Dock.vst3'.",
-      "_verifyNote": "VERIFIED ON LINUX ONLY: 0.5.0 installed through the Packages panel of a Debug build, scanned, and opened its editor with the user's firmware. Windows and macOS are UNVERIFIED IN A REAL INSTALL. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "_verifyNote": "VERIFIED ON LINUX, WINDOWS AND MACOS: 0.5.0 was tested by the maintainer, audio included. On Linux it was also installed through the Packages panel of a Debug build, scanned, and opened its editor with the user's firmware. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
       "pictures": [
         {
           "plugin": "Echo Dock",
@@ -1575,7 +1588,7 @@
       "_placementNote": "Filed under 'Amps' after Redbean, so the section still comes last (see Redbean's own note). They are two different units of one family, from two unrelated projects, not two builds of one plugin.",
       "_licenceNote": "AGPL-3.0-only is both the project's own licence and what the binary is as a whole: it links JUCE 8 under its AGPLv3 option and a GPL-3.0 DSP emulator, combined under section 13 of both licences. Nothing follows for us: every asset is a mirror of the project's own release, which also carries the corresponding source with its pinned dependencies, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. Pin the zips WITHOUT 'standalone' in the name: those hold the desktop app and no VST3. The include patterns keep the VST3 bundle and drop the AU (The K-Bean.component, mac only), LICENSE, the notices and licenses/ beside it. The bundle's name has spaces in it, 'The K-Bean.vst3'. MACOS IS UPSTREAM'S EXPERIMENTAL BUILD: arm64 only, ad-hoc signed, built for macOS 15 or later while Plectrify itself runs from 13.3 - which the catalogue has no field to express - and by upstream's own account not yet tested with firmware on a Mac. The Linux .so is x86-64 and wants glibc 2.38 or later. The Windows DLL needs the Visual C++ runtime, which Plectrify's own installer puts there.",
-      "_verifyNote": "VERIFIED ON LINUX ONLY: 3.1.0 installed over 2.2.0 as an update through the Packages panel of a Debug build, scanned, restored with a rack saved by 2.2.0, and powered on with the user's firmware. No audio was played through it in that run. Windows and macOS are UNVERIFIED IN A REAL INSTALL, and macOS above all needs one (see _platformNote). Its editor is plain JUCE, not a web view.",
+      "_verifyNote": "VERIFIED ON LINUX, WINDOWS AND MACOS: 3.1.0 was tested by the maintainer, audio included. On Linux it was also installed over 2.2.0 as an update through the Packages panel of a Debug build, scanned, restored with a rack saved by 2.2.0, and powered on with the user's firmware. Its editor is plain JUCE, not a web view.",
       "pictures": [
         {
           "plugin": "The K-Bean",

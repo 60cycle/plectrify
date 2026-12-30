@@ -1,11 +1,11 @@
 import {
+  CassetteTapeIcon,
   GearIcon,
   InfoIcon,
   ListNumbersIcon,
   MetronomeIcon,
   PackageIcon,
   RepeatIcon,
-  VinylRecordIcon,
 } from 'phosphor-svelte';
 import type { ToolId } from '../../lib/engine/types';
 
@@ -41,7 +41,7 @@ export const TOOLS: readonly ToolDef[] = [
   {
     id: 'jamtracks',
     label: 'Jam tracks',
-    icon: VinylRecordIcon,
+    icon: CassetteTapeIcon,
     width: '352px',
     canMaximize: false,
   },

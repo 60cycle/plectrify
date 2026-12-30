@@ -20,6 +20,8 @@ with the version from `VERSION`):
 - **macOS** and **Linux** then check out that tag, build and test the pkg and
   the .deb, and upload each with its checksum and manifest. Their scripts
   refuse to upload unless the tag names the commit they built.
+  After uploading they set the pre-release flag again and fail if it does not
+  stick, because v0.1.20 became Latest during its own release run.
 
 Notes are the commit bullets since the last tag. Each job also attaches its
 artifacts to the workflow run.

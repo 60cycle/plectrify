@@ -91,6 +91,51 @@ export function probe(command: string, args: string[], options: RunOptions = {})
   return result.status ?? 1;
 }
 
+/**
+ * Upload one platform's assets to the pre-release `tag`, and make sure it is
+ * still a pre-release afterwards.
+ *
+ * The v0.1.20 run left its release marked Latest with nobody having promoted
+ * it: the flags were right when the macOS and Linux jobs started and wrong once
+ * they had uploaded. `gh release edit` did the same to v0.1.16. What exactly
+ * clears them is not known, so the flags are set again after every upload
+ * rather than trusted, and the job fails if they do not stick: the download
+ * buttons, the in-app update and APT all follow Latest within seconds.
+ *
+ * `--clobber` replaces the assets a re-run finds there. A release promoted
+ * while this job was building is refused, because its assets are frozen.
+ */
+export function uploadToPreRelease(slug: string, tag: string, files: string[]): void {
+  const isPreRelease = () =>
+    capture('gh', [
+      'release', 'view', tag, '--repo', slug, '--json', 'isPrerelease', '-q', '.isPrerelease',
+    ]).trim() === 'true';
+
+  if (!isPreRelease()) {
+    fail(`release ${tag} is not a pre-release any more (or could not be read), so nothing was uploaded. A promoted version is immutable: bump VERSION and release again.`);
+  }
+
+  console.log(`==> Uploading to the ${tag} release`);
+  const upload = spawnSync(
+    'gh', ['release', 'upload', tag, ...files, '--repo', slug, '--clobber'],
+    { cwd: ROOT, stdio: 'inherit' },
+  );
+
+  // Before looking at how the upload went: one that failed halfway may have
+  // moved the flags too.
+  run(`Keeping ${tag} a pre-release`, 'gh', [
+    'release', 'edit', tag, '--repo', slug, '--prerelease', '--latest=false',
+  ]);
+  const latest = capture('gh', ['api', `repos/${slug}/releases/latest`, '-q', '.tag_name']).trim();
+  if (!isPreRelease() || latest === tag) {
+    fail(`release ${tag} is not marked as a pre-release after the upload, so users may be getting an untested build. Set it back by hand: gh release edit ${tag} --prerelease --latest=false`);
+  }
+
+  if (upload.status !== 0) {
+    fail(`Uploading to the ${tag} release failed with exit code ${upload.status ?? 'none'}.`);
+  }
+}
+
 export function sha256File(path: string): string {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }

@@ -69,6 +69,7 @@ scripts/              # root dev/release tooling — every entry point `pnpm` ru
   run.windows.ts      # Windows dev loop; run.macos.ts / run.linux.ts are its twins
   release.ts          # `pnpm release` — GitHub Actions only (.github/workflows/);
                       #   dispatches by platform, `--promote` is step 3
+  release.prepare.ts  # step 1: tag, source archive, empty pre-release
   release.windows.ts  # Windows release pipeline (Inno Setup installer)
   release.macos.ts    # macOS release pipeline (signed/notarized installer pkg)
   release.linux.ts    # Linux release pipeline (.deb)

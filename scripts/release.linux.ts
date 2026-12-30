@@ -1,8 +1,7 @@
 /**
  * The Linux release pipeline: build, test and package Plectrify as a .deb, then
- * add it to the GitHub pre-release the Windows pipeline created. The twin of
- * release.macos.ts, and the same step in the same order — run at the tagged
- * commit, after the Windows step, before promotion:
+ * add it to the GitHub pre-release release.prepare.ts created. The twin of
+ * release.macos.ts, run at the tagged commit beside the other two platforms.
  *
  * It is the `linux` job of .github/workflows/release.yml, reached through
  * `pnpm release` (release.ts), which refuses to run outside GitHub Actions.
@@ -51,8 +50,8 @@ import {
   signAptRelease, writeAptIndex,
 } from './aptRepository.ts';
 import {
-  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsMissingFor, capture, fail,
-  fstCommitOf, pinnedDependencyCommit, pnpm, run, uploadToPreRelease,
+  JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsMissingFor, capture, fail, fstCommitOf, pnpm,
+  preparedSourceHash, run, uploadToPreRelease, verifiedJuceCommit,
 } from './shared.ts';
 import {
   IN_TREE_PLUGINS,
@@ -141,40 +140,7 @@ const repoSlug = (() => {
   return `${match[1]}/${match[2]}`;
 })();
 
-let sourceArchiveHash = '';
-if (!values['no-upload']) {
-  // Peel an annotated tag to its commit; see release.macos.ts for why the
-  // first ls-remote line is not the answer.
-  const refs = capture('git', ['-C', ROOT, 'ls-remote', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`])
-    .split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .filter((parts) => parts.length === 2 && /^[0-9a-f]{40}$/i.test(parts[0]!));
-  const refCommit = (name: string) => refs.find((parts) => parts[1] === name)?.[0] ?? '';
-  const taggedCommit = refCommit(`refs/tags/${tag}^{}`) || refCommit(`refs/tags/${tag}`);
-
-  if (taggedCommit === '') {
-    fail(`no remote tag ${tag}. Publish the Windows pre-release first — it creates the tag, the GitHub release and the corresponding-source archive this package rides with.`);
-  }
-  if (taggedCommit.toLowerCase() !== commit.toLowerCase()) {
-    fail(`remote tag ${tag} names ${taggedCommit}, but this checkout is at ${commit}. Check out the release commit.`);
-  }
-
-  const json = capture('gh', ['release', 'view', tag, '--repo', repoSlug, '--json', 'isPrerelease']);
-  if (json.trim() === '') {
-    fail(`could not read a GitHub release for ${tag} — publish the Windows pre-release first, and check that gh is authenticated.`);
-  }
-  if ((JSON.parse(json) as { isPrerelease?: boolean }).isPrerelease !== true) {
-    fail(`release ${tag} has already been promoted to latest, and a promoted version is immutable. Bump VERSION and release again.`);
-  }
-
-  sourceArchiveHash = capture('gh', [
-    'release', 'download', tag, '--repo', repoSlug,
-    '--pattern', `Plectrify-${version}-source.zip.sha256`, '--output', '-',
-  ]).trim().split(/\s+/)[0] ?? '';
-  if (!/^[0-9a-f]{64}$/.test(sourceArchiveHash)) {
-    fail(`the ${tag} release carries no Plectrify-${version}-source.zip.sha256 — publish it from release.windows.ts first.`);
-  }
-}
+const sourceArchiveHash = values['no-upload'] ? '' : preparedSourceHash(repoSlug, tag, version, commit);
 
 // --- UI gate + build ---------------------------------------------------------
 const uiDir = join(ROOT, 'ui');
@@ -205,28 +171,11 @@ if (!existsSync(join(vst3Built, 'Contents/x86_64-linux/Plectrify.so'))) {
 }
 
 // --- The published source must be the exact patched tree built from --------
-const juceCommitPin = pinnedDependencyCommit('JUCE');
 const juceSource = join(buildDir(CONFIG), '_deps/juce-src');
-const juceCommit = capture('git', ['-C', juceSource, 'rev-parse', 'HEAD']).trim().toLowerCase();
-if (juceCommit !== juceCommitPin) {
-  fail(`expected JUCE commit ${juceCommitPin}, but the release build used '${juceCommit}'.`);
-}
-for (const { patch, file, marker } of JUCE_PATCHES) {
-  if (!readFileSync(join(juceSource, file), 'utf8').includes(marker)) {
-    fail(`the configured JUCE tree does not contain Plectrify's ${patch}.`);
-  }
-}
-const juceChanged = capture('git', ['-C', juceSource, 'diff', '--name-only'])
-  .split('\n').map((line) => line.trim()).filter(Boolean).sort();
-if (juceChanged.join('\n') !== JUCE_PATCHED_FILES.join('\n')) {
-  fail('the JUCE checkout contains changes other than Plectrify\'s declared patches.');
-}
+const juceCommit = verifiedJuceCommit(juceSource);
 // The other pinned tree compiled into the binary (null when the older plugin
-// format is switched off); the Windows script ships it in the source archive.
+// format is switched off); release.prepare.ts ships it in the source archive.
 const fstCommit = fstCommitOf(buildDir(CONFIG));
-if (capture('git', ['-C', juceSource, 'ls-files', '--others', '--exclude-standard']).trim() !== '') {
-  fail('the JUCE checkout contains untracked files; refusing to publish ambiguous corresponding source.');
-}
 
 // --- Stage the package tree --------------------------------------------------
 const outputDir = join(ROOT, 'artifacts');

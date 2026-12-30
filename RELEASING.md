@@ -14,12 +14,11 @@ CHANGELOG in the repo.
 **2. Run the Release workflow** (Actions → Release → Run workflow, on `main`,
 with the version from `VERSION`):
 
-- **Windows** builds and tests the installer, tags `vX.Y.Z`, pushes the tag and
-  creates the GitHub release — always marked pre-release — with the installer,
-  the corresponding-source archive, checksums and the manifest.
-- **macOS** and **Linux** then check out that tag, build and test the pkg and
-  the .deb, and upload each with its checksum and manifest. Their scripts
-  refuse to upload unless the tag names the commit they built.
+- **Prepare** tags `vX.Y.Z`, pushes the tag and creates the GitHub release,
+  always marked pre-release, with the corresponding-source archive.
+- **Windows**, **macOS** and **Linux** then build and test at that tag, all three
+  at the same time, and each uploads its installer with a checksum and manifest.
+  Their scripts refuse to upload unless the tag names the commit they built.
   After uploading they set the pre-release flag again and fail if it does not
   stick, because v0.1.20 became Latest during its own release run.
 
@@ -38,7 +37,7 @@ A release can publish perfectly while the CDN serves 404s; the first symptom is
 an empty Packages panel on someone else's machine.
 
 **4. Run the Promote workflow** (Actions → Promote, on `main`, same version).
-Marks the release **latest** (refused until the macOS and Linux assets are
+Marks the release **latest** (refused until every platform's assets are
 there). That is all it does, and all it needs to: the download buttons on
 plectrify.com and in the README link to
 `/releases/latest/download/Plectrify-<platform>.<ext>`, so they serve the new
@@ -130,8 +129,8 @@ yet.
 
 **Redoing a step.** A pre-release can be rebuilt by re-running the workflow —
 the release and tag are deleted first, so hand-edited notes are lost. A single
-failed macOS or Linux job can be re-run on its own; it replaces only its own
-assets. A promoted version is immutable; correct it by bumping `VERSION`.
+failed platform job, Windows included, can be re-run on its own; it replaces only
+its own assets. A promoted version is immutable; correct it by bumping `VERSION`.
 
 **Flags.** `--version` can only agree or abort, never override `VERSION`.
 Everything else is forwarded to `scripts/release.<os>.ts` untouched; only

@@ -11,13 +11,11 @@
  * Apple Developer Program membership). --developer-id is release.ts's, and never
  * reaches here; --no-upload builds without publishing.
  *
- * THE MAC ARTIFACT RIDES THE WINDOWS RELEASE. Step 1 on the Windows box creates
- * the tag, the GitHub pre-release, and the AGPL corresponding-source archive;
+ * THE MAC ARTIFACT RIDES A RELEASE IT DID NOT CREATE. release.prepare.ts makes
+ * the tag, the GitHub pre-release and the AGPL corresponding-source archive;
  * this script verifies it is building the very same commit, then uploads
- * Plectrify-macos-arm64.pkg beside the Windows installer. Update
- * discovery reads only the release tag, so a second asset needs no app change.
- * Run order per release: the Release workflow (Windows job, then Mac and
- * Linux), then the Promote workflow.
+ * Plectrify-macos-arm64.pkg beside the other platforms' files. Update
+ * discovery reads only the release tag, so another asset needs no app change.
  *
  * THE ARTIFACT IS AN INSTALLER PACKAGE, NOT A DISK IMAGE. A DMG can only offer
  * drag targets, and the plugin's — /Library/Audio/Plug-Ins/VST3 — does not
@@ -75,8 +73,8 @@ import {
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsFor, capture, fail,
-  fstCommitOf, pinnedDependencyCommit, pnpm, run, sha256File, uploadToPreRelease,
+  JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsFor, capture, fail, fstCommitOf, pnpm,
+  preparedSourceHash, run, sha256File, uploadToPreRelease, verifiedJuceCommit,
 } from './shared.ts';
 import {
   appPath,
@@ -128,7 +126,7 @@ if (!adHoc && values['no-notarize'] && !values['no-upload']) {
 }
 
 // The same rule release.windows.ts states as "--skip-tests cannot publish",
-// which it enforces by refusing --pre-release. Publishing here is the default
+// which it enforces by refusing --upload. Publishing here is the default
 // rather than a flag, so the pairing is the other way round — but an untested
 // build must not reach a release either way, and signing and notarizing one
 // makes it no more tested.
@@ -202,7 +200,7 @@ if (!existsSync(join(ROOT, 'packaging/node_modules'))) {
 pnpm('Validating the plugin catalogue', ['--dir', join(ROOT, 'packaging'), 'validate']);
 
 // --- The tag must exist and name this commit --------------------------------
-// The Windows pipeline creates the tag, the release, and the corresponding-
+// release.prepare.ts creates the tag, the release, and the corresponding-
 // source archive. Building anything else here would publish a mac binary whose
 // published source is not its source.
 const tag = `v${version}`;
@@ -213,58 +211,7 @@ const repoSlug = (() => {
   return `${match[1]}/${match[2]}`;
 })();
 
-let sourceArchiveHash = '';
-if (!values['no-upload']) {
-  // ls-remote answers in refname order rather than the order it was asked, and
-  // an annotated tag — which is what --pre-release creates — advertises two
-  // refs: the tag object, then the commit it peels to under `^{}`. Reading the
-  // first line therefore compares a tag object's SHA against HEAD and rejects
-  // every ordinary release. Peel it; a lightweight tag has only the one ref and
-  // falls back to it.
-  const refs = capture('git', ['-C', ROOT, 'ls-remote', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`])
-    .split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .filter((parts) => parts.length === 2 && /^[0-9a-f]{40}$/i.test(parts[0]!));
-  const refCommit = (name: string) => refs.find((parts) => parts[1] === name)?.[0] ?? '';
-  const taggedCommit = refCommit(`refs/tags/${tag}^{}`) || refCommit(`refs/tags/${tag}`);
-
-  if (taggedCommit === '') {
-    fail(`no remote tag ${tag}. Publish the Windows pre-release first (the Windows job of the Release workflow) — it creates the tag, the GitHub release and the corresponding-source archive this artifact rides with.`);
-  }
-  if (taggedCommit.toLowerCase() !== commit.toLowerCase()) {
-    fail(`remote tag ${tag} names ${taggedCommit}, but this checkout is at ${commit}. Check out the release commit.`);
-  }
-
-  // Once --promote has made a version the latest production release it is
-  // immutable: people may already hold that pkg and the checksum published
-  // beside it. The upload below passes --clobber, which would replace both in
-  // place, so the answer has to be no here rather than after a full build and a
-  // notarization round-trip.
-  const release = (() => {
-    const json = capture('gh', ['release', 'view', tag, '--repo', repoSlug, '--json', 'isPrerelease']);
-    if (json.trim() === '') {
-      fail(`could not read a GitHub release for ${tag} — publish the Windows pre-release first (the Windows job of the Release workflow), and check that gh is authenticated.`);
-    }
-    try {
-      return JSON.parse(json) as { isPrerelease?: boolean };
-    } catch {
-      return fail(`could not read the ${tag} release from GitHub: ${json.trim()}`);
-    }
-  })();
-  if (release.isPrerelease !== true) {
-    fail(`release ${tag} has already been promoted to latest, and a promoted version is immutable — people may already hold its published checksums. Correct it by bumping VERSION and releasing again.`);
-  }
-
-  // The published source-archive hash, for SOURCE_OFFER.txt inside the bundle.
-  const sidecar = capture('gh', [
-    'release', 'download', tag, '--repo', repoSlug,
-    '--pattern', `Plectrify-${version}-source.zip.sha256`, '--output', '-',
-  ]).trim();
-  sourceArchiveHash = sidecar.split(/\s+/)[0] ?? '';
-  if (!/^[0-9a-f]{64}$/.test(sourceArchiveHash)) {
-    fail(`the ${tag} release carries no Plectrify-${version}-source.zip.sha256 — publish it from release.windows.ts first.`);
-  }
-}
+const sourceArchiveHash = values['no-upload'] ? '' : preparedSourceHash(repoSlug, tag, version, commit);
 
 // --- UI gate + build ---------------------------------------------------------
 const uiDir = join(ROOT, 'ui');
@@ -314,27 +261,10 @@ if (!existsSync(join(auBuilt, 'Contents/MacOS/Plectrify'))) {
 // and the file list proves nothing else was changed. Both patches are declared
 // on both platforms because CMake applies both everywhere — each is guarded
 // internally, so the tree, and this gate, are the same on either OS.
-const juceCommitPin = pinnedDependencyCommit('JUCE');
 const juceSource = join(buildDir(CONFIG), '_deps/juce-src');
-const juceCommit = capture('git', ['-C', juceSource, 'rev-parse', 'HEAD']).trim().toLowerCase();
-if (juceCommit !== juceCommitPin) {
-  fail(`expected JUCE commit ${juceCommitPin}, but the release build used '${juceCommit}'.`);
-}
-for (const { file, marker, patch } of JUCE_PATCHES) {
-  if (!readFileSync(join(juceSource, file), 'utf8').includes(marker)) {
-    fail(`the configured JUCE tree does not contain Plectrify's ${patch}.`);
-  }
-}
-const juceChanged = capture('git', ['-C', juceSource, 'diff', '--name-only'])
-  .split('\n').map((line) => line.trim()).filter(Boolean).sort();
-if (juceChanged.join('\n') !== JUCE_PATCHED_FILES.join('\n')) {
-  fail('the JUCE checkout contains changes other than Plectrify\'s declared patches.');
-}
-if (capture('git', ['-C', juceSource, 'ls-files', '--others', '--exclude-standard']).trim() !== '') {
-  fail('the JUCE checkout contains untracked files; refusing to publish ambiguous corresponding source.');
-}
+const juceCommit = verifiedJuceCommit(juceSource);
 // The other pinned tree compiled into the binary (null when the older plugin
-// format is switched off); the Windows script ships it in the source archive.
+// format is switched off); release.prepare.ts ships it in the source archive.
 const fstCommit = fstCommitOf(buildDir(CONFIG));
 
 /** The codesign flags every seal in this script shares.
@@ -686,9 +616,8 @@ if (values['no-upload']) {
 }
 
 // --clobber: re-running replaces this platform's assets on the pre-release,
-// mirroring release.windows.ts's replace-a-prerelease loop, without touching the
-// Windows assets or the notes. It can only ever be a pre-release — the gate
-// above refuses a version that has been promoted.
+// without touching the other platforms' assets or the notes. It can only ever be
+// a pre-release: preparedSourceHash above refuses a promoted version.
 uploadToPreRelease(repoSlug, tag, [pkgPath, checksumPath, manifestPath]);
 console.log(`\nPublished ${pkgName} on https://github.com/${repoSlug}/releases/tag/${tag}`);
 if (adHoc) {

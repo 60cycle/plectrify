@@ -172,7 +172,7 @@
     "by 'the other platform'."
   ],
   "schemaVersion": 4,
-  "revision": 39,
+  "revision": 40,
   "_noticesComment": [
     "Licence disclosure travels WITH the catalogue rather than shipping in the",
     "installer. If the offered plugins change, the notices change with them - no new",
@@ -491,9 +491,9 @@
       ],
       "name": "Box4",
       "purpose": "Three classic 4-button pedals - delay, modulation, filter - running their original firmware. Bring your own firmware image",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/box4/v0.6.0/LICENSE-AGPL-3.0",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/box4/v0.6.1/LICENSE-AGPL-3.0",
       "projectUrl": "https://github.com/60cycle/box4",
       "include": [
         "**/*.vst3/**",
@@ -501,26 +501,26 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.6.0/Box4-0.6.0-Linux.zip",
-          "sha256": "d5913a1743350ead4246c3f11c1c0aa002efca594f6724d6744e55e7b8bb5ad8",
-          "downloadBytes": 4477742
+          "url": "https://github.com/60cycle/box4/releases/download/v0.6.1/Box4-0.6.1-Linux.zip",
+          "sha256": "59761841260b371daf3679864011369ae3447e9e24369a45796f47f3b2e4a59f",
+          "downloadBytes": 4477361
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.6.0/Box4-0.6.0-macOS.zip",
-          "sha256": "8ee5b5575e43da7aecc665a54e6aaef3180a178b4624f4db0854271a3fbaa711",
-          "downloadBytes": 15334349
+          "url": "https://github.com/60cycle/box4/releases/download/v0.6.1/Box4-0.6.1-macOS.zip",
+          "sha256": "e34d78e382db9e9185d30f2fc96c9e98cd7cc970145affecb50621e6a0fe4b6b",
+          "downloadBytes": 15333460
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/box4/releases/download/v0.6.0/Box4-0.6.0-Windows.zip",
-          "sha256": "14c70fe887ea1f7a602dd0ed4da5f1fd84e4a8ac30703be9b2eee17f8bc9d46f",
-          "downloadBytes": 6838413
+          "url": "https://github.com/60cycle/box4/releases/download/v0.6.1/Box4-0.6.1-Windows.zip",
+          "sha256": "fcd361c8024db4679b3cb7ccb6719d640b746bc611bdbee252b6148d78f72bb7",
+          "downloadBytes": 6838574
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",
       "_placementNote": "Filed on the bare 'Effects' heading beside the other racks because it is three pedals in one, picked with buttons in its own editor; its tags are what each of the three is.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64.",
-      "_verifyNote": "CHECKED ON LINUX ONLY, WITHOUT AUDIO: 0.6.0 was installed fresh through the Packages panel of a Debug build in a sandbox, scanned, and opened its editor. Sound, an update over the previous version, a saved rack, Windows and macOS are UNVERIFIED. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "_verifyNote": "CHECKED ON LINUX ONLY, WITHOUT AUDIO: 0.6.1 was installed over 0.6.0 as an update through the Packages panel of a Debug build in a sandbox, scanned, and opened its editor. Sound, a saved rack, Windows and macOS are UNVERIFIED. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
       "pictures": [
         {
           "plugin": "Box4",
@@ -1192,9 +1192,9 @@
       ],
       "name": "Echo Dock",
       "purpose": "A classic delay module's original DSP program on an emulated DSP - tape, digital and analog echoes, ping-pong, reverse. Bring your own firmware image",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/echodock/v0.6.0/LICENSE-AGPL-3.0",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/echodock/v0.6.1/LICENSE-AGPL-3.0",
       "projectUrl": "https://github.com/60cycle/echodock",
       "include": [
         "**/*.vst3/**",
@@ -1202,25 +1202,25 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.6.0/EchoDock-0.6.0-Linux.zip",
-          "sha256": "4e374ed8f25fda3ccc75be13df7bc1739319fb7c7d6a3444bfa7676f4af2775d",
-          "downloadBytes": 6441224
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.6.1/EchoDock-0.6.1-Linux.zip",
+          "sha256": "d57bf6c8b58711d8a3d2e52ed0fef89e222293f1ee708d886195b0a9472f5723",
+          "downloadBytes": 6440111
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.6.0/EchoDock-0.6.0-macOS.zip",
-          "sha256": "5651cbbfc83a4403dece52a18bb10d8fc9f9a56263b6467c86d32d576377d468",
-          "downloadBytes": 14912919
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.6.1/EchoDock-0.6.1-macOS.zip",
+          "sha256": "8bd8148b91a1acf1c0cf40d7d28270fbff30307e48223ac9ad8ee81236f5db26",
+          "downloadBytes": 14914822
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/echodock/releases/download/v0.6.0/EchoDock-0.6.0-Windows.zip",
-          "sha256": "0c29d326252928c88b302b243091db681fc7b3ba59cf729eeb7272555dcf7174",
-          "downloadBytes": 6733786
+          "url": "https://github.com/60cycle/echodock/releases/download/v0.6.1/EchoDock-0.6.1-Windows.zip",
+          "sha256": "1b820fad704565ccd5db8c74e05a566468572357e17ecea9932297a8ec883ce1",
+          "downloadBytes": 6733268
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it.",
       "_licenceNote": "AGPL-3.0-only IS WHAT THE BINARY IS, not what the repo's LICENSE says: the project's own code is GPL-3.0-or-later, but the built plugin links JUCE 8 under its AGPLv3 option, so every binary is distributed as a whole under AGPL-3.0 (LICENSE-AGPL-3.0 beside LICENSE, and the zip's licenses/ folder). The panel prints what a user downloads, as with CloudReverb. Nothing follows for us: every asset is a mirror of the project's own release, so the project conveys its binary.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release, so nothing is re-hosted. The include patterns keep the VST3 bundle alone and drop the standalone app, the AU and the licenses/ folder beside it. The mac binary is universal (x86_64 + arm64, checked in the Mach-O fat header) and carries the project's _CodeSignature, which extraction through juce::ZipFile does not preserve - the same position as every other zip-shipped mac plugin here; the Linux .so is x86-64. The bundle's name has a space in it, 'Echo Dock.vst3'.",
-      "_verifyNote": "CHECKED ON LINUX ONLY, WITHOUT AUDIO: 0.6.0 was installed fresh through the Packages panel of a Debug build in a sandbox, scanned, and opened its editor. Sound, an update over the previous version, a saved rack, Windows and macOS are UNVERIFIED. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
+      "_verifyNote": "CHECKED ON LINUX ONLY, WITHOUT AUDIO: 0.6.1 was installed over 0.6.0 as an update through the Packages panel of a Debug build in a sandbox, scanned, and opened its editor. Sound, a saved rack, Windows and macOS are UNVERIFIED. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing.",
       "pictures": [
         {
           "plugin": "Echo Dock",
@@ -1510,9 +1510,9 @@
       ],
       "name": "Redbean",
       "purpose": "A classic 2000s amp modeler running its original firmware on an emulated DSP - amps, cabs and effects. Bring your own firmware file",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "licenseId": "AGPL-3.0-only",
-      "licenseUrl": "https://raw.githubusercontent.com/60cycle/redbean/v0.4.0/LICENSE",
+      "licenseUrl": "https://raw.githubusercontent.com/60cycle/redbean/v0.4.1/LICENSE",
       "projectUrl": "https://github.com/60cycle/redbean",
       "include": [
         "**/*.vst3/**",
@@ -1520,25 +1520,25 @@
       ],
       "assets": {
         "linux-x64": {
-          "url": "https://github.com/60cycle/redbean/releases/download/v0.4.0/Redbean-0.4.0-Linux.zip",
-          "sha256": "1a8e5470e6fb3984a8989ecd50d192f6b165d0b2f041f3f6b7b1599129e532f3",
-          "downloadBytes": 6756594
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.4.1/Redbean-0.4.1-Linux.zip",
+          "sha256": "6aa7e8384b2d0d9ef4ed06e0c8884e5eebdc989476e8597a24e9bf789e03e319",
+          "downloadBytes": 6757227
         },
         "macos-arm64": {
-          "url": "https://github.com/60cycle/redbean/releases/download/v0.4.0/Redbean-0.4.0-macOS.zip",
-          "sha256": "4086abd874b1a592ce8a12c201252ecf73039cb8726c2d995381602df40808ab",
-          "downloadBytes": 16481841
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.4.1/Redbean-0.4.1-macOS.zip",
+          "sha256": "746f57310eb85ee5952758cd10df37d2954df9365a514d4d16cd54b2351da243",
+          "downloadBytes": 16481922
         },
         "windows-x64": {
-          "url": "https://github.com/60cycle/redbean/releases/download/v0.4.0/Redbean-0.4.0-Windows.zip",
-          "sha256": "e3c9013e330a5ba5ed55906ea22d4bd7a76827999d8e7b8807b22c3db43574b7",
-          "downloadBytes": 6782057
+          "url": "https://github.com/60cycle/redbean/releases/download/v0.4.1/Redbean-0.4.1-Windows.zip",
+          "sha256": "4be67aa185d2610d04ca3b9c1acb60300f57869ad195d61880bf2fcf156005b8",
+          "downloadBytes": 6781738
         }
       },
       "_firmwareNote": "BRING-YOUR-OWN-FIRMWARE: the plugin runs the original hardware's own program on an emulated processor and ships none of it - the user adds an image from their own unit inside the plugin's editor, and the plugin keeps it in its own app-data folder. So Plectrify carries no firmware either, and must never: not in a patch, not in a content pack, not in a re-host. A patch built on this plugin is only an opinion about knobs and would still need the user's firmware. The purpose line says 'bring your own firmware' because installing it alone gives a plugin that is silent or a stand-in until then, and it names no hardware brand - the trademarks belong to Yamaha Guitar Group, and the project page, one click away, names the unit with the disclaimer that goes with it. Here the firmware is the manufacturer's own update file, which the user downloads from them under their licence agreement; until it is added the plugin plays a simple stand-in amp.",
       "_placementNote": "Filed under 'Amps' with The K-Bean, and that section comes LAST in this list on purpose: categories render in first-appearance order, and a plugin that needs the user's own firmware before it sounds like itself should not be the first section a new user meets. Neural Amp Modeler, the amp everyone has, is bundled rather than offered.",
       "_platformNote": "EVERY PLATFORM SHIPS A PLAIN ZIP from one release (beside a Windows Setup.exe, a mac .pkg and a Linux .deb, which are installers and never pointed at). The include patterns keep the VST3 bundle and drop the app, AU, install.sh and licenses/. Upstream ships desktop.ini and Plugin.ico INSIDE Redbean.vst3 on Windows, as Fire does, so those install with it. The mac binary is universal (x86_64 + arm64); the Linux .so is x86-64.",
-      "_verifyNote": "CHECKED ON LINUX ONLY, WITHOUT AUDIO: 0.4.0 was installed fresh through the Packages panel of a Debug build in a sandbox, scanned, and opened its editor. Its new Cab IR browser was not tried. Sound, an update over the previous version, a saved rack, Windows and macOS are UNVERIFIED. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing. One instance runs two emulated processors in real time, a large share of one core by upstream's own account.",
+      "_verifyNote": "CHECKED ON LINUX ONLY, WITHOUT AUDIO: 0.4.1 was installed over 0.4.0 as an update through the Packages panel of a Debug build in a sandbox, scanned, and opened its editor. Sound, a saved rack, Windows and macOS are UNVERIFIED. The interesting part is that its editor is itself a JUCE web view (WebView2 / WKWebView / WebKitGTK 4.1) inside a host that is one too, with a falling-back plainer window where the web view is missing. One instance runs two emulated processors in real time, a large share of one core by upstream's own account.",
       "pictures": [
         {
           "plugin": "Redbean",

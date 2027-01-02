@@ -784,8 +784,10 @@
   let flow = $state<FlowMetrics>({ height: 0, originY: 0 });
 
   /** Each split group's span within `.rack-flow`, which is the stretch of trunk
-      the group replaces. Local css px, measured from the trunk's own left edge
-      so it can be masked with them directly. */
+      the group replaces. Percentages of the trunk's own length, so it can be
+      masked with them directly: when the rack's CSS zoom changes, WebKit keeps
+      a mask gradient's px stops at the zoom they were first resolved at until
+      the mask's text changes, and two zooms can measure the same local px. */
   let trunkGaps = $state<Record<string, { left: number; right: number }>>({});
 
   /** Mirrors `.rack-flow::before { left/right: var(--rack-io-width) }`. */
@@ -806,7 +808,6 @@
     const spans = groups
       .map((group) => trunkGaps[group.id])
       .filter((span) => span !== undefined)
-      .map((span) => ({ left: span.left - TRUNK_INSET_PX, right: span.right - TRUNK_INSET_PX }))
       .sort((a, b) => a.left - b.left);
     if (spans.length === 0) return undefined;
     const stops: string[] = [];
@@ -817,10 +818,10 @@
       // stops run backwards, which paints nothing at all.
       const left = Math.max(x, span.left);
       const right = Math.max(left, span.right);
-      stops.push(`#000 ${x}px ${left}px`, `transparent ${left}px ${right}px`);
+      stops.push(`#000 ${x}% ${left}%`, `transparent ${left}% ${right}%`);
       x = right;
     }
-    stops.push(`#000 ${x}px`);
+    stops.push(`#000 ${x}%`);
     return `linear-gradient(to right, ${stops.join(', ')})`;
   });
 
@@ -889,9 +890,12 @@
         const block = node.closest<HTMLElement>('.split-block');
         if (block) {
           const blockRect = block.getBoundingClientRect();
+          const inset = TRUNK_INSET_PX * rackZoom;
+          const trunkLeft = flowRect.left + inset;
+          const trunkWidth = flowRect.width - 2 * inset;
           trunkGaps[groupId] = {
-            left: (blockRect.left - flowRect.left) / rackZoom,
-            right: (blockRect.right - flowRect.left) / rackZoom,
+            left: ((blockRect.left - trunkLeft) / trunkWidth) * 100,
+            right: ((blockRect.right - trunkLeft) / trunkWidth) * 100,
           };
         }
       };

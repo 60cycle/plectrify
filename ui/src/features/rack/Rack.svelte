@@ -2713,7 +2713,8 @@
      box of arbitrary height lands it mid-pixel as often as not, and the fans
      that meet it at either end of a split are snapped to the same grid. The
      fallback only covers the frame before the first measurement. */
-  .rack-flow::before {
+  .rack-flow::before,
+  .rack-flow-unplugged::after {
     content: '';
     position: absolute;
     z-index: 0;
@@ -2949,7 +2950,7 @@
     transition: filter 0.15s ease;
   }
   /* The empty rack: the trunk ends in two jack plugs facing each other across
-     the zone. The zone is a fixed width so the trunk's cut-out can be written
+     the zone. The zone is a fixed width so the trunk's two ends can be written
      in CSS — it is centred in the chain by its auto margins, and the trunk is
      inset by the same label width at both ends, so 50% of the one is the
      centre of the other. */
@@ -2960,13 +2961,17 @@
     --jack-head: 88px;
     --jack-gap: 72px;
   }
+  /* Two lengths of line rather than one masked across the middle: when the
+     rack's CSS zoom changes, WebKit keeps a mask gradient's calc() stops at the
+     zoom they were first resolved at, so the cut stayed its old width while the
+     zone scaled, and the trunk stopped short of the plugs. An inset follows the
+     zoom. Each end runs a pixel into the zone, under the cable, so rounding
+     cannot open a seam between them. */
   .rack-flow-unplugged::before {
-    mask-image: linear-gradient(
-      to right,
-      #000 calc(50% - var(--unplug-width) / 2),
-      transparent 0 calc(50% + var(--unplug-width) / 2),
-      #000 0
-    );
+    right: calc(50% + var(--unplug-width) / 2 - 1px);
+  }
+  .rack-flow-unplugged::after {
+    left: calc(50% + var(--unplug-width) / 2 - 1px);
   }
   .empty-drop-zone {
     width: var(--unplug-width);
@@ -3016,7 +3021,7 @@
     flex-direction: row-reverse;
   }
   /* A pixel past the zone's edge, so subpixel rounding between the zone's
-     position and the trunk's mask can never open a seam. */
+     position and the trunk's ends can never open a seam. */
   .jack-in .jack-cable {
     margin-left: -1px;
   }

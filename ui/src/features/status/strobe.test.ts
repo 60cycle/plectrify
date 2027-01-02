@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  advanceStrobe,
   beatHz,
   bandIsUsable,
   bandResolutionCents,
   clampTurnsPerSecond,
+  easeRate,
   easeToward,
   MAX_DISPLAY_TURNS_PER_SECOND,
+  rateNeedsChange,
   referenceHz,
   smearAmount,
   STROBE_ROW_RATIO,
   strobeBands,
   strobeMultipliers,
-  type StrobePhase,
+  STROBE_TICK_SECONDS,
 } from './strobe';
 
 /** The notes the native tuner tests use, so both suites talk about the same
@@ -25,10 +26,6 @@ const E6 = 1318.51;
 /** How TunerDetector::acceptCandidate builds the frequency it publishes. */
 const publishedFrequency = (midiNote: number, cents: number) =>
   referenceHz(midiNote) * 2 ** (cents / 1200);
-
-/** Distance to the nearest whole turn. Phase is circular, so 0.999… and 0.001
-    are both "back where it started" and a plain difference would miss that. */
-const turnsFromStart = (phase: number) => Math.min(phase, 1 - phase);
 
 const bandFor = (bands: ReturnType<typeof strobeBands>, multiplier: number) => {
   const band = bands.find((candidate) => candidate.multiplier === multiplier);
@@ -249,79 +246,59 @@ describe('easeToward', () => {
   });
 });
 
-describe('advanceStrobe', () => {
-  const still: StrobePhase = { phase: 0.42, rate: 0 };
+/** The rates a row goes through, tick by tick, on its way to `target`. */
+const settle = (from: number, target: number, ticks: number) => {
+  const rates = [from];
+  for (let i = 0; i < ticks; i += 1)
+    rates.push(easeRate(rates[rates.length - 1], target, STROBE_TICK_SECONDS));
+  return rates;
+};
 
-  // The freeze *is* the readout. If the phase can creep while in tune, the whole
+describe('easeRate', () => {
+  // The freeze *is* the readout. If a row can creep while in tune, the whole
   // display is a lie, so this is the load-bearing assertion of the feature.
   it('holds absolutely still when in tune', () => {
-    let state = still;
-    for (let i = 0; i < 600; i += 1) state = advanceStrobe(state, 0, 1 / 60);
-    expect(state.phase).toBe(0.42);
-    expect(state.rate).toBe(0);
+    expect(settle(0, 0, 150).every((rate) => rate === 0)).toBe(true);
   });
 
   it('snaps a settling rate to a true stop rather than creeping forever', () => {
-    let state: StrobePhase = { phase: 0, rate: 3 };
-    for (let i = 0; i < 600; i += 1) state = advanceStrobe(state, 0, 1 / 60);
-    expect(state.rate).toBe(0);
-    const settled = state.phase;
-    for (let i = 0; i < 600; i += 1) state = advanceStrobe(state, 0, 1 / 60);
-    expect(state.phase).toBe(settled);
-  });
-
-  it('integrates an established rate exactly', () => {
-    let state: StrobePhase = { phase: 0, rate: 2 };
-    for (let i = 0; i < 60; i += 1) state = advanceStrobe(state, 2, 1 / 60);
-    // Two whole turns in one second, so the pattern lands back where it started.
-    expect(turnsFromStart(state.phase)).toBeCloseTo(0, 9);
-    expect(state.rate).toBeCloseTo(2, 12);
-  });
-
-  it('advances the same distance at 60 and 120 fps', () => {
-    let slow: StrobePhase = { phase: 0, rate: 1.5 };
-    let fast: StrobePhase = { phase: 0, rate: 1.5 };
-    for (let i = 0; i < 60; i += 1) slow = advanceStrobe(slow, 1.5, 1 / 60);
-    for (let i = 0; i < 120; i += 1) fast = advanceStrobe(fast, 1.5, 1 / 120);
-    expect(turnsFromStart(Math.abs(fast.phase - slow.phase))).toBeCloseTo(0, 9);
-  });
-
-  it('keeps the phase inside [0, 1) drifting either way', () => {
-    let sharp: StrobePhase = { phase: 0, rate: 7 };
-    let flat: StrobePhase = { phase: 0, rate: -7 };
-    for (let i = 0; i < 500; i += 1) {
-      sharp = advanceStrobe(sharp, 7, 1 / 60);
-      flat = advanceStrobe(flat, -7, 1 / 60);
-      expect(sharp.phase).toBeGreaterThanOrEqual(0);
-      expect(sharp.phase).toBeLessThan(1);
-      expect(flat.phase).toBeGreaterThanOrEqual(0);
-      expect(flat.phase).toBeLessThan(1);
-    }
-  });
-
-  // Easing the phase instead of the rate would drag the pattern backwards for a
-  // moment as the rate rises, which is the one artefact that would make the
-  // direction read wrong.
-  it('only ever moves forwards while the rate is positive', () => {
-    let state: StrobePhase = { phase: 0, rate: 0 };
-    for (let i = 0; i < 120; i += 1) {
-      const previous = state;
-      state = advanceStrobe(state, 4, 1 / 60);
-      const moved = state.phase - previous.phase;
-      expect(moved >= 0 || moved < -0.5).toBe(true); // forwards, or wrapped past 1
-      expect(state.rate).toBeGreaterThanOrEqual(previous.rate);
-    }
+    for (const from of [3, -3]) expect(settle(from, 0, 15).at(-1)).toBe(0);
   });
 
   it('eases toward the target rate and gets there', () => {
-    let state: StrobePhase = { phase: 0, rate: 0 };
-    for (let i = 0; i < 60; i += 1) state = advanceStrobe(state, 5, 1 / 60);
-    expect(state.rate).toBeCloseTo(5, 3);
+    expect(settle(0, 5, 15).at(-1)).toBeCloseTo(5, 3);
   });
 
-  it('clamps a monstrous frame step instead of teleporting the pattern', () => {
-    const stalled = advanceStrobe({ phase: 0, rate: 4 }, 4, 30);
-    const clamped = advanceStrobe({ phase: 0, rate: 4 }, 4, 0.05);
-    expect(stalled).toEqual(clamped);
+  // Overshooting would drive the pattern backwards for a moment, which is the one
+  // artefact that would make the direction read wrong.
+  it('never overshoots or turns back on the way', () => {
+    const rates = settle(0, 4, 30);
+    for (let i = 1; i < rates.length; i += 1) {
+      expect(rates[i]).toBeGreaterThanOrEqual(rates[i - 1]);
+      expect(rates[i]).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('lands on the target after a long stall instead of past it', () => {
+    expect(easeRate(1, 4, 30)).toBeCloseTo(4, 9);
+  });
+});
+
+describe('rateNeedsChange', () => {
+  it('always passes on a stop, a start and a change of direction', () => {
+    expect(rateNeedsChange(0.02, 0)).toBe(true);
+    expect(rateNeedsChange(0, 0.02)).toBe(true);
+    expect(rateNeedsChange(0.02, -0.02)).toBe(true);
+  });
+
+  it('leaves a row alone while its speed is the same to the eye', () => {
+    expect(rateNeedsChange(0, 0)).toBe(false);
+    expect(rateNeedsChange(2, 2.05)).toBe(false);
+    expect(rateNeedsChange(-2, -1.95)).toBe(false);
+  });
+
+  it('passes on a change that can be seen', () => {
+    expect(rateNeedsChange(2, 2.1)).toBe(true);
+    expect(rateNeedsChange(-2, -1.9)).toBe(true);
   });
 });

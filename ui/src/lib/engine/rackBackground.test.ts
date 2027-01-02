@@ -5,6 +5,7 @@ import {
   LIVE_BACKGROUNDS,
   MAX_BACKGROUND_DIM,
   SPECTRUM_BANDS,
+  backgroundHasOwnLayer,
   backgroundName,
   isBackgroundChoice,
   normalizeBackgroundChoice,
@@ -188,5 +189,21 @@ describe('pulse', () => {
     expect(pulseEnvelope(0.2, 0.9, 33, 100)).toBe(0.9);
     expect(pulseEnvelope(1, 0, 100, 100)).toBeCloseTo(Math.exp(-3));
     expect(pulseEnvelope(1, 0, 33, 1000)).toBeGreaterThan(0.9);
+  });
+});
+
+describe('backgroundHasOwnLayer', () => {
+  const picture = { kind: 'image', choice: 'builtin:stage', src: 'stage.jpg' } as const;
+  const live = { kind: 'live', choice: 'live:scope', effect: 'scope' } as const;
+
+  it('is true for a live effect, a filtered picture and a pulsing one', () => {
+    expect(backgroundHasOwnLayer(live, 'none', false)).toBe(true);
+    expect(backgroundHasOwnLayer(picture, 'crt', false)).toBe(true);
+    expect(backgroundHasOwnLayer(picture, 'none', true)).toBe(true);
+  });
+
+  it('is false for a plain still picture, and for none whatever the settings say', () => {
+    expect(backgroundHasOwnLayer(picture, 'none', false)).toBe(false);
+    expect(backgroundHasOwnLayer({ kind: 'none' }, 'crt', true)).toBe(false);
   });
 });

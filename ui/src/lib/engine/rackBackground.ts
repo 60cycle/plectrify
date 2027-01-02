@@ -276,6 +276,19 @@ export function resolveRackBackground(
   return { kind: 'none' };
 }
 
+/** Whether the background puts a compositor layer of its own under the rack: a
+    canvas (a live effect or a filter) or the pulse. Text above one has no
+    ClearType, so the rack can be given its own layer there at no cost to it.
+    A plain still picture has neither, and its text is still ClearType. */
+export function backgroundHasOwnLayer(
+  background: ResolvedBackground,
+  filter: BackgroundFilter,
+  pulse: boolean,
+): boolean {
+  if (background.kind === 'image') return pulse || filter !== 'none';
+  return background.kind === 'live';
+}
+
 export function builtinImageUrl(background: BuiltinBackground, base = '/'): string {
   return `${base}backgrounds/${background.file}.webp`;
 }

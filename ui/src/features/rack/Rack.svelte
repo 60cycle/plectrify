@@ -1,7 +1,11 @@
 <script lang="ts">
   import type { AutoLevelController } from '../levels/autoLevelController.svelte';
   import RackBackground from './background/RackBackground.svelte';
-  import { resolveRackBackground, type CustomBackground } from '../../lib/engine/rackBackground';
+  import {
+    backgroundHasOwnLayer,
+    resolveRackBackground,
+    type CustomBackground,
+  } from '../../lib/engine/rackBackground';
   import {
     ArrowsLeftRightIcon,
     ArrowsSplitIcon,
@@ -482,6 +486,21 @@
       import.meta.env.BASE_URL,
     ),
   );
+
+  /** What gets panning onto the compositor, where a step does not repaint the
+      rack (issue #122). At 100% display scaling Chromium does that by itself
+      only for an opaque scroller, so it is one while there is nothing behind it
+      to show. `will-change` does it too but takes ClearType from the text
+      inside, so it is asked for only over a background that already has. A
+      plain still picture gets neither: its text stays sharp, and pans as
+      before. */
+  const viewportLayer = $derived.by(() => {
+    if (rackBackground.kind === 'none') return 'bg-space';
+    const { rackBackgroundFilter, rackBackgroundPulse } = appSettings;
+    return backgroundHasOwnLayer(rackBackground, rackBackgroundFilter, rackBackgroundPulse)
+      ? 'will-change-scroll'
+      : null;
+  });
 
   onMount(() =>
     engine.subscribeMidiEvents((events) => {
@@ -1759,6 +1778,7 @@
             bind:this={viewportEl}
             class={[
               'rack-viewport isolate flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] overflow-auto px-6 pt-8 pb-20 lg:px-10 [&::-webkit-scrollbar]:hidden',
+              viewportLayer,
               panPointerId !== null && 'panning cursor-grabbing select-none',
             ]}
             {@attach keepCentredOnResize}

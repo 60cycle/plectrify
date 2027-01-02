@@ -3044,8 +3044,13 @@
     overflow: visible;
     fill: none;
     stroke: var(--route-color);
-    stroke-width: var(--route-thickness);
     stroke-linejoin: round;
+  }
+  /* On the shapes, not the svg: WebKit applies the rack's CSS zoom twice to a
+     px stroke width the shapes inherit from their svg, so zoomed in the plug's
+     outline grew far heavier than the cable. */
+  .jack-head :is(path, rect) {
+    stroke-width: var(--route-thickness);
   }
   .jack-out .jack-head {
     transform: scaleX(-1);

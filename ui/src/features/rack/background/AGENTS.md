@@ -26,6 +26,16 @@ touched by scenes. The choice is a stable id (`builtin:…`, `live:…`,
 `custom:<id>`), resolved by the pure `rackBackground.ts`; a removed own image
 resolves to none.
 
+**The rack's scroller is opaque when there is no background** (`viewportLayer`
+in `Rack.svelte`, issue #122): that gets panning onto Chromium's compositor at
+100% display scaling and keeps ClearType on the cards. So nothing may be drawn
+behind the scroller without going through `RackBackground`: it would not show.
+Over a background `will-change: scroll-position` does the same but costs
+ClearType, so it is set only where the background has taken that already: a
+canvas or the pulse, which are layers of their own (`backgroundHasOwnLayer`). A
+plain still picture gets neither. A background drawn in a new way has to be
+sorted into one or the other.
+
 **Own images**: the page names no path. `chooseBackgroundImage` opens the
 engine's file dialog, `BackgroundImageStore` scales to a 2560 long edge as
 JPEG and makes a 16:9 preview, and `provideUiResource` serves

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import type {
     NeedlePrecision,
     StrobePrecision,
@@ -9,6 +9,7 @@
   import StrobeDisplay from './StrobeDisplay.svelte';
   import { needleOffset, needleTickPercents } from './needle';
   import { strobeMultipliers } from './strobe';
+  import { nextTuneMix } from './tuneMix';
 
   interface Props {
     /** Whether this surface should expose the detector's current reading. */
@@ -44,6 +45,9 @@
       is interpolated by the compositor and costs the page nothing between
       readings. */
   let targetCents = $state(0);
+  /** How much accent everything in the readout wears, in percent: eased per
+      reading, so nothing here may put a transition on a colour (see tuneMix.ts). */
+  let tuneMix = $state(0);
   let fadeTimer: ReturnType<typeof setTimeout> | undefined;
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -56,16 +60,14 @@
     if (!active || current === undefined)
       // Blank, not a placeholder dash: the grid columns hold their width on
       // their own, so "no note" reads as quiet rather than as a glyph.
-      return { note: '', cents: 0, ready: false, tuneMix: 0, close: false };
+      return { note: '', cents: 0, ready: false, close: false };
 
     const cents = Math.round(current.cents);
-    const distance = Math.abs(current.cents);
     return {
       note: `${noteNames[(current.midiNote + 120) % 12]}${Math.floor(current.midiNote / 12) - 1}`,
       cents,
       ready: true,
-      tuneMix: Math.round(Math.max(0, Math.min(1, (3 - distance) / 2)) * 100),
-      close: distance <= 10,
+      close: Math.abs(current.cents) <= 10,
     };
   });
 
@@ -82,6 +84,7 @@
       readingVisible = false;
       heldReading = undefined;
       targetCents = 0;
+      tuneMix = 0;
       return;
     }
 
@@ -91,6 +94,7 @@
       resetTimer = setTimeout(() => {
         heldReading = undefined;
         targetCents = 0;
+        tuneMix = 0;
         resetTimer = undefined;
       }, 150);
     }, 300);
@@ -108,6 +112,10 @@
       clearTimers();
       heldReading = current;
       targetCents = Math.max(-50, Math.min(50, current.cents));
+      tuneMix = nextTuneMix(
+        untrack(() => tuneMix),
+        current.cents,
+      );
       readingVisible = true;
     } else if (heldReading !== undefined && fadeTimer === undefined && resetTimer === undefined) {
       hideReading(false);
@@ -122,10 +130,10 @@
       ? 'stage w-[min(calc(100vw-3rem),90rem)] grid-cols-[minmax(5rem,.75fr)_minmax(15rem,5fr)_minmax(5rem,.75fr)] gap-[clamp(1rem,3vw,3rem)]'
       : 'w-full grid-cols-[2.2rem_minmax(5rem,1fr)_1.9rem] gap-1 max-[860px]:grid-cols-[2rem_minmax(4rem,1fr)_1.9rem] max-[860px]:gap-[.2rem] max-[620px]:grid-cols-[2rem_minmax(4rem,1fr)] max-[620px]:gap-1',
   ]}
-  style:--tune-mix={`${tuner.tuneMix}%`}
+  style:--tune-mix={`${Math.round(tuneMix)}%`}
 >
   <span
-    class="note text-center font-mono text-[length:var(--footer-font-size,.75rem)] leading-normal font-bold tracking-[.08em] text-[color:color-mix(in_srgb,color-mix(in_srgb,var(--color-ink)_calc(55%*var(--ink-k)),transparent),var(--color-accent)_var(--tune-mix))] transition-[color,text-shadow] duration-140 [text-shadow:0_0_7px_color-mix(in_srgb,var(--color-accent)_var(--tune-mix),transparent)]"
+    class="note text-center font-mono text-[length:var(--footer-font-size,.75rem)] leading-normal font-bold tracking-[.08em] text-[color:color-mix(in_srgb,color-mix(in_srgb,var(--color-ink)_calc(55%*var(--ink-k)),transparent),var(--color-accent)_var(--tune-mix))] [text-shadow:0_0_7px_color-mix(in_srgb,var(--color-accent)_var(--tune-mix),transparent)]"
     >{tuner.note}</span
   >
   {#if strobeMode}
@@ -137,7 +145,7 @@
       <StrobeDisplay
         reading={heldReading}
         visible={readingVisible}
-        tuneMix={tuner.tuneMix}
+        tuneMix={Math.round(tuneMix)}
         multipliers={strobeRows}
         density={variant === 'stage' ? 'stage' : 'compact'}
       />
@@ -166,7 +174,7 @@
   {/if}
   <span
     class={[
-      'tuner-cents text-right font-mono text-[length:var(--footer-font-size,.75rem)] leading-normal font-bold tracking-[.08em] text-[color:color-mix(in_srgb,color-mix(in_srgb,var(--color-ink)_calc(75%*var(--ink-k)),transparent),var(--color-accent)_var(--tune-mix))] tabular-nums transition-[color,opacity] duration-150',
+      'tuner-cents text-right font-mono text-[length:var(--footer-font-size,.75rem)] leading-normal font-bold tracking-[.08em] text-[color:color-mix(in_srgb,color-mix(in_srgb,var(--color-ink)_calc(75%*var(--ink-k)),transparent),var(--color-accent)_var(--tune-mix))] tabular-nums transition-opacity duration-150',
       !readingVisible && 'opacity-0',
       variant !== 'stage' && 'max-[620px]:hidden',
     ]}
@@ -231,7 +239,6 @@
       color-mix(in srgb, var(--color-ink) calc(45% * var(--ink-k)), transparent),
       var(--color-accent) var(--tune-mix)
     );
-    transition: background-color 140ms ease;
   }
   .tuner-scale::before {
     bottom: calc(100% + 0.09rem);
@@ -269,9 +276,6 @@
       var(--color-accent) var(--tune-mix)
     );
     box-shadow: 0 0 9px color-mix(in srgb, var(--color-accent) var(--tune-mix), transparent);
-    transition:
-      background-color 140ms ease,
-      box-shadow 140ms ease;
   }
   .tuner-scale.close .tuner-needle {
     background: color-mix(
@@ -322,10 +326,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .note,
-    .tuner-scale::before,
-    .tuner-scale::after,
-    .tuner-needle,
     .tuner-cents,
     .tuner-indicator,
     .tuner-indicator.eased {

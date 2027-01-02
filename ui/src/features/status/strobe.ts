@@ -1,11 +1,11 @@
-/** Strobe-tuner maths, kept pure so the animation loop stays a thin shell.
+/** Strobe-tuner maths, kept pure so the component stays a thin shell.
  *
  * A mechanical strobe disc with N wedges, lit by a lamp flashing at the incoming
  * pitch f_in and spun so that f_ref = N·Ω, drifts at (f_in − f_ref)/N rev/s.
  * Measured in *one pattern period* rather than one revolution, that is simply
  * the beat frequency f_in − f_ref. So the display's drift rate is the pitch
- * error, and integrating that rate in requestAnimationFrame is not a simulation
- * of a strobe — it is the same integral the optics perform.
+ * error, and playing the pattern at that rate is not a simulation of a strobe —
+ * it is the same integral the optics perform.
  *
  * Absolute phase carries no information (a real strobe freezes at whatever angle
  * it happens to be at), which is why nothing here needs phase from the engine.
@@ -77,8 +77,12 @@ const SMEAR_RANGE_TURNS_PER_SECOND = 6;
     noise. */
 export const CENTS_TIME_CONSTANT_SECONDS = 0.3;
 
-/** Time constant for the rate filter, applied per animation frame. Its job is
-    not noise (the cents filter above did that) but hiding the 15 Hz staircase of
+/** How often the display looks at its reading, in seconds: the rate of the
+    engine's status feed, since looking more often would see nothing new. In
+    between, the browser plays each row on at the speed it was last given. */
+export const STROBE_TICK_SECONDS = 1 / 15;
+
+/** Time constant for the rate filter, applied per tick. Its job is not noise (the cents filter above did that) but hiding the 15 Hz staircase of
     the engine's status feed. Reads as the disc's rotational inertia. */
 const RATE_TIME_CONSTANT_SECONDS = 0.09;
 
@@ -88,10 +92,10 @@ const RATE_TIME_CONSTANT_SECONDS = 0.09;
     since stillness is the whole readout. */
 const RATE_STOP_TURNS_PER_SECOND = 0.02;
 
-/** Longest frame step honoured, matching the needle loop's own clamp. A GC pause
-    or a backgrounded window would otherwise teleport the pattern, which reads as
-    a glitch rather than as motion. */
-export const MAX_FRAME_SECONDS = 0.05;
+/** How far, as a share of the speed a row is playing at, the speed has to move
+    before the row is given the new one. Well under what an eye can tell apart in
+    a drift, and every new speed costs the page a pass over all its layers. */
+const RATE_CHANGE_SHARE = 0.03;
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
@@ -218,36 +222,26 @@ export function easeToward(
   return current + (target - current) * (1 - Math.exp(-deltaSeconds / timeConstantSeconds));
 }
 
-/** Drift state for one lane: where the pattern sits, and how fast it is moving. */
-export interface StrobePhase {
-  /** Position within one pattern period, wrapped to [0, 1). */
-  phase: number;
-  /** Current eased drift, in pattern periods per second. */
-  rate: number;
+/** A row's next speed, in pattern periods per second, `deltaSeconds` after it was
+ * `rate`.
+ *
+ * The *rate* is eased, never the position. Easing the position would make a
+ * string being sharpened appear to drift backwards for a moment, because the
+ * display would still be catching up to where it already was. Easing the rate
+ * instead is exactly a disc's rotational inertia.
+ */
+export function easeRate(rate: number, target: number, deltaSeconds: number): number {
+  const eased = easeToward(rate, target, deltaSeconds, RATE_TIME_CONSTANT_SECONDS);
+  return Math.abs(target) < RATE_STOP_TURNS_PER_SECOND &&
+    Math.abs(eased) < RATE_STOP_TURNS_PER_SECOND
+    ? 0
+    : eased;
 }
 
-/** Advance one lane by `deltaSeconds`.
- *
- * The *rate* is eased, never the phase. Easing the phase would make a string
- * being sharpened appear to drift backwards for a moment, because the display
- * would still be catching up to where it already was. Easing the rate instead is
- * exactly a disc's rotational inertia, and it is also what makes the 15 Hz
- * status feed look continuous.
- */
-export function advanceStrobe(
-  state: StrobePhase,
-  targetTurnsPerSecond: number,
-  deltaSeconds: number,
-  rateTimeConstantSeconds: number = RATE_TIME_CONSTANT_SECONDS,
-): StrobePhase {
-  const step = Math.max(0, Math.min(MAX_FRAME_SECONDS, deltaSeconds));
-  let rate = easeToward(state.rate, targetTurnsPerSecond, step, rateTimeConstantSeconds);
-  if (
-    Math.abs(targetTurnsPerSecond) < RATE_STOP_TURNS_PER_SECOND &&
-    Math.abs(rate) < RATE_STOP_TURNS_PER_SECOND
-  )
-    rate = 0;
-
-  const advanced = state.phase + rate * step;
-  return { phase: advanced - Math.floor(advanced), rate };
+/** Whether a row playing at `playing` should be given the speed `next`. Stopping,
+    starting and turning round always count, however small the step: stillness and
+    direction are the readout, the exact speed is not. */
+export function rateNeedsChange(playing: number, next: number): boolean {
+  if (Math.sign(playing) !== Math.sign(next)) return true;
+  return Math.abs(next - playing) > RATE_CHANGE_SHARE * Math.abs(playing);
 }

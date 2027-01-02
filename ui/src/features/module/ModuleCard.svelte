@@ -2176,6 +2176,13 @@
   .module-panel .module-top:not(:has(+ .module-body)) .module-header {
     border-bottom-color: transparent;
   }
+  /* In edit mode nothing clips the header (the panel lets its docks out), so
+     with no body under it the header's own tint has to round the card's bottom
+     corners as well, or it pokes out square past the border (#159). Not over a
+     cover: that header is a transparent band across the picture's top. */
+  .module-editing .module-top:not(.module-cover, :has(+ .module-body)) .module-header {
+    border-radius: calc(1rem - 1px);
+  }
 
   /* --- Docked edit controls ------------------------------------------------
      Both docks are absolute layers hugging the card's outer edges, so they add

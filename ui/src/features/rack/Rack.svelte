@@ -784,8 +784,10 @@
   let flow = $state<FlowMetrics>({ height: 0, originY: 0 });
 
   /** Each split group's span within `.rack-flow`, which is the stretch of trunk
-      the group replaces. Local css px, measured from the trunk's own left edge
-      so it can be masked with them directly. */
+      the group replaces. Percentages of the trunk's own length, so it can be
+      masked with them directly: when the rack's CSS zoom changes, WebKit keeps
+      a mask gradient's px stops at the zoom they were first resolved at until
+      the mask's text changes, and two zooms can measure the same local px. */
   let trunkGaps = $state<Record<string, { left: number; right: number }>>({});
 
   /** Mirrors `.rack-flow::before { left/right: var(--rack-io-width) }`. */
@@ -806,7 +808,6 @@
     const spans = groups
       .map((group) => trunkGaps[group.id])
       .filter((span) => span !== undefined)
-      .map((span) => ({ left: span.left - TRUNK_INSET_PX, right: span.right - TRUNK_INSET_PX }))
       .sort((a, b) => a.left - b.left);
     if (spans.length === 0) return undefined;
     const stops: string[] = [];
@@ -817,10 +818,10 @@
       // stops run backwards, which paints nothing at all.
       const left = Math.max(x, span.left);
       const right = Math.max(left, span.right);
-      stops.push(`#000 ${x}px ${left}px`, `transparent ${left}px ${right}px`);
+      stops.push(`#000 ${x}% ${left}%`, `transparent ${left}% ${right}%`);
       x = right;
     }
-    stops.push(`#000 ${x}px`);
+    stops.push(`#000 ${x}%`);
     return `linear-gradient(to right, ${stops.join(', ')})`;
   });
 
@@ -889,9 +890,12 @@
         const block = node.closest<HTMLElement>('.split-block');
         if (block) {
           const blockRect = block.getBoundingClientRect();
+          const inset = TRUNK_INSET_PX * rackZoom;
+          const trunkLeft = flowRect.left + inset;
+          const trunkWidth = flowRect.width - 2 * inset;
           trunkGaps[groupId] = {
-            left: (blockRect.left - flowRect.left) / rackZoom,
-            right: (blockRect.right - flowRect.left) / rackZoom,
+            left: ((blockRect.left - trunkLeft) / trunkWidth) * 100,
+            right: ((blockRect.right - trunkLeft) / trunkWidth) * 100,
           };
         }
       };
@@ -2713,7 +2717,8 @@
      box of arbitrary height lands it mid-pixel as often as not, and the fans
      that meet it at either end of a split are snapped to the same grid. The
      fallback only covers the frame before the first measurement. */
-  .rack-flow::before {
+  .rack-flow::before,
+  .rack-flow-unplugged::after {
     content: '';
     position: absolute;
     z-index: 0;
@@ -2949,7 +2954,7 @@
     transition: filter 0.15s ease;
   }
   /* The empty rack: the trunk ends in two jack plugs facing each other across
-     the zone. The zone is a fixed width so the trunk's cut-out can be written
+     the zone. The zone is a fixed width so the trunk's two ends can be written
      in CSS — it is centred in the chain by its auto margins, and the trunk is
      inset by the same label width at both ends, so 50% of the one is the
      centre of the other. */
@@ -2960,13 +2965,17 @@
     --jack-head: 88px;
     --jack-gap: 72px;
   }
+  /* Two lengths of line rather than one masked across the middle: when the
+     rack's CSS zoom changes, WebKit keeps a mask gradient's calc() stops at the
+     zoom they were first resolved at, so the cut stayed its old width while the
+     zone scaled, and the trunk stopped short of the plugs. An inset follows the
+     zoom. Each end runs a pixel into the zone, under the cable, so rounding
+     cannot open a seam between them. */
   .rack-flow-unplugged::before {
-    mask-image: linear-gradient(
-      to right,
-      #000 calc(50% - var(--unplug-width) / 2),
-      transparent 0 calc(50% + var(--unplug-width) / 2),
-      #000 0
-    );
+    right: calc(50% + var(--unplug-width) / 2 - 1px);
+  }
+  .rack-flow-unplugged::after {
+    left: calc(50% + var(--unplug-width) / 2 - 1px);
   }
   .empty-drop-zone {
     width: var(--unplug-width);
@@ -3016,7 +3025,7 @@
     flex-direction: row-reverse;
   }
   /* A pixel past the zone's edge, so subpixel rounding between the zone's
-     position and the trunk's mask can never open a seam. */
+     position and the trunk's ends can never open a seam. */
   .jack-in .jack-cable {
     margin-left: -1px;
   }
@@ -3035,8 +3044,13 @@
     overflow: visible;
     fill: none;
     stroke: var(--route-color);
-    stroke-width: var(--route-thickness);
     stroke-linejoin: round;
+  }
+  /* On the shapes, not the svg: WebKit applies the rack's CSS zoom twice to a
+     px stroke width the shapes inherit from their svg, so zoomed in the plug's
+     outline grew far heavier than the cable. */
+  .jack-head :is(path, rect) {
+    stroke-width: var(--route-thickness);
   }
   .jack-out .jack-head {
     transform: scaleX(-1);

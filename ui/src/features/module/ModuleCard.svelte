@@ -1845,7 +1845,15 @@
     overflow: hidden;
   }
   /* One width for every card — a folded pill and a wide amp alike — centred
-     over it, on the gap the top dock used to take. */
+     over it, on the gap the top dock used to take.
+
+     While hidden, its contents are skipped as well (`content-visibility`).
+     `visibility: hidden` alone keeps the meter inside animating: every level
+     reading started a transition on every card, and Chromium rebuilt the whole
+     page's layer list for each frame of it, for as long as there was signal
+     (issue #122). It is given the fade's duration, not its delay: a discrete
+     transition stays visible until it ends, while WebKit empties the bar at the
+     start of a delayed one, so it collapsed before it had faded. */
   .module-level {
     position: absolute;
     bottom: calc(100% + 0.4rem);
@@ -1860,9 +1868,11 @@
     box-shadow: 0 8px 20px color-mix(in srgb, var(--color-void) 55%, transparent);
     opacity: 0;
     visibility: hidden;
-    transition-property: opacity, visibility;
-    transition-duration: 160ms, 0s;
-    transition-delay: 0s, 160ms;
+    content-visibility: hidden;
+    transition-property: opacity, visibility, content-visibility;
+    transition-duration: 160ms, 0s, 160ms;
+    transition-delay: 0s, 160ms, 0s;
+    transition-behavior: allow-discrete;
   }
   /* The gap between bar and card is hoverable too, so reaching for the bar
      does not leave the card and hide it. */
@@ -1878,6 +1888,7 @@
   .module-level.module-level-shown {
     opacity: 1;
     visibility: visible;
+    content-visibility: visible;
     transition-delay: 0s;
   }
   /* A hovered card lifts above its neighbours so the bar is never under the

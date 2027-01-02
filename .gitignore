@@ -25,6 +25,9 @@
 *.exe
 *.ilk
 
+# Python bytecode, written beside the picture and icon scripts when they run
+__pycache__/
+
 # IDE
 /.vs/
 /.idea/
